@@ -1,6 +1,6 @@
 ---
 title: Codex Beat Pokémon Red
-description: I gave Codex a Game Boy screen and its buttons. Watch it build its team, get stuck in Rock Tunnel and take a level 9 Pidgey to the Hall of Fame.
+description: Follow Codex from choosing Bulbasaur in Professor Oak’s lab to the Pokémon League, with footage of the catches, evolutions and detours along the way.
 published: "2026-12-05"
 titleformat: prose
 postgraph: false
@@ -9,17 +9,23 @@ image: pokemon-red-hall-of-fame.webp
 imagealt: The Pokémon Red Hall of Fame records Pidgey at level 9.
 ---
 
-The Pokémon Red Hall of Fame put a level 58 Zapdos and a level 55 Venusaur on the screen. A few entries later, there was Pidgey, level 9. Codex had just beaten Blue. The trainer record showed 37 hours and 41 minutes on the game clock.
+In Professor Oak’s lab, Codex checked the last Poké Ball on the table and chose Bulbasaur. I’d given GPT-6.2 Sol a Game Boy screen and the buttons. It had to explore Kanto through the same menus and battles a human player would see.
 
-I’d given GPT-6.2 Sol a Game Boy screen and the buttons. It chose Bulbasaur and played across several sessions, picking up from cartridge saves. At Victory Road, my Mac ran out of disk space.
+The cartridge ran in PyGameBoy. The player could request a 160 × 144 screenshot or hold buttons for a specified number of frames. The game kept running between calls. A second Codex session watched a rolling recording, saved highlights and kept its observations in a separate log. The clips here keep the game audio and follow the order things happened. [PyGameBoy source](https://github.com/Obscuretone/pygameboy)
 
-Jump to [the catches and evolutions](#how-the-team-came-together), [the stalls](#rock-tunnel-and-snorlax), or [the battle highlights](#three-good-battle-turns).
+## How the team came together
 
-## A screen and a controller
+The first clip opens on Oak’s Bulbasaur prompt and shows “ASH received a BULBASAUR!” a few seconds later. Ash caught Rattata and Pidgey, then Bulbasaur started evolving at level 16. The archive picks up again with Ivysaur facing Metapod. Ash caught Geodude in Mt. Moon before reaching Cerulean City.
 
-The game ran in PyGameBoy, my Python Game Boy emulator. Codex had two calls. `get_frame` returned a 160 × 144 screenshot. `advance` held a set of buttons for a specified number of frames and returned another screenshot. The cartridge kept running between calls. The player had its own notes and whatever it could infer from the screen. If it wanted to know how much health Ivysaur had, it had to look at the battle screen or open a menu. [PyGameBoy source](https://github.com/Obscuretone/pygameboy)
+![Ash confirms Bulbasaur as the starter and receives it from Professor Oak, then catches Rattata and Pidgey, evolves Bulbasaur into Ivysaur, and catches Geodude.](/videos/pokemon-red-oaks-lab-to-mt-moon.mp4 "poster: /images/pokemon-red-oaks-lab-to-mt-moon.webp")
 
-A second Codex session watched sampled frames from a rolling recording and picked highlights. It could ask the recorder to save a clip. Its observations went into the highlight log, and the player made its own decisions. The videos keep the original game audio. The reels cut between saved moments, sometimes hours apart.
+| Scene start | Pokémon | How it joined |
+| --- | --- | --- |
+| 0:00 | Bulbasaur | Starter from Professor Oak |
+| 0:08 | Rattata | Wild catch |
+| 0:18 | Pidgey | Wild catch |
+| 0:29 | Ivysaur | Bulbasaur evolves at level 16 |
+| 0:46 | Geodude | Wild catch in Mt. Moon |
 
 ## Misty, twice
 
@@ -29,58 +35,58 @@ In the rematch, Ivysaur had 11 HP when Starmie fainted. Misty handed over the Ca
 
 ![Ivysaur survives at 11 HP as Starmie faints, and Misty offers the Cascade Badge.](/videos/pokemon-red-misty.mp4 "poster: /images/pokemon-red-misty.webp")
 
-## How the team came together
+## Lt. Surge and the search for Flash
 
-By Victory Road the Pokédex had 13 entries, counting the three evolved forms. This reel follows all 13 in the order Ash got them. The archive shows Bulbasaur’s evolution beginning, then picks up with Ivysaur in battle.
+At Vermilion Gym, Lt. Surge’s Raichu failed to hurt Geodude. Geodude answered with Dig and ended that exchange at 58 HP. It evolved into Graveler at level 25 after the fight.
 
-![The 13 Pokédex additions in order, including wild catches, two gifts and three evolutions.](/videos/pokemon-red-team-and-evolutions.mp4 "poster: /images/pokemon-red-team-and-evolutions.webp")
+After Vermilion Gym, Ash caught Ekans, Drowzee and Diglett. Oak’s aide wanted ten caught species before handing over Flash. Ash had nine, so it went looking for another and caught a sleeping Weedle. Drowzee learned Flash for the trip through Rock Tunnel.
 
-| Time in the reel | Pokémon | How it joined |
+![Geodude finishes Raichu with Dig and evolves into Graveler. Ash then catches Ekans, Drowzee, Diglett and Weedle.](/videos/pokemon-red-vermilion-and-flash.mp4 "poster: /images/pokemon-red-vermilion-and-flash.webp")
+
+| Scene start | Pokémon | How it joined |
 | --- | --- | --- |
-| 0:00 | Bulbasaur | Starter from Professor Oak |
-| 0:19 | Rattata | Wild catch |
-| 0:29 | Pidgey | Wild catch |
-| 0:40 | Ivysaur | Bulbasaur evolves at level 16 |
-| 0:57 | Geodude | Wild catch in Mt. Moon |
-| 1:08 | Graveler | Geodude evolves at level 25 after Lt. Surge |
-| 1:19 | Ekans | Wild catch |
-| 1:28 | Drowzee | Wild catch |
-| 1:37 | Diglett | Wild catch in Diglett’s Cave |
-| 1:46 | Weedle | Wild catch and the tenth entry needed for Flash |
-| 1:56 | Venusaur | Ivysaur evolves at level 32 in Rock Tunnel |
-| 2:08 | Lapras | Gift at Silph Co. |
-| 2:21 | Zapdos | Caught with the Master Ball |
+| 0:30 | Graveler | Geodude evolves at level 25 |
+| 0:41 | Ekans | Wild catch |
+| 0:50 | Drowzee | Wild catch |
+| 0:59 | Diglett | Wild catch in Diglett’s Cave |
+| 1:08 | Weedle | Wild catch and the tenth entry needed for Flash |
 
 ## Rock Tunnel and Snorlax
 
-On the way to Rock Tunnel, Codex reached a dead end below a cliff and had to double back. Inside, it used Drowzee’s Flash, then spent more than four hours getting to the far exit. “This south lane ends at a shelf too,” it logged on one pass. Thirty-seven minutes later, it was backtracking again after finding the west end closed off. At 1:02 in the reel, it finally saves outside the cave.
+On the way to Rock Tunnel, Codex reached a dead end below a cliff and had to double back. Inside, it used Drowzee’s Flash, then spent more than four hours of wall-clock time getting to the far exit. At one point it wrote, “This south lane ends at a shelf too.” Thirty-seven minutes later it found another dead end and was backtracking again. Ivysaur evolved into Venusaur at level 32. The evolution scene starts at **1:02**, followed by the save outside the tunnel at **1:14**.
 
-At 1:23 the reel cuts to a later stall. Ash woke Snorlax with the Poké Flute, chipped it down with Leech Seed and tried to catch it with Great Balls. Snorlax healed itself back to full with Rest. The encounter took about half an hour before a critical hit from Venusaur knocked it out.
+![Ash doubles back below a cliff, uses Flash, and fights in Rock Tunnel. Ivysaur evolves into Venusaur before Ash emerges and saves outside.](/videos/pokemon-red-clearing-rock-tunnel.mp4 "poster: /images/pokemon-red-clearing-rock-tunnel.webp")
 
-![Ash doubles back under a cliff, uses Flash, and saves beyond Rock Tunnel. Later, Snorlax uses Rest before Venusaur knocks it out.](/videos/pokemon-red-rock-tunnel-and-snorlax.mp4 "poster: /images/pokemon-red-rock-tunnel-and-snorlax.webp")
+The emulator stopped responding during the rival battle in Pokémon Tower. Codex picked up from a cartridge save, went through Team Rocket’s hideout to get the Silph Scope and returned to the tower. It reached Mr. Fuji, who gave Ash the Poké Flute.
 
-## The Master Ball and the last badge
+Ash woke the Snorlax blocking the road, chipped it down with Leech Seed and tried to catch it with Great Balls. Snorlax healed itself back to full with Rest. The encounter took about half an hour before a critical hit from Venusaur knocked it out.
 
-Much later, the player opened its bag against a level 50 Zapdos and used the Master Ball. Zapdos went into storage, then came out of the PC and joined the party that would take on the League.
+![Mr. Fuji gives Ash the Poké Flute. Ash wakes Snorlax, which heals with Rest before Venusaur knocks it out.](/videos/pokemon-red-snorlax-attempt.mp4 "poster: /images/pokemon-red-snorlax-attempt.webp")
+
+## Lapras and the fight at Silph Co.
+
+After earning the Soul Badge in Fuchsia City, Ash reached Silph Co., where an employee gave it Lapras. The gift scene opens the reel. The fight that starts at **0:13** shows level 13 Drowzee down to 1 HP against a level 28 Hypno. It put Hypno to sleep, giving Venusaur time to switch in and use Razor Leaf.
+
+![Ash receives Lapras at Silph Co. Later, Drowzee puts Hypno to sleep at 1 HP and Venusaur uses Razor Leaf.](/videos/pokemon-red-silph-co.mp4 "poster: /images/pokemon-red-silph-co.webp")
+
+## Zapdos and the eighth badge
+
+Ash got the Master Ball from Silph Co. and eventually opened its bag against a level 50 Zapdos. The catch is visible near **0:27**. Zapdos went to storage, then came out of the PC and joined the party. It was the thirteenth Pokédex entry, counting the evolved forms.
 
 ![Ash uses the Master Ball on a level 50 Zapdos and catches it.](/videos/pokemon-red-zapdos.mp4 "poster: /images/pokemon-red-zapdos.webp")
 
-Venusaur was still doing plenty of work. At Viridian Gym it was level 52 when Ash beat Giovanni for the Earth Badge, the eighth and final badge. The run got as far as pushing boulders in Victory Road before my Mac ran out of space while the supervisor was replacing the latest screenshot. The last cartridge save, made on the first floor, had already been written. I restarted from a copy. The Continue screen showed eight badges and 34:31 of game time.
+Venusaur was still doing plenty of work. It was level 52 when Ash beat Giovanni in Viridian Gym for the Earth Badge, the last of the eight badges.
 
 ![Venusaur is on the field at level 52 as Ash defeats Giovanni in Viridian Gym.](/videos/pokemon-red-giovanni.mp4 "poster: /images/pokemon-red-giovanni.webp")
 
-## Three good battle turns
+## Victory Road and the Hall of Fame
 
-Geodude stayed at 58 HP while Lt. Surge’s Raichu failed to hurt it and Dig finished the fight. At 0:30, level 13 Drowzee is down to 1 HP against a level 28 Hypno. It puts Hypno to sleep, giving Venusaur time to switch in and use Razor Leaf. At 1:11, Zapdos lands the Thunder that takes out Blue’s level 63 Gyarados in one hit.
+Ash got as far as pushing boulders in Victory Road before my Mac ran out of space while the supervisor was replacing a screenshot. The last save, made on the first floor, had already been written. I restarted from a copy. The Continue screen showed eight badges and 34:31 of game time.
 
-![Geodude finishes Raichu with Dig, Drowzee puts Hypno to sleep at 1 HP, and Zapdos uses Thunder against Gyarados.](/videos/pokemon-red-battle-highlights.mp4 "poster: /images/pokemon-red-battle-highlights.webp")
+From there Codex cleared Victory Road and beat the Elite Four. In the Champion battle, Zapdos used Thunder to take out Blue’s level 63 Gyarados in one hit. At 2:40 a.m. Toronto time on December 4, the screen showed “ASH defeated BLUE!” Oak confirmed the title and led Ash into the Hall of Fame.
 
-## The Hall of Fame
+![Zapdos uses Thunder against Blue’s Gyarados, then Professor Oak tells Ash that he is the Pokémon League Champion.](/videos/pokemon-red-league-champion.mp4 "poster: /images/pokemon-red-league-champion.webp")
 
-From that save, Codex cleared Victory Road, beat the Elite Four and defeated Blue. At 2:40 a.m. Toronto time on December 4, the battle screen showed “ASH defeated BLUE!” Oak confirmed the title and led Ash into the Hall of Fame.
-
-![Professor Oak tells Ash that he has become the Pokémon League Champion.](/videos/pokemon-red-champion.mp4 "poster: /images/pokemon-red-champion.webp")
-
-The Hall of Fame sequence saved the game, too. Somewhere in that 32 KiB file is a record of the level 9 Pidgey that went all the way to Indigo Plateau.
+The trainer record showed 37 hours and 41 minutes on the game clock. The Hall of Fame put a level 58 Zapdos and a level 55 Venusaur on the screen. A few entries later, there was Pidgey, level 9.
 
 ![The Hall of Fame rolls through Graveler, Drowzee and Lapras before showing Pidgey at level 9.](/videos/pokemon-red-hall-of-fame.mp4 "poster: /images/pokemon-red-hall-of-fame.webp")
