@@ -11,7 +11,7 @@ imagealt: The Pokémon Red Hall of Fame records Pidgey at level 9.
 
 The Pokémon Red Hall of Fame put a level 58 Zapdos and a level 55 Venusaur on the screen. A few entries later, there was Pidgey, level 9. Codex had just beaten Blue. The trainer record showed 37 hours and 41 minutes on the game clock.
 
-I’d given GPT-6.2 Sol a Game Boy screen and the buttons. Getting to the Hall of Fame took two starts from a new game and several restarts from cartridge saves. At Victory Road, my Mac ran out of disk space.
+I’d given GPT-6.2 Sol a Game Boy screen and the buttons. It chose Bulbasaur and played across several sessions, picking up from cartridge saves. At Victory Road, my Mac ran out of disk space.
 
 Jump to [the catches and evolutions](#how-the-team-came-together), [the stalls](#rock-tunnel-and-snorlax), or [the battle highlights](#three-good-battle-turns).
 
@@ -21,17 +21,9 @@ The game ran in PyGameBoy, my Python Game Boy emulator. Codex had two calls. `ge
 
 A second Codex session watched sampled frames from a rolling recording and picked highlights. It could ask the recorder to save a clip. Its observations went into the highlight log, and the player made its own decisions. The videos keep the original game audio. The reels cut between saved moments, sometimes hours apart.
 
-## The first attempt
-
-On the first attempt, Ash took Squirtle from Oak and caught Pidgey and Pikachu. The Pikachu catch came with Squirtle down to 8 HP. At Brock’s gym, Squirtle took out Onix with Bubble. Those catches belong to the run that ended on Route 3.
-
-![Take 1 footage of Ash choosing Squirtle, catching Pidgey and Pikachu, and Squirtle using Bubble against Brock’s Onix.](/videos/pokemon-red-first-attempt.mp4 "poster: /images/pokemon-red-first-attempt.webp")
-
-The emulator process exited on Route 3. The error surfaced on the next button press as a broken pipe. The cause of the exit is still unknown. The reason the progress was lost is simpler. The vision runner kept the cartridge’s battery-backed RAM in memory and never wrote it to disk.
-
 ## Misty, twice
 
-For Take 2, I had the runner write the cartridge RAM to disk. Now the game’s own Save menu could leave a 32 KiB file behind. That still left a gap between winning a fight and saving the result. Take 2 beat Misty, then hit a usage limit before finishing the next save. A copy of the last usable save loaded in Cerulean Gym. The Continue screen showed one badge. Codex had to beat her again.
+The runner wrote a 32 KiB cartridge file when the game saved. Codex beat Misty, then hit a usage limit before it could save the win. The last usable save loaded in Cerulean Gym with one badge, so Codex had to beat her again.
 
 In the rematch, Ivysaur had 11 HP when Starmie fainted. Misty handed over the Cascade Badge, and this time the save reached disk.
 
@@ -39,7 +31,7 @@ In the rematch, Ivysaur had 11 HP when Starmie fainted. Misty handed over the Ca
 
 ## How the team came together
 
-Take 2 started with Bulbasaur. By Victory Road the Pokédex had 13 entries, counting the three evolved forms. This reel follows all 13 in the order Ash got them. The archive caught the first evolution animation and picked up again with Ivysaur in battle.
+By Victory Road the Pokédex had 13 entries, counting the three evolved forms. This reel follows all 13 in the order Ash got them. The archive shows Bulbasaur’s evolution beginning, then picks up with Ivysaur in battle.
 
 ![The 13 Pokédex additions in order, including wild catches, two gifts and three evolutions.](/videos/pokemon-red-team-and-evolutions.mp4 "poster: /images/pokemon-red-team-and-evolutions.webp")
 
@@ -88,8 +80,6 @@ Geodude stayed at 58 HP while Lt. Surge’s Raichu failed to hurt it and Dig fin
 From that save, Codex cleared Victory Road, beat the Elite Four and defeated Blue. At 2:40 a.m. Toronto time on December 4, the battle screen showed “ASH defeated BLUE!” Oak confirmed the title and led Ash into the Hall of Fame.
 
 ![Professor Oak tells Ash that he has become the Pokémon League Champion.](/videos/pokemon-red-champion.mp4 "poster: /images/pokemon-red-champion.webp")
-
-The continuous scored attempts ended earlier. The later sessions picked up from copies of ordinary cartridge saves, and Codex played through the rest of Kanto one button press at a time.
 
 The Hall of Fame sequence saved the game, too. Somewhere in that 32 KiB file is a record of the level 9 Pidgey that went all the way to Indigo Plateau.
 
