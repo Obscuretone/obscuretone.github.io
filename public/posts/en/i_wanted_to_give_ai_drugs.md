@@ -8,6 +8,8 @@ tags: [ai, software, experiments]
 
 *Work in progress, December 13, 2026. I’ve finished 6 of 240 planned visits in the current run. All the cases are fictional.*
 
+The [code and recorded answers are on GitHub](https://github.com/Obscuretone/llm-behavioral-effects-lab-wip). You can replay the score cards locally without a model or an API key.
+
 I wanted to give an AI weed, cocaine and LSD. In software, obviously. Could it forget how many people were coming to lunch and still be extremely certain about the fries?
 
 I wrote a wrapper that could drop a detail from a prompt, hide an alert or slip in a misleading default. I borrowed ideas for the tasks from studies of [THC and working memory](https://pmc.ncbi.nlm.nih.gov/articles/PMC7608353/), [cocaine and attention](https://pubmed.ncbi.nlm.nih.gov/27225696/) and [LSD and creative thinking](https://pubmed.ncbi.nlm.nih.gov/35105186/). I picked the settings myself. The numbers below measure what my code did to a language model.
