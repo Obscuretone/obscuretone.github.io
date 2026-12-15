@@ -121,9 +121,43 @@ The [checker](/downloads/cicada-3301/jump-check.txt) counts the splits by keepin
 
 That rules out an all-even key on this wheel **if the two openings match**. The actual page 56 cipher works on 29 runes, and its first shift, 2 minus 1, is odd. We still don’t know what either quotation says.
 
+## December 15, 2026, the last rune on line 12
+
+Go to the end of line 12 on [page 10](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/10.jpg). There’s a little vertical stroke, ᛁ. It’s a whole word.
+
+I wanted to know how much of the prime trick from page 56 we could keep if we’d got the alphabet completely wrong.
+
+Give each of the 29 plaintext runes a slot on a wheel. Start at the slot for the letter you want to write. Take the next prime, subtract one and move that many places. Write down the symbol printed on the rim where you land.
+
+You can put the letters in any order. You can shuffle the symbols on the rim separately. You can even cut the wheel up into several smaller wheels. Keep that arrangement for all 56 unsolved pages.
+
+Each section can start anywhere in the first 12,956 primes. I picked that limit because we have 12,956 unsolved runes. Keep the printed order and use one prime per rune, including the red ones. Skip the spaces, punctuation, numbers and grid. **No pauses**, even for F. That last bit is a departure from page 56.
+
+We’ve been assuming that a word written with one rune has to be A or I. This time we allowed a third letter too. Pick any three you like.
+
+Set aside the two one-rune words in red. The other 81 use **28 different symbols**. That’s a lot of ground to cover from three starting slots.
+
+Take a wheel with an even number of slots. By the time we hit the first one-rune word in any section, we’re well past the prime 2. Every move is even. A letter in an even slot can never give us a symbol in an odd slot. On a wheel with 15 slots, the primes have to dodge multiples of both 3 and 5. That leaves only eight places a single letter can reach.
+
+We tried every way to divide 29 slots among the wheels. We threw out any arrangement where the three letters couldn’t possibly reach 28 symbols. That left 148 layouts, counting rotations of the same wheel once. We still hadn’t decided what to print on the rim.
+
+Start on page 15 just after the nine-rune caption and read through page 22. The 18 one-rune words there left 176 combinations of layout and starting prime. Give pages 40 through 55 their own starting prime and we’re down to two combinations. Both use one wheel of 29 slots.
+
+Now go back to pages 8 through 14. After five one-rune words, each combination had just one possible starting offset left, even if we let different symbols claim the same slot. An offset of zero means start at 2, the first prime. Then we hit that little stroke on page 10.
+
+![The first layout needs slot 12 but allows only 0, 5 or 7. The second needs slot 8 but allows only 0, 22 or 26.](/images/cicada-3301/prime-wheel.svg)
+
+You can do the last step of the first case by hand. Our three letters start at 0, 2 and 24. The prime here is 56,527. Subtract one and you get 56,526, which is 1,949 trips around the wheel plus five slots. Add five to each starting point and wrap around. You land at 5, 7 or 0.
+
+The other two sections had already forced us to put ᛁ at 12.
+
+The [checker](/downloads/cicada-3301/prime-wheel-check.txt) works through both cases. We also tried filling in the rest of the alphabet for the two sections that did fit. On six examples we made up, the program recovered 9,294 of the 9,300 runes we’d hidden in longer words. On page 22 we got `CEAAIAX FAEX CSST`.
+
+We still can’t read that little stroke. I’m curious how many times the key would have to pause to make this work.
+
 ## Run the checks
 
-Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt) and [jump checker](/downloads/cicada-3301/jump-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
+Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt) and [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
 
 ```sh
 python3 -B parable-check.txt
@@ -131,6 +165,7 @@ python3 -B gap-period-verifier.txt
 python3 -B circle-verifier.txt
 python3 -B line-permutation-check.txt
 python3 -B jump-check.txt
+python3 -B prime-wheel-check.txt
 ```
 
 Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The third checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
