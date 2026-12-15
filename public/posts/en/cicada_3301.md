@@ -979,6 +979,77 @@ That gave us 263 matches, including `PATRIOTICAL` on page 0. We kept each settin
 
 All 387 attempts missed. The result depends on the word list, the printed breaks and the rule for advancing through the primes.
 
+## December 15, 2026, both ends
+
+How much of page 56 do we have to translate for the computer before it can read the rest?
+
+Last time we gave it 37 runes of the answer. This time we gave it **none**.
+
+We cut off the five runes of the title and the four at the end. We kept the 76 encrypted runes in between, with their word breaks. We told the program how many runes we’d cut from the front so it could start at the sixth prime, 13.
+
+We did give it a big hint. We told it what kind of cipher to try.
+
+Take a prime, divide it by 29 and use the remainder to look up a shift. Each shift from 0 to 28 has to go somewhere in the table, once. We left all 29 spaces blank.
+
+A plain F goes straight through without using a prime. Another letter can turn into an F after a shift. There are five printed Fs in the middle, so we tried all 32 ways to tell them apart.
+
+What filled in the table? The words had to fit together. If a guess for one word puts a 6 in slot 7, every other word that uses that slot has to work with a 6. And no other slot can take it.
+
+We allowed A or I for a single rune. Every longer word had to be a possible spelling from the same list of 370,105 words we’d used earlier. We didn’t give extra credit for sounding like English.
+
+One table worked.
+
+```text
+Remainder    0  1  2  3  4  5  …  27  28
+Shift       28  0  1  2  3  4  …  26  27
+```
+
+There’s the rule for page 56. Subtract one from the prime and wrap around the alphabet. The fourth printed F, the one in `OF`, was the only pause.
+
+Then we put the two ends back.
+
+![The 76 middle runes predict AN END at the front and PAGE at the back. The last letter comes from 15 minus 26 plus 29.](/images/cicada-3301/both-ends.svg)
+
+You can check the last E by hand. Its prime is 433. Divide by 29 and you get a remainder of 27. The table says to subtract 26. The printed rune is 15, so we get −11. Add 29 and we’re at 18, E.
+
+A second program worked from another transcription. It built the spellings backwards and added shifts instead of subtracting them. It found the same answer. We checked all 85 runes against the published solution and encrypted them again.
+
+Page 56 was already solved, and we chose the rules with that in mind. There’s also a second `PAGE` in the middle. Its four printed runes differ from the four at the end. The program had to find the shifts that made them agree.
+
+### What about the pages we can’t read?
+
+In each of the eight long sections we took the longest stretch of complete words without a printed F. The shortest stretch was 73 runes. The longest was 180.
+
+We started the primes over at 2 in each section and allowed every possible count of F pauses before the stretch. We even let different slots share a shift and tried multiplying the printed numbers by anything from 1 to 28.
+
+None of the 9,352 combinations of section, starting position and multiplier gave us a spelling for every word. A name missing from the list could sink a whole passage. So could a different starting point.
+
+### Eleven runes in a circle
+
+We’d been talking about circles and repeating keys. Guess what turned up in the sixth word on page 0.
+
+`REOCCURRING`
+
+Start at prime 6,863,347. Subtract each prime from the printed number. Divide the prime by 12 and look up what to add back.
+
+| Remainder | 1 | 5 | 7 | 11 |
+|---|---|---|---|---|
+| Add | 1 | 18 | 28 | 4 |
+
+Keep the answer between 0 and 28 by wrapping around. The eleven runes fit exactly. There’s no F to give us a choice about what comes next.
+
+`E E N OE Y`
+
+That’s five runes. OE takes one. We checked 25,446 five-rune spellings and it wasn’t there.
+
+We found that example by taking remainders after division by 5, 8, 10 or 12. Above 5, division by 10 groups primes exactly as division by 5 does. Each group of primes with the same remainder gets its own correction. There are four groups for each of those periods.
+
+We tried the fourth through the millionth prime as starting points for the long words from the previous test. We also let the program multiply the printed number and the prime separately. It found 288,382 ways to make one word fit. If a word left a table entry blank, the next word could fill it in.
+
+We kept the settings and tried the next word with at least ten runes and no printed F. In the one section where we’d run out of those, we looked back instead. We allowed every possible number of F pauses between the two. All 534,704 checks missed.
+
+We went looking for a cycle and got a word about repetition. It lasted eleven runes.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1168,4 +1239,26 @@ rustc --edition 2021 -O --crate-name divisor divisor-check.txt -o divisor
 ./divisor known
 ./divisor plant
 ./divisor open
+```
+
+For the test with both ends hidden, save the [blank table solver](/downloads/cicada-3301/blank-table-check.txt) beside `liber_primus_master.txt` and `words_alpha.txt`. The first command after compilation hides both ends. The second tests the eight unsolved passages, allowing repeated shifts and all 28 multipliers.
+
+```sh
+rustc --edition 2021 -O --crate-name blank_table blank-table-check.txt -o blank-table
+./blank-table title last
+./blank-table open repeat all
+```
+
+For the [independent check](/downloads/cicada-3301/blank-audit-check.txt), save [the encrypted page](https://raw.githubusercontent.com/relikd/LiberPrayground/main/pages/p56_an_end.txt) as `p56_an_end.txt` and [the published reading](https://raw.githubusercontent.com/relikd/LiberPrayground/main/pages/solved_p56_an_end.txt) as `solved_p56_an_end.txt`. Keep `words_alpha.txt` in the same directory. The program opens the answer file after it finishes the search.
+
+```sh
+rustc --edition 2021 -O --crate-name blank_audit blank-audit-check.txt -o blank-audit
+./blank-audit p56_an_end.txt solved_p56_an_end.txt
+```
+
+The [four-remainder search](/downloads/cicada-3301/four-slots-check.txt) uses `liber_primus_master.txt` and `words_alpha.txt`. Look for `REOCCURRING` in the output. The next line shows the eleven runes and their primes. The line after that gives the five runes that follow.
+
+```sh
+rustc --edition 2021 -O --crate-name four_slots four-slots-check.txt -o four-slots
+./four-slots
 ```

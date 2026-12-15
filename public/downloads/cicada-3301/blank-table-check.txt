@@ -1,0 +1,575 @@
+//! Free shifts indexed by prime remainders, with word constraints. Run from beside the master text
+//! and words_alpha.txt. Extends the lexicon to all lengths from one through fourteen.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+fn latin(w: &[u8]) -> String {
+    w.iter().map(|&c| SPELL[c as usize]).collect()
+}
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if !w.is_empty() {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if !row.is_empty() && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[10..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [76160, 62784, 48500, 35172, 23912]
+    );
+    d[1] = vec![vec![10], vec![24]];
+    d
+}
+
+type Table = [u8; 29];
+const FREE: u8 = 31;
+type Mask = u32;
+const ALL: Mask = (1 << 29) - 1;
+type Row = [u8; MAX];
+struct Constraint {
+    slots: Vec<usize>,
+    rows: Vec<Row>,
+}
+fn word(c: &W, slots: &[usize], dict: &[W], mul: u8, unique: bool) -> Constraint {
+    let mut keys = vec![];
+    let mut first = vec![];
+    let mut pairs = vec![];
+    let mut copy = vec![];
+    for (pos, &r) in slots.iter().enumerate() {
+        if r == 29 {
+            copy.push(pos)
+        } else if let Some(j) = keys.iter().position(|&s| s == r) {
+            pairs.push((pos, first[j]))
+        } else {
+            keys.push(r);
+            first.push(pos)
+        }
+    }
+    let mut rows = Vec::new();
+    let mut k = [0u8; MAX];
+    for (i, &x) in c.iter().enumerate() {
+        k[i] = (x as u16 * mul as u16 % 29) as u8
+    }
+    'outer: for w in dict {
+        for &i in &copy {
+            if w[i] != 0 {
+                continue 'outer;
+            }
+        }
+        for &(i, j) in &pairs {
+            if w[i] == 0 || (k[i] + 29 - w[i]) % 29 != (k[j] + 29 - w[j]) % 29 {
+                continue 'outer;
+            }
+        }
+        let mut used = 0u32;
+        let mut z = [0; MAX];
+        for (j, &i) in first.iter().enumerate() {
+            if w[i] == 0 {
+                continue 'outer;
+            }
+            let v = (k[i] + 29 - w[i]) % 29;
+            if unique && used >> v & 1 != 0 {
+                continue 'outer;
+            }
+            used |= 1 << v;
+            z[j] = v
+        }
+        rows.push(z);
+    }
+    Constraint { slots: keys, rows }
+}
+// Intersect the values available in every word that sees a given slot.
+fn trim(rules: &mut [Constraint], unique: bool) -> bool {
+    let mut domains = [ALL; 29];
+    loop {
+        let old = domains;
+        for r in rules.iter_mut() {
+            let mut union = [0; MAX];
+            r.rows.retain(|row| {
+                for (i, &s) in r.slots.iter().enumerate() {
+                    if domains[s] >> row[i] & 1 == 0 {
+                        return false;
+                    }
+                }
+                for i in 0..r.slots.len() {
+                    union[i] |= 1 << row[i]
+                }
+                true
+            });
+            if r.rows.is_empty() {
+                return false;
+            }
+            for (i, &s) in r.slots.iter().enumerate() {
+                domains[s] &= union[i]
+            }
+        }
+        if unique {
+            let mut fixed = 0;
+            for x in domains {
+                if x.is_power_of_two() {
+                    if fixed & x != 0 {
+                        return false;
+                    }
+                    fixed |= x
+                }
+            }
+            for x in &mut domains {
+                if !x.is_power_of_two() {
+                    *x &= !fixed;
+                    if *x == 0 {
+                        return false;
+                    }
+                }
+            }
+        }
+        if old == domains {
+            return true;
+        }
+    }
+}
+
+// Project each word onto the shift variables it touches, in the same
+// variable order. Each trie edge assigns one shift. Intersect edge masks
+// from ALL words touching that shift before branching.
+#[derive(Clone, Copy, Default)]
+struct Node {
+    allowed: u32,
+    offset: u32,
+}
+struct Plan {
+    order: Vec<(usize, Vec<usize>)>,
+    nodes: Vec<Node>,
+    roots: [u32; 64],
+}
+fn build(rows: &mut [Row], indices: &[usize], nodes: &mut Vec<Node>, ptr: usize) {
+    let j = indices[0];
+    let mut allowed = 0;
+    for x in rows.iter() {
+        allowed |= 1u32 << x[j]
+    }
+    let base = nodes.len();
+    nodes[ptr] = Node {
+        allowed,
+        offset: base as u32,
+    };
+    if indices.len() == 1 {
+        return;
+    }
+    nodes.resize(base + allowed.count_ones() as usize, Node::default());
+    let mut i = 0;
+    let mut at = base;
+    while i < rows.len() {
+        let mut stop = i + 1;
+        while stop < rows.len() && rows[stop][j] == rows[i][j] {
+            stop += 1
+        }
+        build(&mut rows[i..stop], &indices[1..], nodes, at);
+        i = stop;
+        at += 1
+    }
+}
+fn order(mut rules: Vec<Constraint>) -> Plan {
+    let mut uses: Vec<Vec<usize>> = vec![vec![]; 29];
+    let mut seen = 0u32;
+    let mut power = vec![];
+    let mut count = vec![0; rules.len()];
+    let ln29 = 29f64.ln();
+    for (j, r) in rules.iter().enumerate() {
+        for &s in &r.slots {
+            uses[s].push(j)
+        }
+        power.push((r.rows.len() as f64).ln());
+    }
+    let mut order = vec![];
+    loop {
+        let cost = |s: usize| {
+            let mut net = 0.;
+            for &j in &uses[s] {
+                let known = count[j] as f64;
+                let free = rules[j].slots.len() as f64 - known;
+                let remain = (power[j] - known * ln29).max(0.);
+                net += ((remain - ln29).min(0.)) + 0.17 * ((remain / free) - ln29)
+            }
+            net
+        };
+        let Some(s) = (0..29usize)
+            .filter(|&s| seen >> s & 1 == 0 && !uses[s].is_empty())
+            .min_by(|&a, &b| cost(a).total_cmp(&cost(b)))
+        else {
+            break;
+        };
+        for &j in &uses[s] {
+            count[j] += 1
+        }
+        seen |= 1 << s;
+        order.push((s, uses[s].clone()));
+    }
+    let mut nodes = vec![];
+    let mut roots = [0; 64];
+    assert!(rules.len() <= 64);
+    for (j, r) in rules.iter_mut().enumerate() {
+        if r.slots.is_empty() {
+            continue;
+        }
+        let perm: Vec<usize> = order
+            .iter()
+            .filter_map(|(s, _)| r.slots.iter().position(|x| x == s))
+            .collect();
+        r.rows.sort_unstable_by(|a, b| {
+            for &k in &perm {
+                if a[k] != b[k] {
+                    return a[k].cmp(&b[k]);
+                }
+            }
+            std::cmp::Ordering::Equal
+        });
+        let base = nodes.len();
+        roots[j] = base as u32;
+        nodes.push(Node::default());
+        build(&mut r.rows, &perm, &mut nodes, base)
+    }
+    Plan {
+        order,
+        nodes,
+        roots,
+    }
+}
+fn dfs(
+    t: &Plan,
+    z: Table,
+    used: Mask,
+    unique: bool,
+    calls: &mut u64,
+    visit: &mut impl FnMut(Table),
+) {
+    fn step(
+        t: &Plan,
+        level: usize,
+        ptr: &mut [u32; 64],
+        z: &mut Table,
+        used: Mask,
+        unique: bool,
+        calls: &mut u64,
+        visit: &mut impl FnMut(Table),
+    ) {
+        *calls += 1;
+        if level == t.order.len() {
+            visit(*z);
+            return;
+        }
+        let (s, words) = &t.order[level];
+        let mut allowed = if unique { ALL & !used } else { ALL };
+        let mut prev = [0u32; 24];
+        for (i, &j) in words.iter().enumerate() {
+            prev[i] = ptr[j];
+            allowed &= t.nodes[ptr[j] as usize].allowed;
+            if allowed == 0 {
+                return;
+            }
+        }
+        while allowed != 0 {
+            let x = allowed.trailing_zeros();
+            z[*s] = x as u8;
+            let bit = 1 << x;
+            for (i, &j) in words.iter().enumerate() {
+                let node = t.nodes[prev[i] as usize];
+                ptr[j] = node.offset + ((bit - 1) & node.allowed).count_ones()
+            }
+            step(t, level + 1, ptr, z, used | bit, unique, calls, visit);
+            allowed -= bit;
+        }
+        for (i, &j) in words.iter().enumerate() {
+            ptr[j] = prev[i]
+        }
+    }
+    step(
+        t,
+        0,
+        &mut t.roots.clone(),
+        &mut z.clone(),
+        used,
+        unique,
+        calls,
+        visit,
+    )
+}
+#[derive(Default)]
+struct ResultSet {
+    tests: usize,
+    passed: usize,
+    nodes: u64,
+    count: u64,
+    best: Vec<(String, Table, usize, usize, u8)>,
+}
+fn solve(
+    ws: &[W],
+    start: usize,
+    copy: usize,
+    mul: u8,
+    unique: bool,
+    dict: &[Words],
+    primes: &[i32],
+    result: &mut ResultSet,
+) {
+    result.tests += 1;
+    let mut j = start;
+    let mut f = 0;
+    let mut indices = vec![];
+    let mut rules = vec![];
+    for c in ws {
+        let mut slots = vec![];
+        for &x in c {
+            let pause = x == 0 && copy >> f & 1 != 0;
+            f += usize::from(x == 0);
+            if pause {
+                slots.push(29)
+            } else {
+                slots.push(primes[j] as usize % 29);
+                j += 1
+            }
+        }
+        let r = word(c, &slots, &dict[c.len()], mul, unique);
+        if r.rows.is_empty() {
+            return;
+        }
+        indices.push(slots);
+        rules.push(r)
+    }
+    rules.sort_by_key(|r| r.rows.len());
+    if !trim(&mut rules, unique) {
+        return;
+    }
+    result.passed += 1;
+    let plan = order(rules);
+    dfs(&plan, [FREE; 29], 0, unique, &mut result.nodes, &mut |z| {
+        result.count += 1;
+        let mut decoded = vec![];
+        for (cw, index) in ws.iter().zip(&indices) {
+            let mut w = vec![];
+            for (&x, &r) in cw.iter().zip(index) {
+                let a = if r == 29 {
+                    assert_eq!(x, 0);
+                    0
+                } else {
+                    assert!(z[r] < 29);
+                    let v = ((x as i32 * mul as i32 - z[r] as i32).rem_euclid(29)) as u8;
+                    assert_ne!(v, 0);
+                    assert_eq!((v + z[r]) % 29, (x as u16 * mul as u16 % 29) as u8);
+                    v
+                };
+                w.push(a)
+            }
+            assert!(dict[w.len()].binary_search(&w).is_ok());
+            decoded.push(latin(&w))
+        }
+        if result.best.len() < 5 {
+            result.best.push((decoded.join(" "), z, start, copy, mul))
+        }
+    })
+}
+
+fn run(ws: &[W]) -> (usize, usize, usize, usize, usize) {
+    let mut best = (0, 0, 0, 0, 0);
+    let mut pos = 0;
+    let mut f = 0;
+    let mut i = 0;
+    while i < ws.len() {
+        if ws[i].contains(&0) || ws[i].len() > MAX {
+            pos += ws[i].len();
+            f += ws[i].iter().filter(|&&x| x == 0).count();
+            i += 1;
+            continue;
+        }
+        let start = pos;
+        let j = i;
+        while i < ws.len() && !ws[i].contains(&0) && ws[i].len() <= MAX {
+            pos += ws[i].len();
+            i += 1
+        }
+        if pos - start > best.0 {
+            best = (pos - start, j, i, start - f, start)
+        }
+    }
+    best
+}
+fn display(id: usize, r: &ResultSet) {
+    println!(
+        "section {id} tests={} passed={} nodes={} matches={}",
+        r.tests, r.passed, r.nodes, r.count
+    );
+    for (text, z, start, copies, mul) in &r.best {
+        println!("start={start} mask={copies} u={mul} {text}\n{z:?}")
+    }
+}
+fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    let has = |key: &str| args.iter().any(|a| a == key);
+    let unique = !has("repeat");
+    let p = primes(5000);
+    let all = parts();
+    let d = dictionary();
+    let max = if has("all") { 28 } else { 1 };
+    println!(
+        "distinct={unique} max u={max} words by length {:?}",
+        d.iter().map(Vec::len).collect::<Vec<_>>()
+    );
+    assert!(d[5].binary_search(&vec![18, 18, 9, 22, 26]).is_err());
+    if has("open") {
+        for id in [7, 8, 9, 11, 12, 13, 14, 15] {
+            let ws = &all[id];
+            let (len, i, j, l, h) = run(ws);
+            println!("length={len} words={}..{j} offsets={l}..{h}", i + 1);
+            let mut r = ResultSet::default();
+            for start in l..=h {
+                for mul in 1..=max {
+                    solve(&ws[i..j], start, 0, mul, unique, &d, &p, &mut r)
+                }
+            }
+            display(id, &r)
+        }
+    } else {
+        let page = &all[16];
+        let lo = if has("title") { 2 } else { 0 };
+        let hi = if has("last") {
+            page.len() - 1
+        } else {
+            page.len()
+        };
+        let skip = page[..lo].iter().flatten().count();
+        let ws = &page[lo..hi];
+        let mut r = ResultSet::default();
+        assert_eq!(ws.iter().flatten().filter(|&&x| x == 0).count(), 5);
+        for copies in 0..32 {
+            for mul in 1..=max {
+                solve(ws, skip, copies, mul, unique, &d, &p, &mut r);
+                if has("verbose") {
+                    println!("copies {copies} nodes {} hits {}", r.nodes, r.count)
+                }
+            }
+        }
+        display(16, &r);
+        for (_, z, _, copies, mul) in &r.best {
+            let mut j = 0;
+            let mut f = 0;
+            let mut full = vec![];
+            for c in page {
+                let mut w = String::new();
+                for &x in c {
+                    let pause = x == 0 && copies >> f & 1 != 0;
+                    f += usize::from(x == 0);
+                    if pause {
+                        w.push('F');
+                        continue;
+                    }
+                    let shift = z[p[j] as usize % 29];
+                    j += 1;
+                    if shift == FREE {
+                        w.push('?');
+                        continue;
+                    }
+                    let y = (*mul as i32 * x as i32 - shift as i32).rem_euclid(29) as usize;
+                    assert_eq!((y + shift as usize) % 29, (*mul as usize * x as usize) % 29);
+                    w.push_str(SPELL[y])
+                }
+                full.push(w)
+            }
+            println!("replay {}", full.join(" "))
+        }
+    }
+}
