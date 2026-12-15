@@ -341,6 +341,47 @@ Neither 2 nor 5 can join that pair with either multiplier. Both have to go with 
 
 That exhausts the two keys. It doesn’t exhaust English. A missing word or a different spelling could change the result. So could a key that remembers more than the previous word.
 
+## December 15, 2026, the missing shift
+
+Could we get a key back if we forgot what it was?
+
+We took two words from [a koan people have already solved](https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/MASTER_TRACKER.md).
+
+`ᛞᛁᛉᚾᚢᛚᚠᚻᚱᚹᛈᛞᛡ`  
+`ᛖᚩᛈᚢᛠᛁᛁᚻᛞ`
+
+For each word, the program tried every spelling of the right length from the 370,105-word list. This time we left out the extra spelling of BELEIUE. Subtract a guess from the printed runes and you get the shifts that would make the guess work. If both words use the same repeating key, the shifts have to agree wherever the two words overlap.
+
+We let each word start anywhere on the circle and go either way. A printed F could use a shift or pass through unchanged. We started with a circle of one letter and kept making it bigger.
+
+The first fit came at 13. There was only one way to do it once we’d fixed where the first word started and which way it went.
+
+![CIRCUMFERENCE supplies twelve shifts. EXPLAINED shares eight of them and supplies the missing zero.](/images/cicada-3301/missing-shift.svg)
+
+The first word has 13 letters, but its F sat out. The E at the start of EXPLAINED gave us the missing zero. Zero is F in the key. Read from the third column and wrap around to get the familiar `FIRFUMFERENFE`.
+
+At 14, we could put any of 29 letters in the extra space. We tried three more words from later in the passage. The 13-letter key gave us `STUDENT`, `STUDENTS` and `ENLIGHTENED`. Each had just one reading. All 29 longer keys missed all three.
+
+### The trouble with THEORETICIANS
+
+On pages 34 and 35 we got `CARPOPODITIC` and `THEORETICIANS` out of a 16-letter key.
+
+There are 65 other words at least seven runes long in that section. The key didn’t give us a single dictionary match among them.
+
+### How short could the key be?
+
+On pages 40 through 55, six words have at least twelve runes left even if we let every F sit out. They’re on pages 40, 43, 46, 52, 52 again and 55. We checked them against [a second transcription](https://github.com/relikd/LiberPrayground/tree/main/pages).
+
+Take twelve shifts. You can read a run of eight starting at position 1, 2, 3, 4 or 5. The first of the two words on page 52 has thirteen shifts, so it has room for six starts. That gives us **31 starts** across the six words.
+
+Turn any backwards run around so we’re reading them all clockwise. What if two of those starts land on the same spot on the key? All eight shifts have to match.
+
+We checked every spelling on the list, including every allowed choice for F. Within any one reading of a word, the runs were all different. Between words we couldn’t match a single run of eight, even backwards.
+
+So a repeating key shared by those six words needs **at least 31 positions**. Even if we throw out any three words, the other three still need at least 15. That rules out both familiar keys for those three under these rules.
+
+A different spelling, a break inside a word or a change in how the shifts work could change that count. We still haven’t read a new page.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -373,4 +414,10 @@ For the five words, save the [pinned word list](https://raw.githubusercontent.co
 
 ```sh
 python3 -B after-word-check.txt
+```
+
+Use the same two input files with the [missing shift checker](/downloads/cicada-3301/missing-shift-check.txt). It recovers the known key, tests the false lead on pages 34 and 35 and counts the 31 starts.
+
+```sh
+python3 -B missing-shift-check.txt
 ```

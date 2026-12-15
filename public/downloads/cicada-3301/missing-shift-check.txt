@@ -1,0 +1,174 @@
+"""The missing shift. Python 3.10+ standard library, no network access.
+Save the two inputs next to this program and run python3 -B missing-shift-check.txt
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All section and word indices are zero based. Results depend on this list,
+the spelling rules below, word boundaries, and the stated form of the key.
+"""
+from operator import itemgetter
+from collections import defaultdict
+import hashlib, itertools, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in (5,14,15)}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+def show(w):
+    return ''.join(names[t] for t in w)
+
+def vectors(c,pool):
+    # If a literal F is copied, the printed rune and the proposed rune
+    # must both be F. Each such position can also use the ordinary rule.
+    for p in pool[len(c)]:
+        x=bytes((a-b)%29 for a,b in zip(c,p))
+        yield x,p
+        allowed=[i for i,(a,b) in enumerate(zip(c,p)) if a==b==0]
+        for n in range(1,len(allowed)+1):
+            for skip in itertools.combinations(allowed,n):
+                yield bytes(t for i,t in enumerate(x) if i not in skip),p
+
+def intersect(A,B,m):
+    # By rotating or reflecting the key, put the first shift of A in
+    # slot zero and walk forwards. Each word must agree with itself
+    # after m steps. Test the two words at every shared slot.
+    def valid(rows):
+        result=defaultdict(list)
+        for v,p in rows:
+            if v[m:]==v[:-m]:result[min(m,len(v))].append((v[:m],p))
+        return result
+    one,two=valid(A),valid(B)
+    for a,xs in one.items():
+        for b,ys in two.items():
+            for start,d in itertools.product(range(m),(1,-1)):
+                order=[(start+d*j)%m for j in range(b)]
+                same=[j for j in range(b) if order[j]<a]
+                # The tested pairs always overlap throughout this range of m.
+                assert same
+                left=itemgetter(*(order[j] for j in same))
+                right=itemgetter(*same)
+                lookup=defaultdict(list)
+                for y,q in ys:lookup[right(y)].append((y,q))
+                for x,p in xs:
+                    for y,q in lookup.get(left(x),()):
+                        k=list(x)+[None]*(m-a)
+                        for j,i in enumerate(order):
+                            assert k[i] in (None,y[j])
+                            k[i]=y[j]
+                        yield k,p,q,start,d
+
+def readings(c,key,pool):
+    hits=set()
+    zeros=[j for j,t in enumerate(c) if t==0]
+    for n in range(len(zeros)+1):
+        for skip in itertools.combinations(zeros,n):
+            for r,d in itertools.product(range(len(key)),(1,-1)):
+                p=bytearray()
+                for j,t in enumerate(c):
+                    if j in skip:p.append(0)
+                    else:
+                        p.append((t-key[r])%29)
+                        r=(r+d)%len(key)
+                if bytes(p) in pool[len(p)]:hits.add(bytes(p))
+    return sorted(show(p) for p in hits)
+
+def search(w,ids,limit,pool):
+    a,b=(list(vectors(w[j],pool)) for j in ids)
+    for m in range(1,limit+1):
+        matches=list(intersect(a,b,m))
+        if matches:
+            print('First length',m,'pair fits',len(matches))
+            assert len(matches)==1
+            k,p,q,h,d=matches[0]
+            assert None not in k
+            print('Words',ids,show(p),show(q),'second starts at',h,'step',d)
+            print('Shifts from the first word’s starting point',*k,flush=True)
+            return bytes(k),a,b
+    raise ValueError('No fit')
+
+def short_keys(data,pool):
+    w=data[5]
+    k,a,b=search(w,(17,7),13,pool)
+    # Rotate the recovered cycle into the conventional spelling.
+    assert show(k[1:]+k[:1])=='FIRFUMFERENFE'
+    later=[w[j] for j in (64,84,86)]
+    answers=[readings(c,k,pool) for c in later]
+    print('Three later words',answers,flush=True)
+    assert answers==[['STUDENT'],['STUDENTS'],['ENLIGHTENED']]
+    longer=list(intersect(a,b,14))
+    assert len(longer)==1
+    template=longer[0][0]
+    assert template.count(None)==1
+    choices=[bytes(value if t is None else t for t in template) for value in range(29)]
+    assert not any(readings(c,u,pool) for u in choices for c in later)
+    print('At length 14, all 29 completions miss each of the three later words.')
+    w=data[14]
+    k,_,_=search(w,(85,110),16,pool)
+    rest=[u for j,u in enumerate(w) if len(u)>=7 and j not in (85,110)]
+    hits=sum(bool(readings(c,k,pool)) for c in rest)
+    print('Other long words this key reads',hits,'of',len(rest),flush=True)
+    assert (hits,len(rest))==(0,65)
+
+def long_keys(w,pool):
+    selected=[j for j,c in enumerate(w) if len(c)-c.count(0)>=12]
+    assert selected==[8,180,373,591,620,725]
+    previous=set()
+    total=0
+    for j in selected:
+        c=w[j]
+        # Count only the starts which are guaranteed to exist even with
+        # every printed F copied. Extra shifts can only add windows.
+        count=len(c)-c.count(0)-7
+        current=set()
+        for x,p in vectors(c,pool):
+            runs=[x[t:t+8] for t in range(count)]
+            # Within one word the direction cannot change. Its candidate
+            # spelling and copy choices must also stay the same.
+            assert len(set(runs))==count
+            for v in runs:current.add(min(v,v[::-1]))
+        # Two different words may go in opposite directions. An identical
+        # starting slot in the forward key would force a match up to reversal.
+        assert previous.isdisjoint(current)
+        previous.update(current)
+        total+=count
+        print('Word',j,'guaranteed starts',count,'distinct runs up to reversal',len(current))
+    print('At least',total,'slots for a cycle common to these six words')
+    assert total==31
+if __name__=='__main__':
+    if not __debug__:raise SystemExit('Run without -O so every check executes.')
+    data=load()
+    pool=dictionary()
+    short_keys(data,pool)
+    long_keys(data[15],pool)
