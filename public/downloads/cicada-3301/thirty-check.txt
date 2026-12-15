@@ -1,0 +1,311 @@
+"""Check the 30-word bound and its extension to 83 words. Python 3.10+, no packages or network.
+Run python3 -B thirty-check.txt with liber_primus_master.txt next to this file.
+Add --full to repeat the exhaustive search with a C++17 compiler called c++.
+The default checks the two finalists and a whole-book example. It does not prove exhaustiveness.
+Source https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+"""
+import hashlib, math, re, subprocess, sys, tempfile
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+N=1000000
+M=16000000
+def read():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    parts=raw.decode().split('\n\n',1)[1].split('$')
+    return [re.sub(r'[\s/%]','',parts[s]) for s in (11,13)]
+def extract(t):
+    pos=[m.start() for m in re.finditer('['+abc+']+',t) if len(m.group())==1]
+    rows=[]
+    for i,j in enumerate(pos):
+        g=t[pos[i-1]:j] if i else ''
+        assert not set(g)-set(abc+'-.') and t[j]!='ᚠ'
+        rows.append((abc.index(t[j]),sum(x in abc for x in g),g.count('ᚠ'),g.count('-'),g.count('.')))
+    return rows,pos
+def sieve():
+    flags=bytearray([1])*(M+1)
+    for p in range(2,math.isqrt(M)+1):
+        if flags[p]:flags[p*p::p]=bytes((M-p*p)//p+1)
+    return [p for p in range(2,M+1) if flags[p]]
+def bitmaps(P):
+    key=bytes((p-1)%29 for p in reversed(P))
+    return [int(key.translate(bytes(48+(i==j) for j in range(256))),2) for i in range(29)]
+def dist(row,w,z):
+    _,g,f,n,m=row
+    return g+w*n+z*m
+def advance(T,rows,setting):
+    # Every bit is one possible zero-based prime index. Advance from all
+    # starts, branch for each F, then enforce the new singleton condition.
+    w,z,d,a,b=setting
+    state=(1<<N)-1
+    for row in rows:
+        x,_,nf,_,_=row
+        state<<=dist(row,w,z)-nf
+        for _ in range(nf):state|=state<<1
+        state&=T[(d*x-a)%29]|T[(d*x-b)%29]
+        if not state:break
+    return state
+def slot(P,x,d,j):
+    return (d*x-(P[j]-1))%29
+def paths(P,rows,setting,h,extra=0):
+    w,z,d,a,b=setting
+    state={h:[]}
+    for i,row in enumerate(rows):
+        x,_,nf,_,_=row
+        jump=dist(row,w,z)+(extra if i==15 else 0)
+        nxt={}
+        for j,path in state.items():
+            for pause in range(nf+1):
+                k=j+jump-pause
+                if slot(P,x,d,k) in (a,b):nxt[k]=path+[k]
+        state=nxt
+    return state
+def search(rows):
+    with tempfile.TemporaryDirectory() as tmp:
+        src=Path(tmp)/'search.cpp';exe=Path(tmp)/'search'
+        src.write_text(CPP)
+        subprocess.run(['c++','-std=c++17','-O3',str(src),'-o',str(exe)],check=True)
+        data=f'{N} 29 {M}\n'+''.join(' '.join(map(str,r))+'\n' for r in rows[:15])
+        out=subprocess.check_output([str(exe)],input=data,text=True)
+    return {tuple(map(int,s.split())) for s in out.splitlines()}
+# The printed marks in the JPEGs differ from the plain transcript.
+# https://github.com/krisyotam/cicada3301/tree/main/liber-primus/original-onion7
+# Section and zero-based local index of the rune AFTER the gap. Replace
+# - . & (one, four, thirteen dots) by the groups actually present.
+# 3 and T mean groups of three and ten dots. # denotes a printed number.
+# At 2474 in section 15 this skips the numerical grid on pp. 49-51.
+edits={
+ 7:{13:'&'},
+ 8:{16:'&',119:'&',122:'&',381:"'",588:'3-',812:'&',823:'&',930:'."',948:'"-',1131:'&&'},
+ 9:{692:'-#-',1036:'3-'},
+ 11:{11:'&',1355:'-3',1526:"'",1847:'-"',1866:'".'},
+ 12:{16:'&'},
+ 13:{19:'&',1433:'&',1443:'&'},
+ 14:{8:'&',464:"'",754:'T#',893:'.#',984:'#',1082:'.#',1149:'3',1178:'.#',1307:'.T',1468:'&',1471:'&'},
+ 15:{75:'."',87:'"-',171:'-"',229:'".',449:"'",571:'."',639:'"."',799:'"-',1689:'3',
+     2474:'T',2882:'."',2952:'"-',3008:'&',3017:'&'}
+}
+def passage(s,source):
+    c=[];gaps=[];gap=''
+    for ch in source:
+        if ch in abc:
+            g=edits.get(s,{}).get(len(c),gap) if c else ''
+            c.append(abc.index(ch));gaps.append(g);gap=''
+        elif ch in '-.&':gap+=ch
+    starts=[i for i,g in enumerate(gaps) if i==0 or any(x in '-.&3T#' for x in g)]
+    words=[(i,j) for i,j in zip(starts,starts[1:]+[len(c)])]
+    single=[i for i,j in words if j-i==1]
+    return c,gaps,words,single
+def all_words(P,fit):
+    parts=Path(__file__).with_name('liber_primus_master.txt').read_text(encoding='utf-8').split('\n\n',1)[1].split('$')
+    h={7:10023,8:222403,9:660634,11:647466,12:15652,13:517737,14:302227,15:744980}
+    costs={'-':12,'.':11,'3':200,"'":200,'T':43,'&':6,'"':0,'#':0}
+    swap={10:11,11:10,13:24,24:13}
+    tr='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+    totals=[0,0,0]
+    for s in range(7,16):
+        c,gaps,words,single=passage(s,parts[s])
+        extra=[sum(costs[x] for x in g) for g in gaps]
+        # Advance over marks and non-copies only. Choose the earliest
+        # available copies between two singletons when several paths fit.
+        start=h[s]-single[0]-sum(extra[:single[0]+1]) if single else 0
+        assert 0<=start<N
+        rows=[];prev=None
+        for j in single:
+            rows.append((c[j],j-prev+sum(extra[prev+1:j+1]) if prev!=None else 0,
+                         c[prev:j].count(0) if prev!=None else 0,0,0))
+            prev=j
+        copies=set()
+        if single:
+            states=paths(P,rows,fit,h[s])
+            js=states[min(states)]
+            for i in range(1,len(single)):
+                n=js[i-1]+rows[i][1]-js[i]
+                spots=[j for j in range(single[i-1]+1,single[i]) if c[j]==0]
+                assert 0<=n<=len(spots)
+                copies.update(spots[:n])
+        k=start;y=[]
+        for i,x in enumerate(c):
+            k+=extra[i]
+            if i in copies:
+                assert x==0;y.append(0);continue
+            if i in single:assert k==js[single.index(i)]
+            value=slot(P,x,27,k)
+            y.append(swap.get(value,value))
+            k+=1
+        assert all(y[j] in (10,24) for j in single)
+        back=[]
+        for i,v in enumerate(y):
+            if i in copies:back.append(0);continue
+            j=start+i+sum(extra[:i+1])-sum(u<i for u in copies)
+            back.append((swap.get(v,v)+P[j]-1)*pow(27,-1,29)%29)
+        assert back==c
+        first=' '.join(''.join(tr[v] for v in y[a:b]) for a,b in words[:5])
+        print('Section',s,'start',start,'F copies',len(copies),'singletons',len(single),'opening',first)
+        totals=[a+b for a,b in zip(totals,(len(c),len(words),len(single)))]
+    assert totals==[12956,2896,83]
+    print('All 83 fit two letters. Re-encrypted all 12,956 runes, including the nine-rune caption. No new plaintext.')
+def word_test(P,T,v,fit,right):
+    # Find every possible *initial* index by walking backward through
+    # the second passage. With a maximum mark cost of 200 the other
+    # finalist cannot work, since 642 exceeds twice 200.
+    w,z,d,a,b=fit
+    allowed=None
+    for row in reversed(v):
+        x,_,f,_,_=row
+        mask=T[(d*x-a)%29]|T[(d*x-b)%29]
+        allowed=mask if allowed is None else allowed&mask
+        for _ in range(f):allowed|=allowed<<1
+        allowed>>=dist(row,w,z)
+    assert allowed&((1<<N)-1)==1<<517737
+    _,positions=extract(right)
+    j=517737
+    words=right[positions[0]:].split('-')[:4]
+    assert words==['ᛈ','ᚫᛈᚦ','ᚱᛗᛚᚳ','ᛒᚷᚣᛗᛠᛒᚫ']
+    for word in words:
+        seq=[]
+        for x in word:
+            assert x!='ᚠ'
+            seq.append(slot(P,abc.index(x),d,j))
+            j+=1
+        j+=w
+    print('On page 27 the word',word,'must use slots',seq)
+    assert seq==[6,10,10,10,15,19,28]
+    for i in range(1,4):
+        k=517781+i
+        print(word[i],abc.index(word[i]),k,P[k],(P[k]-1)%29,seq[i])
+def main():
+    if not __debug__:raise RuntimeError('Use Python without -O.')
+    left,right=read()
+    u,_=extract(left);v,_=extract(right)
+    assert (len(u),len(v))==(18,12)
+    P=sieve()
+    assert len(P)>N+20000
+    T=bitmaps(P)
+    target={(12,11,27,11,13,647466,648983,651468),(18,25,19,6,27,676625,678744,682227)}
+    if '--full' in sys.argv:
+        result=search(u)
+        settings={t[:5] for t in result}
+        print('First 15 words:',len(result),'endpoint records in',len(settings),'settings')
+        assert (len(result),len(settings))==(122,117)
+        winners={t for t in result if advance(T,v,t[:5])}
+        assert winners==target
+    else:
+        winners=target
+        print('Quick check of the two finalists. Use --full to derive the shortlist.')
+    for rec in sorted(winners):
+        setting=rec[:5]
+        h,center,end=rec[5:]
+        assert advance(T,v,setting)
+        assert end in paths(P,u[:15],setting,h)
+        assert center in paths(P,u[:5],setting,h)
+        print('Fits 15 + 12:',setting,'first index',h)
+        earliest=[]
+        for n in (16,17,18):
+            e=next(e for e in range(1000) if paths(P,u[:n],setting,h,e))
+            earliest.append(e)
+        print('Smallest extra jumps at 28, 29 and 30 words:',earliest)
+        assert earliest==([7,31,400] if setting[0]==12 else [0,556,642])
+    fit=(12,11,27,11,13)
+    near=paths(P,u[:17],fit,647466,31)
+    assert set(near)=={653440}
+    j=next(iter(near));x=u[17][0]
+    jump=dist(u[17],12,11)
+    assert jump==77 and u[17][2]==1 and x==9
+    last=[(k,P[k],slot(P,x,27,k)) for k in (j+76,j+77)]
+    print('With 31 extra steps, word 30 has (index, prime, slot):',last)
+    assert last==[(653516,9819959,4),(653517,9819961,2)]
+    print('At 400, both passages fit. Checking the entire text next.')
+    all_words(P,fit)
+    word_test(P,T,v,fit,right)
+
+CPP=r'''// Full check for the first 15 singletons in the earlier passage.
+// Use 5 nearby words (#5..#9) with just one possible pause. Guess
+// the two slots relative to #5. Precompute which 4 prime differences
+// each such pattern requires. Check the rest by extending the ends.
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <set>
+#include <vector>
+using namespace std;
+using Row=array<int,5>;
+using Answer=array<int,8>;
+struct Pattern { int scale, delta, next; };
+constexpr int R=29;
+int mod(int x){ int v=x%R;return v<0?v+R:v; }
+int main(){
+    int N,width,M;
+    cin>>N>>width>>M;
+    Row row[15];
+    for(auto &r:row)for(int &i:r)cin>>i;
+    assert(cin && row[5][2]==0 && row[6][2]==0 && row[7][2]==1 && row[8][2]==0);
+    vector<uint8_t> sieve(M+1,1), key;
+    for(int i=2;i<=M;i++)if(sieve[i]){
+        key.push_back((i-1)%R);
+        if(i<=M/i)for(int j=i*i;j<=M;j+=i)sieve[j]=0;
+    }
+    // key_i-key_4 = scale*(x_i-x_4) - (slot_i-slot_4).
+    vector<int> heads(R*R*R*R,-1);
+    vector<Pattern> patterns;
+    for(int d=1;d<R;d++)for(int delta=1;delta<R;delta++)
+        for(int bits=0;bits<16;bits++){
+            int id=0;
+            for(int i=5;i<=8;i++){
+                int slot=(bits>>(i-5)&1)*delta;
+                id=id*R+mod(d*(row[i][0]-row[4][0])-slot);
+            }
+            patterns.push_back({d,delta,heads[id]});
+            heads[id]=int(patterns.size())-1;
+        }
+    set<Answer> result;
+    for(int w=0;w<width;w++)for(int z=0;z<width;z++){
+        int gap[15],hi=0,lo=0,span=0;
+        for(int i=1;i<15;i++){
+            auto r=row[i];
+            span+=(gap[i]=r[1]+r[3]*w+r[4]*z);
+            if(i<=4){lo+=gap[i]-r[2];hi+=gap[i];}
+        }
+        assert(N+span<int(key.size()));
+        for(int skip=0;skip<=1;skip++){
+            int x=gap[5],y=x+gap[6],p=y+gap[7]-skip,q=p+gap[8];
+            for(int h=lo;h<N+hi;h++){
+                int base=R-key[h];
+                int id=((base+key[h+x])%R*R+(base+key[h+y])%R);
+                id=(id*R+(base+key[h+p])%R)*R+(base+key[h+q])%R;
+                for(int k=heads[id];k>=0;k=patterns[k].next){
+                    auto f=patterns[k];int d=f.scale;
+                    int a=mod(d*row[4][0]-key[h]),b=mod(a+f.delta);
+                    // State is the total number of pauses on this side.
+                    auto extend=[&](int start,int first,int direction){
+                        uint64_t states=1;
+                        for(int i=first;i>=0 && i<15 && states;i+=direction){
+                            int j=direction<0?i+1:i;
+                            start+=direction*gap[j];
+                            for(int u=0;u<row[j][2];u++)states|=states<<1;
+                            uint64_t keep=0;
+                            for(auto m=states;m;m&=m-1){
+                                int t=start-direction*__builtin_ctzll(m);
+                                if(t<0 || (i==0 && t>=N))continue;
+                                int value=mod(d*row[i][0]-key[t]);
+                                if(value==a||value==b)keep|=m&(-m);
+                            }
+                            states=keep;
+                        }
+                        vector<int> hits;
+                        for(auto m=states;m;m&=m-1)hits.push_back(start-direction*__builtin_ctzll(m));
+                        return hits;
+                    };
+                    auto left=extend(h,3,-1);
+                    if(left.empty())continue;
+                    auto right=extend(h+q,9,1);
+                    for(int l:left)for(int r:right)result.insert({w,z,d,min(a,b),max(a,b),l,h,r});
+                }
+            }
+        }
+    }
+    for(auto r:result){for(int i:r)cout<<i<<" ";cout<<"\n";}
+}
+'''
+if __name__=='__main__':main()
