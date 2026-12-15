@@ -1115,6 +1115,43 @@ We got 7,233 fits, counting different settings separately. These are strings of 
 
 Even if we stopped caring about words after the opening, the best fit got just 596 runes into the gap before it broke the F rule. It needed to get through 2,690.
 
+## December 15, 2026, one rune short
+
+We missed four matching words by a single rune.
+
+Start page 40 at the prime 10,427. Let 63 Fs pass through unchanged. The vertical bar marks the end of the match.
+
+```text
+p40   2 2 21 22 4   13 7 27 5 19 4 27   11 9   16 4 | 12
+p53   2 2 21 22 4   13 7 27 5 19 4 27   11 9   16 4 | 10
+```
+
+Encrypt that reading again and all 3,316 runes come back. Under the prime and F rules above, the two quotations can agree for exactly 16 runes. The test we ran on 17 rules out anything longer.
+
+The first word starts with TH TH. Could another key give us something we can read?
+
+### Seven words to check
+
+Once we let the fourth words end differently, the F at the end of that word in the first quotation can be a copy. Of 1,503,360 ways to line up the primes under the two quotations, only two work. One gives us 25 tables of shifts and the other gives us eight. I’ve left out one unused slot. The only prime divisible by 29 is 29 itself, and every working start comes after it.
+
+The 33 tables produce just two openings. The other starts D W D. I checked both against the 15 one-rune words scattered through the section. In the solved pages, all 27 words that short read A or I.
+
+![Seven one-rune words have no possible letter in common with one another.](/images/cicada-3301/seven-words.svg)
+
+Count from zero at the start of page 40, skipping the marks and the number grid. The word at 136 has to be 11 or 15. The one at 1,211 has to be 14 or 23. At 1,332 it’s 7 or 24. Even if you get to rename the whole alphabet, you need three different letters for those three words.
+
+Sometimes a printed F works either way. We tried each table with every valid starting prime and every way to copy the Fs. Those 1,996,714,368 combinations give us 176 different lists of one-rune words. Every list uses at least eight letters. At best, three of the 15 words read A or I. Pick any two letters you like and the best you can do is six.
+
+Neither opening fits the spelling we see in the solved pages.
+
+### What if only the first three words match?
+
+I went back to 14 runes and gave the fourth word complete freedom. This time I required all 15 one-rune words to read A or I in the usual rune alphabet. We tried all 1,503,360 alignments again. None worked.
+
+To check the program, we took the earlier example that starts at prime 11. We changed just the 15 short words to encrypt A or I, keeping every F in place. Both programs found the planted key.
+
+That still leaves room for two matching words, a change of alphabet or a different cipher. We haven’t translated either quotation.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1350,4 +1387,34 @@ For the [three-word example](/downloads/cicada-3301/three-words-check.txt), use 
 ```sh
 rustc --edition 2021 -O --crate-name three_words three-words-check.txt -o three-words
 ./three-words
+```
+
+For a quick check of the 16-rune match, download the [33 tables](/downloads/cicada-3301/sixteen-tables.txt) and the [replay program](/downloads/cicada-3301/sixteen-replay.txt). Use the two page files above. The program checks a full round trip for each table and counts the ways through the section, including every possible choice at an F.
+
+```sh
+rustc --edition 2021 -O --crate-name sixteen_replay sixteen-replay.txt -o sixteen-replay
+./sixteen-replay p40-53.txt p54-55.txt sixteen-tables.txt
+```
+
+To find the tables from scratch, use the [16-rune search](/downloads/cicada-3301/sixteen-search.txt), the reverse checker above and the [independent count](/downloads/cicada-3301/sixteen-tally.txt). Keep the master transcription in the same directory. The middle argument on the first search is a limit on calls at any one depth. This run finishes well below it. A run that prints `truncated` is incomplete.
+
+```sh
+rustc --edition 2021 -O --crate-name sixteen_search sixteen-search.txt -o sixteen-search
+./sixteen-search 12956 20000000 16 > forward.log
+./quote-reverse 12956 16 p40-53.txt p54-55.txt > reverse.log
+rustc --edition 2021 -O --crate-name sixteen_tally sixteen-tally.txt -o sixteen-tally
+./sixteen-tally forward.log reverse.log
+```
+
+The two searches write their results differently. The last program restores all 29 choices for the unused slot, checks that the tables agree exactly, then drops that slot and counts backwards from page 55. Look for `total=1996714368` and `patterns=176`.
+
+For the three-word test with A and I, use the [forward program](/downloads/cicada-3301/short-words.txt) and the [reverse program](/downloads/cicada-3301/short-words-reverse.txt). The two runs with `plant` change only the one-rune words in memory. Both should find the table from the example at prime 11. Leave off `plant` to use the original text.
+
+```sh
+rustc --edition 2021 -O --crate-name short_words short-words.txt -o short-words
+rustc --edition 2021 -O --crate-name short_reverse short-words-reverse.txt -o short-reverse
+./short-words 5 20000000 14 plant
+./short-reverse 5 14 p40-53.txt p54-55.txt plant
+./short-words 12956 20000000 14
+./short-reverse 12956 14 p40-53.txt p54-55.txt
 ```

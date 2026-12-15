@@ -1,0 +1,219 @@
+//! Cross-check the length-16 search in reverse. Run beside liber_primus_master.txt.
+//! tally sixteen.log reverse.log
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+
+type Table = (usize, usize, [u8; 29]);
+fn read(path: &str, reverse: bool) -> BTreeSet<Table> {
+    let text = data(path);
+    assert!(!text.contains("truncated"));
+    let mut all = BTreeSet::new();
+    if reverse {
+        assert!(text.contains("n=12956 len=16 layouts=1503360"))
+    } else {
+        assert!(text.contains("false 12956 graphs="))
+    }
+    for line in text
+        .lines()
+        .filter(|l| l.starts_with(if reverse { "solution " } else { "hit " }))
+    {
+        let mut a: Vec<usize> = line
+            .split(|c: char| !c.is_ascii_digit())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.parse().unwrap())
+            .collect();
+        if !reverse {
+            assert_eq!(a.remove(2), 16);
+        }
+        assert_eq!(a.len(), 31);
+        let (h, k) = (a[0], a[1]);
+        assert!(h >= 181); // No start this far into the stream uses prime 29.
+        let mut table = std::array::from_fn(|i| u8::try_from(a[i + 2]).unwrap());
+        if reverse {
+            assert!(all.insert((h, k, table)))
+        } else {
+            assert_eq!(table[0], 0);
+            for j in 0..29 {
+                table[0] = j;
+                assert!(all.insert((h, k, table)));
+            }
+        }
+    }
+    all
+}
+fn main() {
+    let args: Vec<_> = std::env::args().collect();
+    let f = read(&args[1], false);
+    let r = read(&args[2], true);
+    assert!(f == r && !f.is_empty());
+    println!("exact equality over {} tables with alignments", f.len());
+    let words = &parts()[15];
+    let c: Vec<u8> = words.iter().flatten().copied().collect();
+    assert_eq!(c.len(), 3316);
+    let flags: Vec<_> = words
+        .iter()
+        .flat_map(|w| std::iter::repeat(w.len() == 1).take(w.len()))
+        .collect();
+    let mut sites = vec![];
+    for i in 0..c.len() {
+        if flags[i] {
+            sites.push(i)
+        }
+    }
+    assert_eq!(sites.len(), 15);
+    let primes = primes(17000);
+    let mut patterns = BTreeSet::new();
+    let mut pairs = BTreeMap::new();
+    let mut total = 0u128;
+    let mut starts = 0;
+    for (h, k, z) in f {
+        if z[0] != 0 {
+            continue;
+        }
+        let dec = |x: u8, j: usize| (x + 29 - z[(primes[j] % 29) as usize]) % 29;
+        for i in 0..16 {
+            assert_eq!(dec(c[171 + i], h + i), dec(c[2882 + i], k + i))
+        }
+        let tail = c[2898..].iter().filter(|&&x| x == 0).count();
+        assert_eq!(tail, 10);
+        // The two openings are active. Enumerate all possible ending indices.
+        let mut levels: BTreeMap<(usize, u128), u128> =
+            (0..=tail).map(|j| ((k + 434 - j, 0), 1)).collect();
+        for i in (0..c.len()).rev() {
+            let mut back = BTreeMap::new();
+            let accept = |j| (i != 171 || j == h) && (i != 2882 || j == k) && (i != 0 || j < 12956);
+            for ((end, seq), cnt) in levels {
+                if c[i] == 0
+                    && !(171..187).contains(&i)
+                    && !(2882..2898).contains(&i)
+                    && accept(end)
+                {
+                    let v = back.entry((end, seq)).or_insert(0u128);
+                    *v = v.checked_add(cnt).unwrap()
+                }
+                if end > 0 && accept(end - 1) {
+                    let x = dec(c[i], end - 1);
+                    if x != 0 {
+                        let list = if flags[i] {
+                            (seq << 5) | u128::from(x)
+                        } else {
+                            seq
+                        };
+                        let v = back.entry((end - 1, list)).or_insert(0u128);
+                        *v = v.checked_add(cnt).unwrap()
+                    }
+                }
+            }
+            levels = back;
+        }
+        assert!(!levels.is_empty());
+        let mut unique = BTreeSet::new();
+        let x = pairs.entry((h, k)).or_insert((0, 0u128, BTreeSet::new()));
+        x.0 += 1;
+        for ((start, list), ways) in levels {
+            unique.insert(start);
+            x.2.insert(start);
+            patterns.insert(list);
+            total = total.checked_add(ways).unwrap();
+            x.1 += ways
+        }
+        starts += unique.len();
+    }
+    let mut min = 15;
+    let mut ai = 0;
+    let mut two = 0;
+    let mut possible = [0u32; 15];
+    for &list in &patterns {
+        let mut letters = 0u32;
+        let mut freq = [0; 29];
+        for j in 0..15 {
+            let val = ((list >> (5 * j)) & 31) as usize;
+            assert!((1..=28).contains(&val));
+            possible[j] |= 1 << val;
+            letters |= 1 << val;
+            freq[val] += 1
+        }
+        min = min.min(letters.count_ones());
+        ai = ai.max(freq[10] + freq[24]);
+        for a in 1..29 {
+            for b in 1..a {
+                two = two.max(freq[a] + freq[b])
+            }
+        }
+    }
+    println!("families {pairs:?}");
+    println!(
+        "starts={starts} total={total} patterns={} min={min} best_AI={ai} best_pair={two}",
+        patterns.len()
+    );
+    let mut chosen = 0u32;
+    'sets: for mask in 1u32..1 << 15 {
+        if mask.count_ones() <= chosen.count_ones() {
+            continue;
+        }
+        let mut seen = 0;
+        for j in 0..15 {
+            if mask >> j & 1 == 1 {
+                if possible[j] & seen != 0 {
+                    continue 'sets;
+                }
+                seen |= possible[j]
+            }
+        }
+        chosen = mask;
+    }
+    println!("{} disjoint sets", chosen.count_ones());
+    for i in 0..15 {
+        if chosen >> i & 1 == 1 {
+            let v: Vec<_> = (1..29).filter(|x| possible[i] & (1 << x) != 0).collect();
+            println!("{} {v:?}", sites[i]);
+        }
+    }
+}

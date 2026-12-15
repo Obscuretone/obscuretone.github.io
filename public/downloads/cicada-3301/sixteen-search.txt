@@ -1,0 +1,367 @@
+//! Quote constraint, no dictionary. All ordinary letters are unrestricted except F.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const ALL: u32 = (1 << 29) - 1;
+type Key = [u8; 29];
+const FREE: u8 = 255;
+#[derive(Clone)]
+struct Graph {
+    group: Key,
+    delta: Key,
+    allow: [u32; 29],
+    order: Vec<u8>,
+}
+// At an active pair, L+z[a] = R+z[b]. Translate the group containing b
+// to merge it into a. Reject a nonzero translation within one group.
+fn combine(l: &[u8], r: &[u8], left: &[u8], right: &[u8], pause: bool) -> Option<Graph> {
+    let mut g: [u8; 29] = std::array::from_fn(|i| i as u8);
+    let mut delta = [0u8; 29];
+    let mut j = 0;
+    for i in 0..l.len() {
+        if i == 18 && pause {
+            continue;
+        }
+        let (a, b) = (left[j] as usize, right[j] as usize);
+        j += 1;
+        let (ga, gb) = (g[a], g[b]);
+        let shift = (l[i] + delta[a] + 58 - r[i] - delta[b]) % 29;
+        if ga == gb {
+            if shift != 0 {
+                return None;
+            }
+        } else {
+            for k in 0..29 {
+                if g[k] == gb {
+                    g[k] = ga;
+                    delta[k] = (delta[k] + shift) % 29
+                }
+            }
+        }
+    }
+
+    let mut size = [0; 29];
+    let mut allow = [ALL; 29];
+    for r in 1..29 {
+        size[g[r] as usize] += 1
+    }
+    j = 0;
+    for i in 0..l.len() {
+        if i == 18 && pause {
+            continue;
+        }
+        let a = left[j] as usize;
+        j += 1;
+        // T is subtracted from C+delta. Plain F would require T=C+delta.
+        allow[g[a] as usize] &= !(1 << ((l[i] + delta[a]) % 29));
+    }
+    let mut order: W = (0..29u8).filter(|&v| size[v as usize] > 0).collect();
+    order.sort_by_key(|&v| {
+        (
+            std::cmp::Reverse(size[v as usize]),
+            (1..29).find(|&i| g[i] == v).unwrap(),
+        )
+    });
+    order.push(0);
+    Some(Graph {
+        group: g,
+        delta,
+        allow,
+        order,
+    })
+}
+struct Scene<'a> {
+    mid_f: usize,
+    tail_f: usize,
+    pre: &'a [u8],
+    middle: &'a [u8],
+    post: &'a [u8],
+    ps: &'a [u8],
+    top: usize,
+    h: usize,
+    k: usize,
+    advance: usize,
+    need: usize,
+}
+// Each bit represents one candidate for the component translation T.
+// For a fixed translation, state j means the prefix is still possible
+// after exactly j copied Fs. Active F steps and copied F steps are separate.
+fn filter(
+    data: &[u8],
+    ps: &[u8],
+    pos: usize,
+    blocked: &[u32; 29],
+    fixed: &Key,
+    init: u32,
+    reverse: bool,
+    min: usize,
+    max: usize,
+    nf: usize,
+) -> u32 {
+    if init == 0 {
+        return 0;
+    }
+    let mut row = [0u32; 130];
+    row[0] = init;
+    let mut low = 0;
+    let mut high = 0;
+    let mut remaining = nf;
+    for (i, &c) in data.iter().enumerate() {
+        let mut carry = 0;
+        let index = pos + i;
+        for j in low..=high {
+            let p = if reverse {
+                if pos + j <= i {
+                    let old = row[j];
+                    row[j] = carry;
+                    if c == 0 {
+                        carry = old
+                    }
+                    continue;
+                }
+                pos + j - 1 - i
+            } else {
+                index - j
+            };
+            let r = ps[p] as usize;
+            let mask = blocked[r];
+            let old = row[j];
+            let forbid = if fixed[r] == c {
+                ALL
+            } else {
+                ((mask << c) | (mask >> (29 - c))) & ALL
+            };
+            row[j] = (old & !forbid) | carry;
+            if c == 0 {
+                carry = old
+            }
+        }
+        if c == 0 {
+            remaining -= 1;
+            if high < max {
+                high += 1;
+                row[high] = carry
+            }
+            low = low.max(min.saturating_sub(remaining));
+        }
+        while low <= high && row[low] == 0 {
+            low += 1
+        }
+        if low > high {
+            return 0;
+        }
+        while row[high] == 0 {
+            high -= 1
+        }
+    }
+    row[low..=high].iter().fold(0, |m, &n| m | n)
+}
+
+#[derive(Default)]
+struct Stats {
+    graphs: usize,
+    calls: [u64; 29],
+    assign: [u64; 29],
+    hits: u64,
+    stopped: bool,
+}
+fn run(scene: &Scene, g: &Graph, depth: usize, fixed: &mut Key, stats: &mut Stats, cap: u64) {
+    if depth == g.order.len() {
+        stats.hits += 1;
+        if fixed[0] == 0 || scene.h < 181 {
+            println!(
+                "hit h={} k={} advance={} key {fixed:?}",
+                scene.h, scene.k, scene.advance
+            )
+        }
+        return;
+    }
+    stats.calls[depth] += 1;
+    if stats.calls[depth] > cap {
+        stats.stopped = true;
+        return;
+    }
+    let group = g.order[depth];
+    let v = g.allow[group as usize];
+    let mut blocked = [0u32; 29];
+    for i in 0..29 {
+        if g.group[i] == group {
+            blocked[i] = 1 << g.delta[i]
+        }
+    }
+    let a = filter(
+        scene.pre,
+        scene.ps,
+        scene.h,
+        &blocked,
+        fixed,
+        v,
+        true,
+        171usize.saturating_sub(scene.h),
+        4.min(scene.top + 170 - scene.h),
+        4,
+    );
+    let b = filter(
+        scene.post,
+        scene.ps,
+        scene.k + scene.advance,
+        &blocked,
+        fixed,
+        a,
+        false,
+        0,
+        scene.tail_f,
+        scene.tail_f,
+    );
+    let mut choices = filter(
+        scene.middle,
+        scene.ps,
+        scene.h + scene.advance,
+        &blocked,
+        fixed,
+        b,
+        false,
+        scene.need,
+        scene.need,
+        scene.mid_f,
+    );
+    stats.assign[depth] += choices.count_ones() as u64;
+    while choices != 0 {
+        let t = choices.trailing_zeros() as u8;
+        choices &= choices - 1;
+        for r in 0..29 {
+            if g.group[r] == group {
+                fixed[r] = (t + 29 - g.delta[r]) % 29
+            }
+        }
+        run(scene, g, depth + 1, fixed, stats, cap);
+        if stats.stopped {
+            return;
+        }
+    }
+    for r in 0..29 {
+        if g.group[r] == group {
+            fixed[r] = FREE
+        }
+    }
+}
+
+fn main() {
+    let n: usize = std::env::args()
+        .nth(1)
+        .unwrap_or("12956".to_string())
+        .parse()
+        .unwrap();
+    let len: usize = std::env::args()
+        .nth(3)
+        .map(|v| v.parse().unwrap())
+        .unwrap_or(21);
+    assert!((12..=21).contains(&len));
+    let ps: W = primes(n + 5000).iter().map(|p| (p % 29) as u8).collect();
+    let all = parts();
+    let flat: W = all[15].iter().flatten().copied().collect();
+    let (a, b) = (171, 2882);
+    assert_eq!(flat.len(), 3316);
+    let l = &flat[a..a + len];
+    let r = &flat[b..b + len];
+    for i in 0..len {
+        assert_eq!(l[i] == 0 && r[i] == 0, i == 18)
+    }
+    let pre: W = flat[..a].iter().rev().copied().collect();
+    let middle = &flat[a + len..b];
+    let post = &flat[b + len..];
+    assert_eq!(pre.iter().filter(|&&x| x == 0).count(), 4);
+    let mid_f = middle.iter().filter(|&&x| x == 0).count();
+    let tail_f = post.iter().filter(|&&x| x == 0).count();
+    println!("len={len} middle={mid_f} post={tail_f}");
+    let cap: u64 = std::env::args()
+        .nth(2)
+        .map(|v| v.parse().unwrap())
+        .unwrap_or(u64::MAX);
+    for pause in [false, true] {
+        if pause && len <= 18 {
+            continue;
+        }
+        let advance = len - usize::from(pause);
+        let mut stats = Stats::default();
+        for h in a - 4..n + a {
+            if h % 512 == 0 {
+                println!("progress h={h} graphs={} hits={}", stats.graphs, stats.hits);
+            }
+            for need in 0..=mid_f {
+                let k = h + b - a - usize::from(pause) - need;
+                let Some(gr) = combine(l, r, &ps[h..], &ps[k..], pause) else {
+                    continue;
+                };
+                stats.graphs += 1;
+                let scene = Scene {
+                    mid_f,
+                    tail_f,
+                    pre: &pre,
+                    middle,
+                    post,
+                    ps: &ps,
+                    top: n,
+                    h,
+                    k,
+                    advance,
+                    need,
+                };
+                run(&scene, &gr, 0, &mut [FREE; 29], &mut stats, cap);
+                if stats.stopped {
+                    println!("truncated {:?} {:?}", stats.calls, stats.assign);
+                    return;
+                }
+            }
+        }
+        println!(
+            "{pause} {n} graphs={} calls={:?} assignments={:?} hits={}",
+            stats.graphs, stats.calls, stats.assign, stats.hits
+        );
+    }
+}

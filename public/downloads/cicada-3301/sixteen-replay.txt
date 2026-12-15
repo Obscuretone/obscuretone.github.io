@@ -1,0 +1,337 @@
+//! Verify keys independently on relikd's two transcription files.
+//! Usage: replay_prefix p40-53.txt p54-55.txt search.log [number-of-starts]
+//! No dictionary. For each alignment and table minimize the number of distinct
+//! symbols at the 15 printed one-rune words over every legal choice of copies.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+fn primes(n: usize) -> Vec<usize> {
+    let mut p = vec![2];
+    for x in (3..).step_by(2) {
+        if p.iter().take_while(|&&d| d * d <= x).all(|d| x % d != 0) {
+            p.push(x);
+            if p.len() == n {
+                break;
+            }
+        }
+    }
+    p
+}
+#[derive(Clone, Copy, Default, Debug)]
+struct Path {
+    letters: u32,
+    copy: [u64; 3],
+}
+impl Path {
+    fn add(&mut self, x: u8) {
+        self.letters |= 1u32 << x
+    }
+    fn mark(&mut self, i: usize) {
+        self.copy[i / 64] |= 1u64 << (i % 64)
+    }
+    fn contains(&self, i: usize) -> bool {
+        self.copy[i / 64] >> (i % 64) & 1 != 0
+    }
+}
+fn insert(v: &mut Vec<Path>, new: Path) {
+    // Same position and prime. Every future extension adds the same set to
+    // both paths, so a subset always scores at least as well as a superset.
+    if v.iter().any(|x| x.letters & new.letters == x.letters) {
+        return;
+    }
+    v.retain(|x| x.letters & new.letters != new.letters);
+    v.push(new)
+}
+fn best(
+    c: &[u8],
+    sing: &[bool],
+    p: &[usize],
+    key: &[u8],
+    h: usize,
+    k: usize,
+    len: usize,
+    start: usize,
+) -> Option<Path> {
+    let mut dp = vec![vec![]; 150];
+    dp[0].push(Path::default());
+    let mut ord = 0;
+    let mut states = vec![0usize];
+    for (i, &x) in c.iter().enumerate() {
+        let opening = (171..171 + len).contains(&i) || (2882..2882 + len).contains(&i);
+        let mut add = vec![];
+        states.retain(|&s| {
+            let j = i + start - s;
+            if (i == 171 && j != h) || (i == 2882 && j != k) {
+                dp[s].clear();
+                return false;
+            }
+            if x == 0 && !opening {
+                for mut a in dp[s].iter().copied() {
+                    a.mark(ord);
+                    add.push((s + 1, a))
+                }
+            }
+            let y = (x + 29 - key[p[j] % 29]) % 29;
+            if y == 0 {
+                dp[s].clear();
+                return false;
+            }
+            if sing[i] {
+                for a in &mut dp[s] {
+                    a.add(y)
+                }
+            }
+            true
+        });
+        if x == 0 {
+            ord += 1;
+            for (s, a) in add {
+                if dp[s].is_empty() {
+                    states.push(s)
+                }
+                insert(&mut dp[s], a)
+            }
+        }
+        if states.is_empty() {
+            return None;
+        }
+    }
+    dp.into_iter()
+        .flatten()
+        .min_by_key(|a| a.letters.count_ones())
+}
+use std::collections::{BTreeMap, BTreeSet};
+// An exact count, retaining the whole ordered list of one-rune words.
+// Merge only on identical lists and prime position, independently of best().
+type Lists = BTreeMap<[u8; 15], u128>;
+fn count(
+    c: &[u8],
+    sing: &[bool],
+    p: &[usize],
+    z: &[u8],
+    h: usize,
+    k: usize,
+    len: usize,
+    n: usize,
+) -> Lists {
+    let mut states = BTreeMap::new();
+    for start in h.saturating_sub(171)..=(h - 167).min(n - 1) {
+        states.insert((start, [0u8; 15]), 1u128);
+    }
+    let mut idx = 0;
+    for (i, &x) in c.iter().enumerate() {
+        let opening = (171..171 + len).contains(&i) || (2882..2882 + len).contains(&i);
+        let mut next = BTreeMap::new();
+        for ((j, mut list), ways) in states {
+            if (i == 171 && j != h) || (i == 2882 && j != k) {
+                continue;
+            }
+            if x == 0 && !opening {
+                let a = next.entry((j, list)).or_insert(0u128);
+                *a = a.checked_add(ways).unwrap();
+            }
+            let y = (x + 29 - z[p[j] % 29]) % 29;
+            if y != 0 {
+                if sing[i] {
+                    list[idx] = y
+                }
+                let a = next.entry((j + 1, list)).or_insert(0u128);
+                *a = a.checked_add(ways).unwrap();
+            }
+        }
+        if sing[i] {
+            assert_ne!(x, 0);
+            idx += 1
+        }
+        states = next;
+    }
+    let mut lists = Lists::new();
+    for ((_, list), ways) in states {
+        let a = lists.entry(list).or_default();
+        *a = a.checked_add(ways).unwrap();
+    }
+    lists
+}
+fn stats(lists: &Lists, offsets: &[usize]) {
+    let mut clashes = [0u32; 15];
+    let mut paths = 0u128;
+    let mut max_ai = 0;
+    let mut max_two = 0;
+    let mut choices: [BTreeSet<u8>; 15] = Default::default();
+    for (list, &count) in lists {
+        paths = paths.checked_add(count).unwrap();
+        let mut freq = [0; 29];
+        for (j, &x) in list.iter().enumerate() {
+            choices[j].insert(x);
+            for k in 0..j {
+                if list[k] == x {
+                    clashes[j] |= 1 << k
+                }
+            }
+            freq[x as usize] += 1;
+        }
+        max_ai = max_ai.max(freq[24] + freq[10]);
+        freq.sort_unstable();
+        max_two = max_two.max(freq[27] + freq[28]);
+    }
+    println!(
+        "ordered_patterns={} paths={paths} best_AI={max_ai} best_any_pair={max_two}",
+        lists.len()
+    );
+    for (i, v) in choices.iter().enumerate() {
+        println!("position {} {v:?}", offsets[i]);
+    }
+    let mut mask = 0u32;
+    for m in 1u32..(1 << 15) {
+        if m.count_ones() > mask.count_ones()
+            && (0..15).all(|j| m & (1 << j) == 0 || clashes[j] & m == 0)
+        {
+            mask = m
+        }
+    }
+    let distinct: Vec<_> = (0..15)
+        .filter(|i| mask & (1 << i) != 0)
+        .map(|i| offsets[i])
+        .collect();
+    println!("always different {distinct:?}");
+}
+
+fn main() {
+    let mut all = Lists::new();
+    let mut openings = BTreeSet::new();
+    let mut pairs = BTreeSet::new();
+    let args: Vec<_> = std::env::args().collect();
+    let n = args.get(4).map_or(12956, |s| s.parse().unwrap());
+    let input = (fs::read_to_string(&args[1]).unwrap() + &fs::read_to_string(&args[2]).unwrap())
+        // An apostrophe inside a word is not a separator.
+        .replace(['\r', '\n', ' ', '\t', '\''], "");
+    let mut c = vec![];
+    let mut sing = vec![];
+    let mut offsets = vec![];
+    for w in input.split(|r| !ABC.contains(r)).filter(|w| !w.is_empty()) {
+        let one = w.chars().count() == 1;
+        if one {
+            offsets.push(c.len())
+        }
+        for r in w.chars() {
+            c.push(ABC.chars().position(|a| a == r).unwrap() as u8);
+            sing.push(one)
+        }
+    }
+    assert_eq!(c.len(), 3316);
+    assert_eq!(
+        offsets,
+        [136, 306, 1211, 1332, 1355, 1446, 1886, 2007, 2162, 2311, 2525, 2593, 2614, 3008, 3130]
+    );
+    let p = primes(n + 4000);
+    let mut total = 0;
+    let mut counts = [0usize; 16];
+    let mut record = 16;
+    let mut nstarts = 0;
+    let log = fs::read_to_string(&args[3]).unwrap();
+    assert!(!log.contains("truncated"));
+    for line in log.lines().filter(|s| s.starts_with("hit h=")) {
+        let nums: Vec<usize> = line
+            .split(|x: char| !x.is_ascii_digit())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.parse().unwrap())
+            .collect();
+        assert_eq!(nums.len(), 32);
+        let (h, k, len) = (nums[0], nums[1], nums[2]);
+        assert!((12..=17).contains(&len));
+        let z: Vec<_> = nums[3..]
+            .iter()
+            .map(|&v| {
+                assert!(v < 29);
+                v as u8
+            })
+            .collect();
+        let mut paths = vec![];
+        for start in h.saturating_sub(171)..=(h - 167).min(n - 1) {
+            if let Some(a) = best(&c, &sing, &p, &z, h, k, len, start) {
+                paths.push((start, a));
+                nstarts += 1
+            }
+        }
+        let (start, path) = paths
+            .into_iter()
+            .min_by_key(|(_, a)| a.letters.count_ones())
+            .expect("unreproducible table");
+        let mut decoded = vec![];
+        let mut copies = vec![];
+        let mut j = start;
+        let mut ord = 0;
+        for (i, &x) in c.iter().enumerate() {
+            if i == 171 {
+                assert_eq!(j, h)
+            }
+            if i == 2882 {
+                assert_eq!(j, k)
+            }
+            let plain = if x == 0 && path.contains(ord) {
+                copies.push(i);
+                0
+            } else {
+                let a = (x + 29 - z[p[j] % 29]) % 29;
+                assert_ne!(a, 0);
+                a
+            };
+            if x == 0 {
+                ord += 1
+            }
+            let back = if plain == 0 {
+                0
+            } else {
+                let a = (plain + z[p[j] % 29]) % 29;
+                j += 1;
+                a
+            };
+            assert_eq!(x, back);
+            decoded.push(plain)
+        }
+        assert_eq!(&decoded[171..171 + len], &decoded[2882..2882 + len]);
+        let letters: Vec<_> = offsets.iter().map(|&i| decoded[i]).collect();
+        assert_eq!(
+            letters.iter().fold(0u32, |v, &x| v | (1 << x)),
+            path.letters
+        );
+        let d = path.letters.count_ones() as usize;
+        let exact = count(&c, &sing, &p, &z, h, k, len, n);
+        assert_eq!(
+            exact
+                .keys()
+                .map(|list| list.iter().fold(0u32, |m, &x| m | (1 << x)).count_ones() as usize)
+                .min(),
+            Some(d)
+        );
+        for (list, ways) in exact {
+            let a = all.entry(list).or_default();
+            *a = a.checked_add(ways).unwrap();
+        }
+        openings.insert(decoded[171..171 + len].to_vec());
+        pairs.insert((h, k));
+        counts[d] += 1;
+        total += 1;
+        if d < record {
+            println!(
+                "minimum={d} h={h} k={k} index={start} prime={} table={z:?}",
+                p[start]
+            );
+            println!("copies={} {copies:?}", copies.len());
+            println!(
+                "openings {:?} vs {:?} singleton={letters:?} replay={}",
+                &decoded[171..188],
+                &decoded[2882..2899],
+                c.len()
+            );
+            record = d
+        }
+    }
+    if total > 0 {
+        println!("alignments={pairs:?} opening_count={}", openings.len());
+        if openings.len() <= 15 {
+            println!("openings={openings:?}")
+        }
+        stats(&all, &offsets)
+    }
+    println!("tables={total} viable_table_starts={nstarts} min_distinct_histogram={counts:?}");
+}
