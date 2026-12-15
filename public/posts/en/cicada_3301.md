@@ -751,6 +751,41 @@ We also tried subtracting the original rune from the key. For that test we requi
 
 Both counts are lower bounds. A fourteen-letter key might still fail. Both tests depend on the printed word breaks and the spellings we have.
 
+## December 15, 2026, the seven words in between
+
+I think I’d have been pretty excited if we’d got *acquisition* out of page 0.
+
+We did. Twice.
+
+The other word was *sulphanilate*.
+
+We took words 6 and 14 on page 0 of the second release, counting from one. Both are eleven runes long. We gave the key thirteen places on the first lap. For the second lap we picked a number and subtracted each of the first thirteen shifts from it, wrapping at 29. We tried all 29 numbers.
+
+At first we let each word start anywhere on either lap and go either way. Four keys worked.
+
+| Word 6 | Word 14 | Number to subtract from |
+| --- | --- | --- |
+| ACCWISITION | SULFANILATE | 11 |
+| ACCUISITION | SULFANILATE | 11 |
+| ACCERSITION | SULFANILATE | 11 |
+| BARRAMUNDAS | MICROSPLENIA | 7 |
+
+Our spelling rules allow QU to become CW or CU, and PH to become F. That accounts for both readings of *acquisition*. The fourth key subtracts the original rune from the shift. The others add them.
+
+All four put the start of word 14 five places ahead of the start of word 6. So what happens if we keep turning the key through the seven words in between?
+
+We let those words say absolutely anything.
+
+![The two words need 31 or 57 steps. Only 37 through 40 are reachable.](/images/cicada-3301/four-keys.svg)
+
+The first word uses eleven shifts. Then we’ve got 28 runes to get through, including two Fs that could pass without using a shift. That gives us 37, 38 or 39 steps.
+
+We also let the key skip a shift whenever using it would print the previous rune again. We tried all 29 original runes at each step and kept every position we could reach. We even allowed skips on the first letter of word 14. One key got as far as 40.
+
+A full turn takes 26 steps. To land five places ahead we’d need 5, 31, 57 or another 26 after that. Even if both Fs pass through, we’re already six steps past 31.
+
+Even with a fresh start for every word, none of the four keys read any of the other 36 words of seven runes or more in this section. That last check depends on the word list. The count through the middle doesn’t.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -855,3 +890,12 @@ The [two-lap checker](/downloads/cicada-3301/two-laps-check.txt) needs the same 
 ```sh
 python3 -B two-laps-check.txt
 ```
+
+The [four-key checker](/downloads/cicada-3301/four-keys-check.txt) is Rust. Save it beside the transcription and word list and run these commands in that directory. It uses only the standard library.
+
+```sh
+rustc --edition 2021 -O --crate-name four_keys four-keys-check.txt -o four-keys
+./four-keys
+```
+
+It finds the four keys with ordinary advancement inside the two test words, allowing an F to pass through. It then permits retries when checking the readings and the gap in both directions. A separate search that also allowed retries while looking for the keys gave the same four.

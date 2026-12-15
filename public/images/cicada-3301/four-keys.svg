@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="400" viewBox="0 0 840 400" role="img" aria-labelledby="title note">
+<title id="title">Where can the second word start?</title>
+<desc id="note">The words start 39 printed runes apart. The key needs to advance by 5 modulo 26. The closest possibilities are 31 and 57. Neither is reachable.</desc>
+<rect width="840" height="400" fill="#F8F5ED"/>
+<g font-family="Arial,sans-serif" fill="#163A43">
+<text x="30" y="44" font-size="32" font-weight="bold">The two words start 39 runes apart</text>
+<g text-anchor="middle" font-size="18">
+<rect x="30" y="70" width="160" height="69" rx="6" fill="#D6EBE6"/>
+<rect x="194" y="70" width="408" height="69" rx="6" fill="#E6E6DE"/>
+<rect x="606" y="70" width="160" height="69" rx="6" fill="#D6EBE6"/>
+<text x="110" y="97" font-weight="bold">Word 6</text><text x="110" y="122">11 runes</text>
+<text x="398" y="97" font-weight="bold">Seven words</text><text x="398" y="122">28 runes, including two Fs</text>
+<text x="686" y="97" font-weight="bold">Word 14</text><text x="686" y="122">11 runes</text>
+</g>
+<text x="30" y="185" font-size="21">All four keys need 5 steps plus whole turns of 26.</text>
+<path d="M45 270H795" stroke="#6A8280" stroke-width="2"/>
+<path d="M45 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M70 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M95 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M120 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M145 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M170 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M195 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M220 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M245 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M270 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M295 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M320 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M345 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M370 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M395 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M420 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M445 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M470 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M495 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M520 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M545 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M570 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M595 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M620 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M645 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M670 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M695 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M720 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M745 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M770 264v12" stroke="#6A8280" stroke-width="1.4"/><path d="M795 264v12" stroke="#6A8280" stroke-width="1.4"/>
+<g font-size="20" text-anchor="middle" font-weight="bold">
+<circle cx="95" cy="270" r="9" fill="#A04319"/><text x="95" y="245" fill="#A04319">Need 31</text><circle cx="745" cy="270" r="9" fill="#A04319"/><text x="745" y="245" fill="#A04319">Need 57</text>
+<circle cx="245" cy="270" r="8.5" fill="#006A5D"/><circle cx="270" cy="270" r="8.5" fill="#006A5D"/><circle cx="295" cy="270" r="8.5" fill="#006A5D"/><circle cx="320" cy="270" r="8.5" fill="#006A5D"/>
+<text x="283" y="308" fill="#006A5D">37 to 40 possible</text>
+</g>
+<path d="M30 333H810" stroke="#BBCBC6"/>
+<text x="30" y="371" font-size="21">Even letting the seven words say anything leaves no way through.</text>
+</g></svg>

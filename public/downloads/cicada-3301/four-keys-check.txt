@@ -1,0 +1,548 @@
+//! Check candidate keys independently by walking forwards from every
+//! start and both directions. No external crates. Run from the data root.
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    fs,
+};
+type Word = Vec<u8>;
+const ALPH: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const LABELS: &str = "F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA";
+fn show(w: &[u8]) -> String {
+    let names: Vec<_> = LABELS.split_whitespace().collect();
+    w.iter().map(|&x| names[x as usize]).collect()
+}
+fn number(x: i32) -> u8 {
+    x.rem_euclid(29) as u8
+}
+fn input(name: &str) -> String {
+    // Cargo tests start in the crate directory. A standalone copy runs
+    // in the directory containing the two input files.
+    let here = std::path::Path::new(name);
+    if cfg!(test) && !here.exists() {
+        return fs::read_to_string(std::path::Path::new("..").join(here)).unwrap();
+    }
+    fs::read_to_string(here).unwrap()
+}
+fn book() -> Vec<Vec<Word>> {
+    let body = input("liber_primus_master.txt");
+    let text = body
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    text.split('$')
+        .map(|part| {
+            part.split(|c| !ALPH.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|a| ALPH.chars().position(|v| v == a).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+// Spell a Latin word one token at a time. Keep all legal segmentations.
+// For example QU admits a two-rune rendering as well as Q followed by U.
+fn spell(rest: &str, w: &mut Word, dict: &mut HashSet<Word>) {
+    if w.len() > 14 || w.len() + rest.len() < 7 {
+        return;
+    }
+    if rest.is_empty() {
+        dict.insert(w.clone());
+        return;
+    }
+    for i in 1..=3.min(rest.len()) {
+        let t = &rest[..i];
+        let x = match t {
+            "K" | "Q" | "CK" | "CH" => 5,
+            "V" => 1,
+            "Z" | "SH" => 15,
+            "NG" => 21,
+            "IO" => 27,
+            "PH" => 0,
+            "WH" => 7,
+            "QU" => 29,
+            _ => match LABELS.split_whitespace().position(|a| a == t) {
+                Some(v) => v as u8,
+                None => continue,
+            },
+        };
+        let n = w.len();
+        if x == 29 {
+            w.extend_from_slice(&[5, 7]);
+        } else {
+            w.push(x);
+        }
+        spell(&rest[i..], w, dict);
+        w.truncate(n);
+    }
+}
+fn lexicon() -> HashSet<Word> {
+    let raw = input("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    assert!(raw.is_ascii());
+    for (word, labels) in [
+        ("acquisition", "ACCWISITION"),
+        ("acquisition", "ACCUISITION"),
+        ("sulphanilate", "SULFANILATE"),
+        ("accersition", "ACCERSITION"),
+        ("barramundas", "BARRAMUNDAS"),
+        ("microsplenia", "MICROSPLENIA"),
+    ] {
+        assert!(raw.lines().any(|w| w == word));
+        let mut versions = HashSet::new();
+        spell(&word.to_ascii_uppercase(), &mut vec![], &mut versions);
+        assert!(versions.iter().any(|v| show(v) == labels));
+    }
+    let mut dictionary = HashSet::new();
+    for t in raw.lines().filter(|t| (7..=42).contains(&t.len())) {
+        spell(&t.to_ascii_uppercase(), &mut vec![], &mut dictionary);
+    }
+    let mut sizes = [0; 8];
+    for v in &dictionary {
+        sizes[v.len() - 7] += 1;
+    }
+    assert_eq!(
+        sizes,
+        [69415, 84602, 86083, 76160, 62784, 48500, 35172, 23912]
+    );
+    dictionary
+}
+// Given the two 11-rune strings, infer both laps without supplying
+// any key letters, starting point, reflection constant or direction.
+// This join assumes ordinary advancement inside both words, except
+// for a possible copy at the only printed F. Later checks allow retries.
+fn candidates(c: &[u8], s: i32, dict: &HashSet<Word>, copy: bool) -> Vec<Word> {
+    let mut v = vec![];
+    for p in dict.iter().filter(|p| p.len() == c.len()) {
+        let mut shifts: Word = p
+            .iter()
+            .zip(c)
+            .map(|(&a, &b)| number(b as i32 - s * a as i32))
+            .collect();
+        if copy {
+            let i = c.iter().position(|&x| x == 0).unwrap();
+            if p[i] != 0 {
+                continue;
+            }
+            shifts.remove(i);
+        }
+        v.push(shifts);
+    }
+    v
+}
+fn join(a: &[u8], b: &[u8], s: i32, dict: &HashSet<Word>) -> BTreeSet<Word> {
+    assert!(
+        a.len() == 11
+            && !a.contains(&0)
+            && b.len() == 11
+            && b.iter().filter(|&&x| x == 0).count() == 1
+    );
+    let left = candidates(a, s, dict, false);
+    let mut out = BTreeSet::new();
+    for copy in [true, false] {
+        let right = candidates(b, s, dict, copy);
+        for start in 0i32..26 {
+            for d in [-1i32, 1] {
+                let loc: Vec<usize> = (0..right[0].len())
+                    .map(|j| (start + d * j as i32).rem_euclid(26) as usize)
+                    .collect();
+                // At a shared slot, values in the same lap agree. In
+                // opposite laps they add to a common b. Subtract one
+                // reflected comparison from the others to remove b.
+                let mut same = vec![];
+                let mut opposite = vec![];
+                for (j, &u) in loc.iter().enumerate() {
+                    if u % 13 >= 11 {
+                        continue;
+                    }
+                    if u < 13 {
+                        same.push((u, j))
+                    } else {
+                        opposite.push((u - 13, j))
+                    }
+                }
+                let signature = |w: &[u8], first: bool| {
+                    let mut z = 0u64;
+                    for &(x, y) in &same {
+                        z = z * 29 + w[if first { x } else { y }] as u64;
+                    }
+                    if let Some(&(a0, b0)) = opposite.first() {
+                        for &(x, y) in opposite.iter().skip(1) {
+                            let v = if first {
+                                w[a0] as i32 - w[x] as i32
+                            } else {
+                                w[y] as i32 - w[b0] as i32
+                            };
+                            z = z * 29 + number(v) as u64;
+                        }
+                    }
+                    z
+                };
+                // Preserve equal signatures belonging to different spellings.
+                let mut table: Vec<_> = left
+                    .iter()
+                    .enumerate()
+                    .map(|(i, w)| (signature(w, true), i))
+                    .collect();
+                table.sort_unstable();
+                for y in &right {
+                    let z = signature(y, false);
+                    let lo = table.partition_point(|t| t.0 < z);
+                    for &(v, i) in &table[lo..] {
+                        if v != z {
+                            break;
+                        }
+                        let x = &left[i];
+                        // On the pinned inputs every hit fixes the constant
+                        // and covers the full lap. Fail loudly otherwise.
+                        let &(u, j) = opposite.first().expect("underdetermined reflection");
+                        let center = (x[u] + y[j]) % 29;
+                        let mut k = vec![99; 26];
+                        k[..11].copy_from_slice(x);
+                        for (&p, &shift) in loc.iter().zip(y) {
+                            let a = if p < 13 {
+                                shift
+                            } else {
+                                number(center as i32 - shift as i32)
+                            };
+                            assert!(k[p % 13] == 99 || k[p % 13] == a);
+                            k[p % 13] = a;
+                        }
+                        for a in 0..13 {
+                            assert!(k[a] < 29, "missing slot");
+                            k[a + 13] = number(center as i32 - k[a] as i32);
+                        }
+                        out.insert(k);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+#[derive(Clone, Debug)]
+struct Trace {
+    origin: usize,
+    dir: i32,
+    steps: Vec<u8>,
+}
+struct Trial<'a> {
+    cipher: &'a [u8],
+    key: &'a [u8],
+    sign: i32,
+    pool: &'a HashSet<Word>,
+    readings: BTreeMap<Word, Vec<Trace>>,
+}
+impl Trial<'_> {
+    fn go(&mut self, pos: usize, plain: &mut Word, t: &mut Trace) {
+        let i = plain.len();
+        let n = self.key.len();
+        if i == self.cipher.len() {
+            if self.pool.contains(plain) {
+                self.readings
+                    .entry(plain.clone())
+                    .or_default()
+                    .push(t.clone());
+            }
+            return;
+        }
+        let c = self.cipher[i];
+        if c == 0 {
+            plain.push(0);
+            t.steps.push(0);
+            self.go(pos, plain, t);
+            t.steps.pop();
+            plain.pop();
+        }
+        // An accepted shift determines a plaintext. Each prior rejection
+        // must have produced precisely the previous *printed* character.
+        let mut j = pos;
+        for consumed in 1..=n {
+            let p = number((c as i32 - self.key[j] as i32) * self.sign);
+            j = (j as i32 + t.dir).rem_euclid(n as i32) as usize;
+            if consumed > 1
+                && number(self.sign * p as i32 + self.key[pos] as i32) != self.cipher[i - 1]
+            {
+                if self.key[(j as i32 - t.dir).rem_euclid(n as i32) as usize] != self.key[pos] {
+                    break;
+                } else {
+                    continue;
+                }
+            }
+            plain.push(p);
+            t.steps.push(consumed as u8);
+            self.go(j, plain, t);
+            plain.pop();
+            t.steps.pop();
+            if i == 0 || self.key[(j as i32 - t.dir).rem_euclid(n as i32) as usize] != self.key[pos]
+            {
+                break;
+            }
+        }
+    }
+}
+fn fits(c: &[u8], k: &[u8], s: i32, dict: &HashSet<Word>) -> BTreeMap<Word, Vec<Trace>> {
+    let mut probe = Trial {
+        cipher: c,
+        key: k,
+        sign: s,
+        pool: dict,
+        readings: BTreeMap::new(),
+    };
+    for d in [-1, 1] {
+        for a in 0..k.len() {
+            probe.go(
+                a,
+                &mut vec![],
+                &mut Trace {
+                    origin: a,
+                    dir: d,
+                    steps: vec![],
+                },
+            );
+        }
+    }
+    for (w, paths) in &probe.readings {
+        for t in paths {
+            let mut p = t.origin as i32;
+            let mut out = Vec::new();
+            for (&x, &n) in w.iter().zip(t.steps.iter()) {
+                if n == 0 {
+                    assert_eq!(x, 0);
+                    out.push(x);
+                    continue;
+                }
+                for u in 1..=n {
+                    let cipher = number(s * x as i32 + k[p as usize] as i32);
+                    if u == n {
+                        out.push(cipher)
+                    } else {
+                        assert_eq!(out.last(), Some(&cipher))
+                    }
+                    p = (p + t.dir).rem_euclid(k.len() as i32);
+                }
+            }
+            assert_eq!(out, c);
+        }
+    }
+    probe.readings
+}
+// The two eleven-rune anchors were found independently. Can a continuous
+// key traverse the seven intervening words? Allow *every* original rune
+// in the gap. At the next anchor constrain its first accepted position.
+fn bridge(words: &[Word], k: &[u8], s: i32, dict: &HashSet<Word>) {
+    let a = fits(&words[5], k, s, dict);
+    let b = fits(&words[13], k, s, dict);
+    let first = &a.values().next().unwrap()[0];
+    let second = &b.values().next().unwrap()[0];
+    for v in [&a, &b] {
+        assert!(v.len() == 1 && v.values().next().unwrap().len() == 1);
+        let path = &v.values().next().unwrap()[0];
+        assert!(path.dir == 1 && path.steps == [1; 11]);
+    }
+    let between: Word = words[6..13].concat();
+    let mut last = *words[5].last().unwrap();
+    let mut counts = BTreeSet::from([11usize]);
+    for &c in &between {
+        let mut next = BTreeSet::new();
+        for &n in &counts {
+            let j = (first.origin + n) % k.len();
+            if c == 0 {
+                next.insert(n);
+            }
+            // Try all 29 inputs, including F used as an ordinary letter.
+            for p in 0..29 {
+                for t in 0..k.len() {
+                    let out = number(s * p + k[(j + t) % k.len()] as i32);
+                    if out == c {
+                        next.insert(n + t + 1);
+                    }
+                    if out != last {
+                        break;
+                    }
+                }
+            }
+        }
+        counts = next;
+        last = c;
+    }
+    // Allow *any* letter at the next slot as well. Count discards
+    // there but stop just before accepting that first shift of word 14.
+    let mut positions = BTreeSet::new();
+    let incoming = words[13][0];
+    assert_ne!(incoming, 0);
+    for &n in &counts {
+        for p in 0..29 {
+            for t in 0..k.len() {
+                let c = number(s * p + k[(first.origin + n + t) % k.len()] as i32);
+                if c == incoming {
+                    positions.insert(n + t);
+                }
+                if c != last {
+                    break;
+                }
+            }
+        }
+    }
+    // Reverse the transitions separately. From a known next slot
+    // the accepted shift is one place behind. All immediately prior
+    // discards must differ from it by previous minus current print.
+    let mut span = between.clone();
+    span.push(incoming);
+    let mut back = BTreeSet::from([(second.origin + 1) % k.len()]);
+    for i in (0..span.len()).rev() {
+        let prev = if i == 0 {
+            *words[5].last().unwrap()
+        } else {
+            span[i - 1]
+        };
+        let mut prior = BTreeSet::new();
+        for slot in back {
+            if span[i] == 0 {
+                prior.insert(slot);
+            }
+            let accept = (slot + k.len() - 1) % k.len();
+            prior.insert(accept);
+            let discard = number(k[accept] as i32 + prev as i32 - span[i] as i32);
+            for n in 1..k.len() {
+                let x = (accept + k.len() - n) % k.len();
+                if k[x] != discard {
+                    break;
+                }
+                prior.insert(x);
+            }
+        }
+        back = prior;
+    }
+    let delta = (second.origin + k.len() - first.origin) % k.len();
+    let possible = positions.iter().any(|x| x % k.len() == delta);
+    assert_eq!(possible, back.contains(&((first.origin + 11) % k.len())));
+    assert!(!possible);
+    assert_eq!(between.len(), 28);
+    assert_eq!(between.iter().filter(|&&x| x == 0).count(), 2);
+    assert_eq!(delta, 5);
+    assert_eq!(first.origin, 0);
+    let expected = if k[3] == 10 {
+        BTreeSet::from([37, 38, 39, 40])
+    } else {
+        BTreeSet::from([37, 38, 39])
+    };
+    assert_eq!(positions, expected);
+    assert_eq!(positions, counts);
+    println!("Advances before word 14 {counts:?}. Including initial discards {positions:?}. Required {delta} mod 26.");
+}
+
+fn main() {
+    let t = book();
+    let words = &t[7];
+    let pool = lexicon();
+    assert_eq!(words.iter().filter(|c| c.len() >= 7).count(), 38);
+    let a = &words[5];
+    let b = &words[13];
+    let mut found = 0;
+    for s in [1, -1] {
+        let keys = join(a, b, s, &pool);
+        assert_eq!(keys.len(), if s == 1 { 3 } else { 1 });
+        println!("Sign {s}, found {} keys", keys.len());
+        for k in keys {
+            println!(
+                "First lap {:?}, reflection constant {}",
+                &k[..13],
+                (k[0] + k[13]) % 29
+            );
+            let mut reads = vec![];
+            for (j, c) in words.iter().enumerate().filter(|(_, c)| c.len() >= 7) {
+                let hits = fits(c, &k, s, &pool);
+                for p in hits.keys() {
+                    reads.push(j);
+                    println!("Word {} reads {}", j + 1, show(p));
+                }
+            }
+            assert_eq!(reads, [5, 13]);
+            bridge(words, &k, s, &pool);
+            found += 1;
+        }
+    }
+    assert_eq!(found, 4);
+    println!("Four isolated pairs. No continuation and no hit in any of the 36 other long words.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // Generate possible ciphertexts directly, and compare with recovery
+    // in both directions. Keep collisions as well as retrying them.
+    fn emit(
+        plain: &[u8],
+        key: &[u8],
+        sign: i32,
+        pos: usize,
+        c: &mut Word,
+        pairs: &mut BTreeMap<Word, BTreeSet<Word>>,
+        seen: &mut [bool; 3],
+    ) {
+        if c.len() == plain.len() {
+            pairs.entry(c.clone()).or_default().insert(plain.to_vec());
+            return;
+        }
+        let x = plain[c.len()];
+        if x == 0 {
+            seen[0] = true;
+            c.push(0);
+            emit(plain, key, sign, pos, c, pairs, seen);
+            c.pop();
+        }
+        for i in 0..key.len() {
+            let y = number(sign * x as i32 + key[(pos + i) % key.len()] as i32);
+            let again = c.last() == Some(&y);
+            if again {
+                seen[1] = true;
+            }
+            if i >= 2 {
+                seen[2] = true;
+            }
+            c.push(y);
+            emit(plain, key, sign, (pos + i + 1) % key.len(), c, pairs, seen);
+            c.pop();
+            if !again {
+                break;
+            }
+        }
+    }
+    #[test]
+    fn all_short_readings() {
+        let dict: HashSet<Word> = (0..81)
+            .map(|v| {
+                (0..4)
+                    .map(|i| [0, 10, 24][(v / 3usize.pow(i)) % 3])
+                    .collect()
+            })
+            .collect();
+        let mut seen = [false; 3];
+        for s in [-1, 1] {
+            let k = [7, 7, 2, 8, 8, 13];
+            let mut pairs = BTreeMap::new();
+            for p in &dict {
+                for start in 0..k.len() {
+                    let mut a = k;
+                    for _ in 0..2 {
+                        emit(p, &a, s, start, &mut vec![], &mut pairs, &mut seen);
+                        a.reverse();
+                    }
+                }
+            }
+            for (c, ps) in pairs {
+                let got: BTreeSet<Word> = fits(&c, &k, s, &dict).into_keys().collect();
+                assert_eq!(got, ps);
+            }
+        }
+        assert_eq!(seen, [true; 3]);
+    }
+    #[test]
+    fn page_zero() {
+        main();
+    }
+}
