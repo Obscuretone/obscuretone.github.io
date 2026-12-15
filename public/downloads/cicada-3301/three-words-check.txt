@@ -1,0 +1,152 @@
+//! Recover a path for the three-word boundary using the master text.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+
+const Z: [u8; 29] = [
+    0, 0, 0, 24, 4, 1, 17, 6, 2, 6, 13, 21, 13, 1, 25, 6, 22, 0, 26, 28, 0, 4, 26, 0, 7, 10, 4, 16,
+    20,
+];
+fn latin(s: &[u8]) -> String {
+    s.iter().map(|&x| SPELL[x as usize]).collect::<String>()
+}
+fn main() {
+    let all = parts();
+    let words = &all[15];
+    let c: W = words.iter().flatten().copied().collect();
+    assert_eq!(c.len(), 3316);
+    let p = primes(4000);
+    let mut paths = 0;
+    for start in 3..=7 {
+        let mut t = vec![vec![0u8; 140]; c.len() + 1];
+        t[0][0] = 1;
+        for (i, &x) in c.iter().enumerate() {
+            for skips in 0..139 {
+                if t[i][skips] == 0 {
+                    continue;
+                }
+                let j = i + start - skips;
+                if (i == 171 && j != 174) || (i == 2882 && j != 2835) {
+                    continue;
+                }
+                let in_quote = (171..185).contains(&i) || (2882..2896).contains(&i);
+                if x == 0 && !in_quote {
+                    t[i + 1][skips + 1] = 2
+                }
+                if x != Z[p[j] as usize % 29] {
+                    t[i + 1][skips] = 1
+                }
+            }
+        }
+        let Some(mut s) = t[c.len()].iter().position(|&v| v != 0) else {
+            continue;
+        };
+        let mut copies = vec![];
+        let mut y = vec![0u8; c.len()];
+        for i in (0..c.len()).rev() {
+            if t[i + 1][s] == 2 {
+                assert_eq!(c[i], 0);
+                s -= 1;
+                copies.push(i)
+            } else {
+                assert_eq!(t[i + 1][s], 1);
+                y[i] = (c[i] + 29 - Z[p[start + i - s] as usize % 29]) % 29;
+                assert_ne!(y[i], 0)
+            }
+        }
+        copies.reverse();
+        assert_eq!(s, 0);
+        let mut j = start;
+        for (i, &x) in y.iter().enumerate() {
+            if i == 171 {
+                assert_eq!(j, 174)
+            }
+            if i == 2882 {
+                assert_eq!(j, 2835)
+            }
+            let back = if x == 0 {
+                0
+            } else {
+                let v = (x + Z[p[j] as usize % 29]) % 29;
+                j += 1;
+                v
+            };
+            assert_eq!(back, c[i])
+        }
+        assert_eq!(&y[171..185], &y[2882..2896]);
+        let mut k = 0;
+        let mut singles = vec![];
+        for w in words {
+            if w.len() == 1 {
+                singles.push(y[k])
+            }
+            k += w.len()
+        }
+        println!(
+            "initial index={start} first prime={} copies={} {copies:?}",
+            p[start],
+            copies.len()
+        );
+        println!(
+            "first={} {} {} fourth={} vs {} singleton={singles:?} shared={:?}",
+            latin(&y[171..176]),
+            latin(&y[176..183]),
+            latin(&y[183..185]),
+            latin(&y[185..188]),
+            latin(&y[2896..2899]),
+            &y[171..185]
+        );
+        println!("full replay OK {}", c.len());
+        paths += 1
+    }
+    assert!(paths > 0)
+}

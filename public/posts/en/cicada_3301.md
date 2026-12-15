@@ -1093,6 +1093,20 @@ One partial key survived through seven groups of linked slots. It needed exactly
 
 We never asked whether a letter was likely or a word existed. Under these rules, the first four words can’t be identical. We could be wrong about the words, the cipher or where to start counting.
 
+### Could the first three words match?
+
+Yes. We found a table that makes the first 14 runes identical in both places. Start at 11, the fifth prime. Let 57 printed Fs pass through unchanged. Encrypt the result again and all 3,316 runes come back.
+
+Here’s what those first three words look like in rune numbers.
+
+```text
+22 22 27 28 7   /   3 7 15 3 12 28 11   /   5 23
+```
+
+The first group transliterates as `OE OE IA EA W`. The 15 single-rune words in this version use twelve different letters. I wouldn’t call it a translation.
+
+It gives us an exact limit for this particular cipher and search range. The quotations can share three whole opening words. They can’t share four.
+
 ### What if we try a word list anyway?
 
 Before dropping the dictionary we tried to make all **five** opening words match. We let the computer multiply the printed numbers by any value from 1 through 28 before adding a shift. We kept only spellings from the earlier word list. In the fifth word the two rows finally have an F in the same column, so we tried both readings there.
@@ -1329,4 +1343,11 @@ For the [five-word test](/downloads/cicada-3301/prime-quotes-check.txt), use the
 ```sh
 rustc --edition 2021 -O --crate-name prime_quotes prime-quotes-check.txt -o prime-quotes
 ./prime-quotes 12956
+```
+
+For the [three-word example](/downloads/cicada-3301/three-words-check.txt), use `liber_primus_master.txt`. The checker tries five starting positions with the same table. It prints the copy positions, counting from zero, and checks all 3,316 runes for each working start.
+
+```sh
+rustc --edition 2021 -O --crate-name three_words three-words-check.txt -o three-words
+./three-words
 ```
