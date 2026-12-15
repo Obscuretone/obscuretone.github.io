@@ -1,0 +1,195 @@
+//! Extend the word-length test to the 1,455 jumps that return early.
+//! A single run measures a lower bound, not the sharp optimum.
+//! Requires liber_primus_master.txt. No other files or crates.
+use std::fs;
+const ALPH: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+fn extract() -> (Vec<usize>, [Vec<usize>; 4]) {
+    let src = fs::read_to_string("liber_primus_master.txt").unwrap();
+    let t = src
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace([' ', '/', '%', '\t', '\r', '\n'], "");
+    let mut lengths = vec![];
+    let mut sites: [Vec<usize>; 29] = Default::default();
+    let mut pos = 0;
+    for section in t.split('$').skip(7).take(9) {
+        let mut last = None;
+        for word in section
+            .split(|u| !ALPH.contains(u))
+            .filter(|w| !w.is_empty())
+        {
+            lengths.push(word.chars().count());
+            for c in word.chars() {
+                if last == Some(c) {
+                    sites[ALPH.chars().position(|s| s == c).unwrap()].push(pos)
+                }
+                pos += 1;
+                last = Some(c)
+            }
+        }
+    }
+    // Split each parity into two groups. All occurrences of a single
+    // symbol must stay together. Balance using only their frequencies.
+    let mut groups: [Vec<usize>; 4] = Default::default();
+    let mut order: Vec<_> = (0..29).collect();
+    order.sort_by_key(|&j| std::cmp::Reverse(sites[j].len()));
+    for j in order {
+        let a = 2 * (j % 2);
+        let k = if groups[a].len() <= groups[a + 1].len() {
+            a
+        } else {
+            a + 1
+        };
+        groups[k].extend(&sites[j])
+    }
+    assert_eq!(lengths.len(), 2896);
+    assert_eq!(pos, 12956);
+    assert_eq!(groups.iter().map(Vec::len).sum::<usize>(), 86);
+    (lengths, groups)
+}
+// Translate this route by s to start at s. At a repeated position,
+// resume on the first unused length encountered by stepping forward
+// from s in the original order.
+fn route(n: usize, d: usize) -> Option<Vec<usize>> {
+    let mut order = vec![];
+    let mut seen = vec![false; n];
+    for start in 0..n {
+        let mut j = start;
+        while !seen[j] {
+            seen[j] = true;
+            order.push(j);
+            j = (j + d) % n
+        }
+        if start == 0 && order.len() == n {
+            return None;
+        }
+    }
+    assert_eq!(order.len(), n);
+    Some(order)
+}
+// Bit h at the window starting at m - 1 - p says there is a cut
+// at p after translating every boundary by h runes.
+fn mask(x: &[usize], s: usize, path: &[usize], m: usize, b: &mut [u64]) {
+    b.fill(0);
+    let mut j = m;
+    for &i in path {
+        b[(j - 1) / 64] |= 1 << ((j - 1) % 64);
+        j -= x[s + i];
+    }
+    assert_eq!(j, 0);
+    let q = m / 64;
+    let bit = m % 64;
+    for i in 0..(m + 63) / 64 {
+        let v = b[i];
+        b[i + q] |= v << bit;
+        if bit != 0 {
+            b[i + q + 1] |= v >> (64 - bit)
+        }
+    }
+}
+#[inline]
+fn window(b: &[u64], i: usize) -> u64 {
+    let j = i / 64;
+    let k = i % 64;
+    if k == 0 {
+        b[j]
+    } else {
+        (b[j] >> k) | (b[j + 1] << (64 - k))
+    }
+}
+fn possibilities(b: &[u64], at: &[usize], m: usize) -> u64 {
+    let mut hits = 0;
+    for start in (0..m).step_by(64) {
+        let get = |i: usize| window(b, start + m - 1 - at[i]);
+        let mut bits = get(0) & get(1) & get(2) & get(3) & get(4);
+        if bits == 0 {
+            continue;
+        }
+        for i in 5..at.len() {
+            bits &= get(i);
+            if bits == 0 {
+                break;
+            }
+        }
+        if m - start < 64 {
+            bits &= (1 << (m - start)) - 1
+        }
+        hits += bits.count_ones() as u64
+    }
+    hits
+}
+fn main() {
+    let (mut w, groups) = extract();
+    let m = w.iter().sum::<usize>();
+    let n = w.len();
+    w.extend_from_within(..);
+    let mut b = vec![0; 2 * m / 64 + 4];
+    let mut hits = [0u64; 4];
+    let mut steps = 0u64;
+    println!("Group sizes {:?}", groups.each_ref().map(|v| v.len()));
+    for d in 1..n {
+        let Some(path) = route(n, d) else { continue };
+        for s in 0..n {
+            mask(&w, s, &path, m, &mut b);
+            for (k, a) in groups.iter().enumerate() {
+                hits[k] += possibilities(&b, a, m)
+            }
+        }
+        steps += 1;
+        if steps % 250 == 0 {
+            println!("steps={steps} hits={hits:?}")
+        }
+    }
+    assert_eq!(steps, 1455);
+    println!(
+        "steps={steps} settings={} all-covered={hits:?}",
+        steps * (n * m) as u64
+    );
+    println!(
+        "At least {} different rune types remain inside words.",
+        hits.iter().filter(|&&v| v == 0).count()
+    );
+}
+#[test]
+fn control() {
+    // Directly walk the route starting at s and compare every translation.
+    for n in 6..=35 {
+        let w: Vec<_> = (0..n).map(|x| x * x % 9 + 2).collect();
+        let double = w.repeat(2);
+        let m = w.iter().sum::<usize>();
+        let mut b = vec![0; 2 * m / 64 + 4];
+        for d in 1..n {
+            let Some(path) = route(n, d) else { continue };
+            for s in 0..n {
+                mask(&double, s, &path, m, &mut b);
+                let mut used = vec![false; n];
+                let mut cut = vec![false; m];
+                let mut p = 0;
+                let mut j = s;
+                for _ in 0..n {
+                    if used[j] {
+                        j = s;
+                        while used[j] {
+                            j = (j + 1) % n
+                        }
+                    }
+                    used[j] = true;
+                    cut[p] = true;
+                    p += w[j];
+                    j = (j + d) % n
+                }
+                assert_eq!(p, m);
+                let sites: Vec<_> = (0..m).filter(|&q| cut[(q + 3) % m]).take(6).collect();
+                let expected = (0..m)
+                    .filter(|&h| sites.iter().all(|&q| cut[(q + m - h) % m]))
+                    .count();
+                assert_ne!(expected, 0);
+                assert_eq!(possibilities(&b, &sites, m), expected as u64);
+                for q in 0..m {
+                    assert_eq!(window(&b, m - 1 - q) & 1, cut[q] as u64)
+                }
+            }
+        }
+    }
+}

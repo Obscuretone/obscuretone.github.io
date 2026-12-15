@@ -874,6 +874,18 @@ To account for every repeat we had to let **18 of the 29 runes** repeat freely. 
 
 That’s a limit on this way of moving the dots. It leaves open what happens if the lengths came from somewhere else, or if the cipher sometimes allows a repeat.
 
+### What about the other 1,455 jumps?
+
+Jump two places at a time and you’ll read all the odd-numbered lengths before you get back to the first one. Move over one place and you can read the even ones.
+
+We tried that rule for every jump that comes home early. Each time we got stuck we took the first unused length, counting forward from wherever we’d started. We tried all 2,896 starting lengths and all 12,956 places to put the first break. That made 54,592,438,080 combinations.
+
+We can rule out a single exemption without counting every miss. Put all the repeated Fs in one pile, all the repeated THs in another and keep going until you’ve got a pile for each rune that repeats. Then deal the piles into four groups, keeping each pile together.
+
+Our groups contained 23, 23, 20 and 20 pairs. No arrangement managed to split every pair in even one group.
+
+That leaves at least one repeat inside a word in each group. Since we kept each rune’s pile together, **at least four different runes** would need an exemption. We haven’t shown that four would be enough.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1024,3 +1036,10 @@ rustc --edition 2021 -O --crate-name hidden_spaces hidden-spaces-check.txt -o hi
 ```
 
 The first run prints the three readings without consulting the answers. The second compares them and tries the word counts. The last two test the open sections. The program first scores up to 112 runes, then takes up to three keys per rule and the viable prime settings into the longer comparison. The `hold` column gives the log likelihood of the later runes relative to a uniform guess. A negative number means the guess did better. This search can miss keys at the first cut.
+
+For jumps that come home early, save the [Rust checker for the remaining jumps](/downloads/cicada-3301/early-return-check.txt) beside `liber_primus_master.txt`. It checks 64 possible positions for the first break at a time. Each number in `all-covered` counts how often every repeat in that group landed on a break.
+
+```sh
+rustc --edition 2021 -O --crate-name early_return early-return-check.txt -o early-return
+./early-return
+```
