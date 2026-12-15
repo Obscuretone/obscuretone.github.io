@@ -1,0 +1,160 @@
+"""Liber Primus. Python 3.10 or later, standard library, assertions enabled.
+Save liber_primus_master.txt beside this file and run python3 -B parable-check.txt
+Input https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+Known keys and F locations are inputs. This checks the transcriptions and
+reproduces known results. It does not discover those keys from scratch.
+"""
+import hashlib
+import re
+from pathlib import Path
+from itertools import chain
+
+assert __debug__
+runes = 'ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+raw = Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+assert hashlib.sha256(raw).hexdigest() == 'df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+blocks = raw.decode().split('\n\n', 1)[1].split('$')
+
+def words(i):
+    text = re.sub(r'[%/\s]', '', blocks[i])
+    return [[runes.index(t) for t in w] for w in re.findall('[' + runes + ']+', text)]
+
+def flat(rows):
+    return list(chain.from_iterable(rows))
+
+def primes():
+    limit = 160000
+    marked = bytearray(limit)
+    for x in range(2, 401):
+        if not marked[x]:
+            for m in range(x*x, limit, x):
+                marked[m] = 1
+    return [i for i in range(2, limit) if not marked[i]]
+
+P = primes()
+K = {1: [23,10,1,10,9,10,16,26], 5: [0,10,4,0,1,19,0,18,4,18,9,0,18],
+     16: [(x-1) % 29 for x in P]}
+pause = {1: {48,74,84,132,159,160,250,421,443,465,514}, 5: {49,58}, 16: {56}}
+
+def invert(i):
+    source = flat(words(i))
+    result = []
+    key_index = 0
+    for j, c in enumerate(source):
+        if i in (0, 3):
+            v = ((28 if i == 0 else 31) - c) % 29
+        elif i in K and j not in pause[i]:
+            v = (c - K[i][key_index % len(K[i])]) % 29
+            assert v != 0
+            key_index += 1
+        else:
+            v = c
+            if i in K:
+                assert c == 0
+        result.append(v)
+    # Re-encrypt using the plaintext F rule without consulting the pause list.
+    back = []
+    k = 0
+    for p in result:
+        if i in (0,3):
+            p = ((28 if i == 0 else 31) - p) % 29
+        elif i in K and p != 0:
+            p = (p + K[i][k % len(K[i])]) % 29
+            k += 1
+        back.append(p)
+    assert back == source
+    return result
+
+def singletons(rows):
+    return {j for j, size in enumerate(flat([[len(w)] * len(w) for w in rows])) if size == 1}
+
+known = [0,1,2,3,4,5,6,16,17]
+plain = flat(invert(i) for i in known)
+assert len(plain) == 2977
+assert hashlib.sha256(bytes(plain)).hexdigest() == '02cecf9288d88b172c5583a83ec080971c791527a84da3c168c254bce87f0d3c'
+singles = singletons(flat(words(i) for i in known))
+assert len(singles) == 27 and {plain[j] for j in singles} == {10,24}
+parable = words(17)
+assert parable[16] == words(4)[3] == K[1]
+assert parable[13][:-1] == words(4)[5]
+assert [0 if c == 5 else c for c in words(4)[5]] == K[5]
+print('Re-encrypted 2,977 known runes. All 27 one-rune words are A or I.')
+
+open_words = flat(words(i) for i in range(7,16))
+x = flat(open_words)
+spots = singletons(open_words)
+assert (len(open_words), len(x), len(spots)) == (2896,12956,83)
+pairs = [tuple(c+1 for c in parable[2]), tuple(P[c] for c in parable[5]), tuple(P[c] for c in parable[8])]
+assert pairs == [(3,19),(59,7),(19,67)]
+
+def path(n, a, b):
+    route = [(i//2 * (a+b) + (i%2)*a) % n for i in range(n)]
+    assert len(set(route)) == n
+    return route
+
+def possible(data, units, route, key, copy):
+    # Each bit denotes one starting position around the input circle.
+    # Group surviving positions by the index of the next key shift.
+    n = len(data)
+    full = (1 << n) - 1
+    masks = [0]*29
+    for j, c in enumerate(data):
+        masks[c] |= 1 << j
+    masks = [v | (v << n) for v in masks]
+    states = {0:full}
+    for t, pos in enumerate(route):
+        if not states:
+            break
+        if not copy and t not in units:
+            continue
+        out = {}
+        for q, bits in states.items():
+            shift = key[q if copy else t % len(key)]
+            if t in units:
+                allow = (masks[(shift+10)%29] | masks[(shift+24)%29]) >> pos
+            else:
+                # Plain F copies through. An encrypted non-F may also be F.
+                skip = bits & (masks[0] >> pos)
+                if skip:
+                    out[q] = out.get(q, 0) | skip
+                allow = ~(masks[shift] >> pos)
+            active = bits & allow
+            if active:
+                k = (q+1) % len(key) if copy else 0
+                out[k] = out.get(k, 0) | active
+        states = out
+    ok = 0
+    for mask in states.values():
+        ok |= mask
+    return ok
+
+def control(a, b, key, copy):
+    # Plant the same route in a smaller input with a known start.
+    y = plain[:202]
+    units = {j for j in singles if j < 202}
+    assert units and 0 in y
+    z = [None]*len(y)
+    route = path(len(y),a,b)
+    k = 0
+    for p, pos in zip(y, route):
+        c = p
+        if not copy or p:
+            c = (p + key[k % len(key)]) % 29
+            k += 1
+        z[(73 + pos) % len(y)] = c
+    assert possible(z, units, route, key, copy) & (1 << 73)
+
+for pair in pairs:
+    tests = hits = 0
+    for first, second in (pair, pair[::-1]):
+        for direction in (1,-1):
+            a, b = first*direction, second*direction
+            route = path(len(x),a,b)
+            for key in K.values():
+                for copy in (False, True):
+                    control(a,b,key,copy)
+                    tests += len(x)
+                    hits += possible(x,spots,route,key,copy).bit_count()
+    print(pair, tests, 'settings,', hits, 'fit all 83 one-rune words')
+    assert tests == 310944 and hits == 0
+print('All 72 planted starts survived.')

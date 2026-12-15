@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 470" width="780" height="470" role="img" aria-labelledby="title desc">
+<title id="title">How a five-position jump moves the spaces in WE MUST SHED</title>
+<desc id="desc">Read each ring clockwise from W. The first has spaces in positions 2, 7 and 12, shown in orange. Taking steps of five puts all three spaces after WSE.</desc>
+<rect width="780" height="470" rx="10" fill="#F7F4EC"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#C74B1F"/></marker></defs>
+<text x="199" y="43" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#103B42">Read clockwise</text>
+<circle cx="199" cy="229" r="132" fill="none" stroke="#9BB8AE" stroke-width="2" />
+<path d="M295.1 172.1L182.7 334.9" fill="none" stroke="#C74B1F" stroke-width="3.5" marker-end="url(#arrow)"/>
+<path d="M164.8 335.3L140.9 138.9" fill="none" stroke="#C74B1F" stroke-width="3.5" marker-end="url(#arrow)"/>
+<circle cx="199" cy="97" r="21" fill="#103B42"/>
+<text x="199" y="105" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#FFFFFF">W</text>
+<circle cx="260.3" cy="112.1" r="21" fill="#DBEAE5"/>
+<text x="260.3" y="120.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<circle cx="307.6" cy="154" r="21" fill="#C74B1F"/>
+<circle cx="307.6" cy="154" r="4.4" fill="white"/>
+<circle cx="330" cy="213.1" r="21" fill="#DBEAE5"/>
+<text x="330" y="221.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">M</text>
+<circle cx="322.4" cy="275.8" r="21" fill="#DBEAE5"/>
+<text x="322.4" y="283.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">U</text>
+<circle cx="286.5" cy="327.8" r="21" fill="#DBEAE5"/>
+<text x="286.5" y="335.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<circle cx="230.6" cy="357.2" r="21" fill="#DBEAE5"/>
+<text x="230.6" y="365.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">T</text>
+<circle cx="167.4" cy="357.2" r="21" fill="#C74B1F"/>
+<circle cx="167.4" cy="357.2" r="4.4" fill="white"/>
+<circle cx="111.5" cy="327.8" r="21" fill="#DBEAE5"/>
+<text x="111.5" y="335.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<circle cx="75.6" cy="275.8" r="21" fill="#DBEAE5"/>
+<text x="75.6" y="283.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">H</text>
+<circle cx="68" cy="213.1" r="21" fill="#DBEAE5"/>
+<text x="68" y="221.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<circle cx="90.4" cy="154" r="21" fill="#DBEAE5"/>
+<text x="90.4" y="162" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">D</text>
+<circle cx="137.7" cy="112.1" r="21" fill="#C74B1F"/>
+<circle cx="137.7" cy="112.1" r="4.4" fill="white"/>
+<text x="85" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">W</text>
+<text x="104" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<text x="123" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#C74B1F">•</text>
+<text x="142" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">M</text>
+<text x="161" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">U</text>
+<text x="180" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<text x="199" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">T</text>
+<text x="218" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#C74B1F">•</text>
+<text x="237" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<text x="256" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">H</text>
+<text x="275" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<text x="294" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">D</text>
+<text x="313" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#C74B1F">•</text>
+<text x="581" y="43" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#103B42">Jump five positions</text>
+<circle cx="581" cy="229" r="132" fill="none" stroke="#9BB8AE" stroke-width="2" />
+<path d="M711.5 209.3 A132 132 0 0 1 665.6 330.3" fill="none" stroke="#C74B1F" stroke-width="5" />
+<text x="581" y="219" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#9C3A18">Three spaces</text>
+<text x="581" y="246" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#9C3A18">in a row</text>
+<circle cx="581" cy="97" r="21" fill="#103B42"/>
+<text x="581" y="105" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#FFFFFF">W</text>
+<circle cx="642.3" cy="112.1" r="21" fill="#DBEAE5"/>
+<text x="642.3" y="120.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<circle cx="689.6" cy="154" r="21" fill="#DBEAE5"/>
+<text x="689.6" y="162" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<circle cx="712" cy="213.1" r="21" fill="#C74B1F"/>
+<circle cx="712" cy="213.1" r="4.4" fill="white"/>
+<circle cx="704.4" cy="275.8" r="21" fill="#C74B1F"/>
+<circle cx="704.4" cy="275.8" r="4.4" fill="white"/>
+<circle cx="668.5" cy="327.8" r="21" fill="#C74B1F"/>
+<circle cx="668.5" cy="327.8" r="4.4" fill="white"/>
+<circle cx="612.6" cy="357.2" r="21" fill="#DBEAE5"/>
+<text x="612.6" y="365.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">U</text>
+<circle cx="549.4" cy="357.2" r="21" fill="#DBEAE5"/>
+<text x="549.4" y="365.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">H</text>
+<circle cx="493.5" cy="327.8" r="21" fill="#DBEAE5"/>
+<text x="493.5" y="335.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<circle cx="457.6" cy="275.8" r="21" fill="#DBEAE5"/>
+<text x="457.6" y="283.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">T</text>
+<circle cx="450" cy="213.1" r="21" fill="#DBEAE5"/>
+<text x="450" y="221.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">D</text>
+<circle cx="472.4" cy="154" r="21" fill="#DBEAE5"/>
+<text x="472.4" y="162" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">M</text>
+<circle cx="519.7" cy="112.1" r="21" fill="#DBEAE5"/>
+<text x="519.7" y="120.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<text x="467" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">W</text>
+<text x="486" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<text x="505" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<text x="524" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#C74B1F">•</text>
+<text x="543" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#C74B1F">•</text>
+<text x="562" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#C74B1F">•</text>
+<text x="581" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">U</text>
+<text x="600" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">H</text>
+<text x="619" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">E</text>
+<text x="638" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">T</text>
+<text x="657" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">D</text>
+<text x="676" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">M</text>
+<text x="695" y="437" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#103B42">S</text>
+<path d="M390 70L390 392" fill="none" stroke="#D3DAD1" stroke-width="1" />
+</svg>
