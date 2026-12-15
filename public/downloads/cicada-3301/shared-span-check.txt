@@ -1,0 +1,312 @@
+"""Longest possible reuse of a consecutive run of shifts, subject to a word list.
+Python 3.10+ and a C++17 compiler named c++. Run python3 -B shared-span-check.txt
+without -O. Save both inputs next to it. No network access is needed.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All section and word indices are zero based. Results depend on this list,
+the spelling rules below, word boundaries, and the stated form of the key.
+"""
+import subprocess, sys, tempfile
+import hashlib, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in (1,5,*range(7,16))}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+# Offsets count runes starting at zero on LP2 page 0, including the caption.
+# A repeated key means C1 = K + sign * P1 and C2 = K + sign * P2 mod 29.
+# Below, [a,b) is in the first copy. The second starts d runes further on.
+# Each short conflict is checked from the dictionary, not taken on trust.
+conflicts={1:[(3771,3780,4144),(3894,3904,2801),(3771,3779,4145),(2805,2819,8935)],
+          -1:[(3771,3780,4144)]}
+fits={1:(3155,4956,3584),-1:(3399,5181,3585)}
+
+def plus(fragment,delta):
+    return bytes((u+v)%29 for u,v in zip(fragment,delta,strict=True))
+
+def check_example(pool,ct,s):
+    delta=[s*(ct[t+4144]-ct[t])%29 for t in range(3771,3780)]
+    tails={x[-4:] for x in pool[13]}
+    heads={x[:5] for x in pool[8]}
+    left=set()
+    right=set()
+    for w in pool[9]:
+        test=plus(w,[-j for j in delta])
+        if test[:4] in tails:left.add(w)
+        if test[4:] in heads:right.add(w)
+    print('Page 32, differences',delta,'first four',len(left),
+          'last five',len(right),'both',len(left & right),flush=True)
+    assert left and right and not (left & right)
+
+def solve(a,b,d,s,ct,owner,length,pool):
+    # One variable per touched long word, even for a partial word.
+    # Each overlap gives an equation between two substrings.
+    assert 0<=a<b<=a+d<b+d<=len(ct)
+    graph={}
+    i=a
+    while i<b:
+        x,y=owner[i],owner[i+d]
+        j=min(b,x+length[x],y+length[y]-d)
+        assert i<j
+        for z in (x,y):
+            if length[z]>=7:graph.setdefault(z,[])
+        if min(length[x],length[y])>=7:
+            delta=[s*(ct[t+d]-ct[t]) for t in range(i,j)]
+            graph[x].append((y,i-x,i+d-y,delta))
+            graph[y].append((x,i+d-y,i-x,[-t for t in delta]))
+        i=j
+    seen=set()
+    support={}
+    def visit(x,parent):
+        # Verify that each component really is a tree. Reduce every
+        # subtree to the substrings it can offer its parent.
+        assert x not in seen
+        seen.add(x)
+        allowed=pool[length[x]]
+        for y,u,v,delta in graph[x]:
+            if y==parent:continue
+            child=visit(y,x)
+            if not child:return ()
+            n=len(delta)
+            index={p[v:v+n]:p for p in child}
+            support[y]=index
+            allowed=[p for p in allowed if plus(p[u:u+n],delta) in index]
+            if not allowed:return ()
+        return allowed
+    plain={}
+    def assign(x,parent,w):
+        assert w in pool[length[x]]
+        plain.update(enumerate(w,x))
+        for y,u,v,delta in graph[x]:
+            if y!=parent:
+                target=plus(w[u:u+len(delta)],delta)
+                assign(y,x,support[y][target])
+    for root in graph:
+        if root in seen:continue
+        choices=visit(root,None)
+        if not choices:return False
+        assign(root,None,min(choices))
+        support.clear()
+    # A positive certificate is a complete key and two consistent
+    # artificial readings. Free positions can take any rune.
+    key=[]
+    for t in range(a,b):
+        k=(ct[t]-s*plain[t] if t in plain else ct[t+d]-s*plain.get(t+d,0))%29
+        key.append(k)
+        for z in (t,t+d):
+            plain.setdefault(z,(s*(ct[z]-k))%29)
+            assert ct[z]==(k+s*plain[z])%29
+    for z,n in length.items():
+        if n>=7 and ((z<b and z+n>a) or (z<b+d and z+n>a+d)):
+            assert bytes(plain[i] for i in range(z,z+n)) in pool[n]
+    print('Fit',s,'starts',a,a+d,'length',len(key),'words',len(graph),
+          're-encrypted',2*len(key),flush=True)
+    return True
+
+program=r"""
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+using namespace std;
+using Part = uint32_t;
+using Row = uint64_t;
+const int N=12956, R=29;
+struct Table { vector<Part> bin[R][R]; };
+struct Site { int pos; string text; Table* dict; };
+int mod(int x){return (x+58)%R;}
+vector<Site> sites;
+map<pair<int,int>,Table> tables;
+void build(){
+    vector<string> stock[15];
+    string line;
+    while(getline(cin,line) && !line.empty()){
+        assert(7<=line.size() && line.size()<=14);
+        for(char &c:line)c-='A';
+        stock[line.size()].push_back(line);
+    }
+    int position=0;
+    while(getline(cin,line) && !line.empty()){
+        for(char &c:line)c-='A';
+        int n=line.size();
+        if(n>=7)for(int off=0;off+6<=n;off++){
+            auto [it,created]=tables.try_emplace(make_pair(n,off));
+            int width=min(7,n-off);
+            if(created){
+                // Bucket on plaintext at offsets 0 and 5. Retain the
+                // four middle symbols and the optional seventh.
+                for(const auto& w:stock[n]){
+                    Part m=width==7?w[off+6]:31;
+                    for(int k=4;k>=1;k--)m=m*32+w[off+k];
+                    it->second.bin[int(w[off])][int(w[off+5])].push_back(m);
+                }
+            }
+            sites.push_back({position+off,line.substr(off,width),&it->second});
+        }
+        position+=n;
+    }
+    assert(position==N && sites.size()==1849);
+}
+void prove(int s,int T){
+    // All pairs of sites agreeing on six or seven successive shifts.
+    // Process one choice of first and sixth shift at a time. Each record
+    // packs the remaining four, a seventh (or 31), and an 11-bit site ID.
+    vector<vector<int>> possible(sites.size(),vector<int>(sites.size(),0));
+    vector<Row> rows;
+    for(int first=0;first<R;first++)for(int sixth=0;sixth<R;sixth++){
+        rows.clear();
+        for(int i=0;i<sites.size();i++){
+            const Site& x=sites[i];const string& c=x.text;
+            int a=mod(s*(c[0]-first)),b=mod(s*(c[5]-sixth));
+            for(Part m:x.dict->bin[a][b]){
+                Row mid=0;
+                for(int k=1;k<=4;k++){
+                    mid=mid*R+mod(c[k]-s*int(m%32));
+                    m/=32;
+                }
+                int last=c.size()==7?mod(c[6]-s*int(m)):31;
+                rows.push_back((mid*32+last)*2048+i);
+            }
+        }
+        sort(rows.begin(),rows.end());
+        rows.erase(unique(rows.begin(),rows.end()),rows.end());
+        for(size_t i=0;i<rows.size();i++){
+            for(size_t j=i+1;j<rows.size() && rows[i]/65536==rows[j]/65536;j++){
+                int a=rows[i]%2048,b=rows[j]%2048;
+                if(a>b)swap(a,b);
+                bool seven=rows[i]/2048==rows[j]/2048 && rows[i]/2048%32!=31;
+                possible[a][b]=max(possible[a][b],seven?7:6);
+            }
+        }
+    }
+    // For a proposed distance d, a conflict [a,b) excludes exactly
+    // starts x with b-T <= x <= a. Count coverage by prefix sums.
+    vector<vector<pair<int,int>>> bans(N);
+    for(int i=0;i<sites.size();i++)for(int j=i+1;j<sites.size();j++){
+        int a=sites[i].pos,d=sites[j].pos-a;
+        if(d<T || d>N-T)continue;
+        if(possible[i][j]<6)bans[d].emplace_back(a,a+6);
+        else if(possible[i][j]<7 && min(sites[i].text.size(),sites[j].text.size())==7)
+            bans[d].emplace_back(a,a+7);
+    }
+    int count;cin>>count;assert(cin);
+    map<int,vector<pair<int,int>>> extra;
+    for(int r=0;r<count;r++){
+        int a,b,d;cin>>a>>b>>d;assert(cin);
+        extra[d].emplace_back(a,b);
+    }
+    long long total=0,partial=0,remain=0;
+    if(s==1){
+        // The nine-rune example breaks a pair of 2,123-rune stretches
+        // that passed all local checks at distance 4,144.
+        for(auto [a,b]:bans[4144])assert(a<2880 || b>5003);
+        assert(find(extra[4144].begin(),extra[4144].end(),make_pair(3771,3780))!=extra[4144].end());
+        cout<<"Local checks pass at 2880 and 7024 for 2123 steps."<<endl;
+    }
+    for(int d=T;d<=N-T;d++){
+        int end=N-d-T;
+        vector<int> cover(end+2),other(end+2);
+        auto mark=[&](auto& dest,auto& pairs){
+            for(auto [a,b]:pairs){
+                int l=max(0,b-T),r=min(a,end);
+                if(l<=r){dest[l]++;dest[r+1]--;}
+            }
+        };
+        mark(cover,bans[d]);mark(other,extra[d]);
+        int local=0,more=0;
+        for(int x=0;x<=end;x++){
+            local+=cover[x];more+=other[x];
+            total++;
+            if(!local){partial++;if(!more)remain++;}
+        }
+    }
+    cout<<"Sign "<<s<<", length "<<T<<", placements "<<total
+        <<", after local checks "<<partial<<", after word checks "<<remain<<endl;
+    assert(total==1LL*(N-2*T+1)*(N-2*T+2)/2 && remain==0);
+}
+int main(){
+    ios::sync_with_stdio(false);
+    build();
+    for(int s:{1,-1}){
+        int T;cin>>T;assert(cin && T>14 && T<=N/2);
+        prove(s,T);
+    }
+}
+"""
+
+def main():
+    if not __debug__:raise RuntimeError('Enable Python assertions.')
+    data=load()
+    words=[w for i in range(7,16) for w in data[i]]
+    ct=b''.join(words)
+    assert len(ct)==12956 and len(words)==2896 and max(map(len,words))==14
+    assert sum(len(w)>=7 for w in words)==559
+    owner=[]
+    length={}
+    for w in words:
+        length[len(owner)]=len(w)
+        owner.extend([len(owner)]*len(w))
+    assert [length[i] for i in (3762,3775,7915)]==[13,8,9]
+    pool=dictionary()
+    for s in (1,-1):
+        check_example(pool,ct,s)
+        for bad in conflicts[s]:
+            assert not solve(*bad,s,ct,owner,length,pool),bad
+        assert solve(*fits[s],s,ct,owner,length,pool)
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        src=root/'check.cpp'
+        src.write_text(program)
+        exe=root/'check'
+        subprocess.run(['c++','-O3','-std=c++17',str(src),'-o',str(exe)],check=True)
+        inp=root/'cases'
+        with inp.open('wb') as out:
+            def emit(w):out.write(bytes(x+65 for x in w)+b'\n')
+            for rows in pool.values():
+                for w in rows:emit(w)
+            emit([])
+            for w in words:emit(w)
+            emit([])
+            for s in (1,-1):
+                a,b,d=fits[s]
+                out.write(f'{b-a+1} {len(conflicts[s])}\n'.encode())
+                for u,v,r in conflicts[s]:out.write(f'{u} {v} {r}\n'.encode())
+        with inp.open('rb') as f:subprocess.run([str(exe)],stdin=f,check=True)
+
+if __name__=='__main__':main()

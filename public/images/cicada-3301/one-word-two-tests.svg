@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="464" viewBox="0 0 800 464" role="img" aria-labelledby="title desc">
+  <title id="title">One word has to satisfy both halves</title>
+  <desc id="desc">In the additive test, the last four runes of one word on page 16 and the first five of the next line up with a single word on page 32. The 97 spellings that work on the left and the 142 that work on the right have no spellings in common.</desc>
+  <rect width="800" height="464" fill="#F8F5ED"/>
+  <g font-family="Arial, sans-serif" fill="#163A43">
+    <text x="30" y="48" font-size="32" font-weight="bold">Can the same nine shifts work twice?</text>
+    <text x="31" y="84" font-size="20">Subtract page 16 from page 32. Add 29 to any negative answer.</text>
+    <g text-anchor="middle" font-size="18" font-weight="bold">
+      <text x="288" y="129">Last four</text>
+      <text x="597" y="129">First five</text>
+    </g>
+    <rect x="156" y="140" width="261" height="50" rx="7" fill="#D9EAE6"/>
+    <rect x="429" y="140" width="338" height="50" rx="7" fill="#F5DEC9"/>
+    <rect x="156" y="201" width="611" height="50" rx="7" fill="#163A43"/>
+    <path d="M423 258 V364" stroke="#97A1A0" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <g font-size="20" font-weight="bold">
+      <text x="31" y="172">Page 16</text>
+      <text x="31" y="233">Page 32</text>
+      <text x="31" y="294">Difference</text>
+    </g>
+    <g text-anchor="middle" font-size="23" font-weight="bold">
+      <text x="186" y="173">14</text>
+      <text x="255" y="173">5</text>
+      <text x="324" y="173">28</text>
+      <text x="393" y="173">16</text>
+      <text x="462" y="173">3</text>
+      <text x="531" y="173">23</text>
+      <text x="600" y="173">5</text>
+      <text x="669" y="173">28</text>
+      <text x="738" y="173">9</text>
+      <text x="186" y="234" fill="#FFFFFF">7</text>
+      <text x="255" y="234" fill="#FFFFFF">21</text>
+      <text x="324" y="234" fill="#FFFFFF">1</text>
+      <text x="393" y="234" fill="#FFFFFF">8</text>
+      <text x="462" y="234" fill="#FFFFFF">12</text>
+      <text x="531" y="234" fill="#FFFFFF">21</text>
+      <text x="600" y="234" fill="#FFFFFF">27</text>
+      <text x="669" y="234" fill="#FFFFFF">28</text>
+      <text x="738" y="234" fill="#FFFFFF">11</text>
+      <text x="186" y="295">22</text>
+      <text x="255" y="295">16</text>
+      <text x="324" y="295">2</text>
+      <text x="393" y="295">21</text>
+      <text x="462" y="295">9</text>
+      <text x="531" y="295">27</text>
+      <text x="600" y="295">22</text>
+      <text x="669" y="295">0</text>
+      <text x="738" y="295">2</text>
+    </g>
+    <g text-anchor="middle" font-size="21">
+      <rect x="156" y="316" width="261" height="48" rx="7" fill="#D9EAE6"/>
+      <rect x="429" y="316" width="338" height="48" rx="7" fill="#F5DEC9"/>
+      <text x="287" y="347">97 spellings fit</text>
+      <text x="598" y="347">142 spellings fit</text>
+    </g>
+    <path d="M31 389 H767" stroke="#BCC5C1" stroke-width="1.5"/>
+    <text x="31" y="431" font-size="25" font-weight="bold">No spelling on the list fits all nine positions.</text>
+  </g>
+</svg>

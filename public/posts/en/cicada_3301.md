@@ -480,6 +480,30 @@ There are 28 pairs of sections. A compromise could still work even if it gave up
 
 Even with that advantage, the sum of the 28 scores stayed below zero. That favors separate keys under these assumptions. It leaves open a longer range of starts, a different way of advancing the key, or a language model that fits the book better.
 
+## December 15, 2026, how much of a key could they reuse?
+
+On the fourth line of [page 32](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/32.jpg) there’s a nine-rune word, `ᚹᛝᚢᚻᛇᛝᛡᛠᛄ`. We found 97 spellings that fit the first four positions and 142 that fit the last five. No spelling made both lists.
+
+Go back 4,144 runes to the first line of [page 16](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/16.jpg). The nine runes there straddle a word break. We get the last four runes of one word, `ᛉᚳᛠᛏ`, and the first five of the next, `ᚩᛞᚳᛠᚾ`.
+
+Suppose somebody added the same nine shifts to both passages. Subtract one passage from the other and the shifts cancel. Whatever the original words were, their differences have to match the bottom row.
+
+![Of 86,083 spellings for the word on page 32, 97 fit the first four positions and 142 fit the last five. None fits both.](/images/cicada-3301/one-word-two-tests.svg)
+
+Take the first column. The rune on page 32 is number 7. The one on page 16 is number 14. Subtract and wrap around the 29-rune alphabet and you get 22.
+
+We tried all 86,083 nine-rune spellings we could make from the word list. For each one we worked backwards to see what would have to be on page 16. Could a 13-rune word end that way? Could an eight-rune word start that way? The 97 spellings that passed the first test all failed the second.
+
+We looked at this particular word because the two stretches lined up for 2,123 runes in our first pass. Looking at six or seven runes at a time missed the problem with that one word.
+
+We let two stretches start anywhere on pages 0 through 55, even halfway through a word, as long as they didn’t overlap. Each rune used one shift, including F. Every word of seven runes or more that either stretch touched had to have a complete spelling on the list. Shorter words could be gibberish.
+
+With addition, we could make **1,801 consecutive shifts** work twice, starting on pages 12 and 27. At 1,802 there are 43,743,981 pairs of starting points. The six- and seven-rune checks left 559 pairs. Four word conflicts ruled out all 559. Any longer match would have to get through those first 1,802 runes.
+
+Subtract the original rune from the shift instead and the limit is **1,782**, starting on pages 13 and 28.
+
+The program makes up words and shifts that reach both limits. The shorter words are a mess. We still can’t read the passages. A missing spelling, a copied F that doesn’t use a shift or a skipped shift could change the answer.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -544,4 +568,10 @@ The [starting position checker](/downloads/cicada-3301/offset-check.txt) needs t
 
 ```sh
 python3 -B offset-check.txt
+```
+
+The [shared key checker](/downloads/cicada-3301/shared-span-check.txt) needs the same transcription and word list, Python 3.10 or later and a C++17 compiler. It counts from zero at the first rune on page 0, including the nine-rune caption. It builds both examples, encrypts them again and checks every pair of starts one rune past each limit.
+
+```sh
+python3 -B shared-span-check.txt
 ```
