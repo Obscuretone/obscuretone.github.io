@@ -1,0 +1,149 @@
+//! Page 56. Compile with Rust 2021, use liber_primus_master.txt.
+//! With two more filenames, also compare the relikd transcription and reading.
+use std::{env, fs};
+const A: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+fn runes(s: &str) -> Vec<usize> {
+    s.chars()
+        .filter_map(|r| A.chars().position(|t| t == r))
+        .collect()
+}
+fn spell(s: &[usize]) -> String {
+    let t: Vec<_> = "F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA"
+        .split_whitespace()
+        .collect();
+    s.iter().map(|&v| t[v]).collect()
+}
+fn primes() -> Vec<usize> {
+    (2..)
+        .filter(|&p| (2..p).all(|i| p % i != 0))
+        .take(84)
+        .collect()
+}
+fn mask(w: &[usize], ps: &[usize]) -> Vec<usize> {
+    // Moebius inversion by subtracting the already recovered proper divisors.
+    let mut g = vec![0; ps[83] + 1];
+    for n in 1..g.len() {
+        let total: usize = (1..n).filter(|d| n % d == 0).map(|d| g[d]).sum();
+        g[n] = (n + w[(n - 1) % w.len()] + 29 - total % 29) % 29;
+        assert_eq!((g[n] + total) % 29, (n + w[(n - 1) % w.len()]) % 29)
+    }
+    ps.iter()
+        .map(|&p| {
+            assert_eq!(g[p], (p - 1 + w[(p - 1) % w.len()] + 29 - w[0]) % 29);
+            g[p]
+        })
+        .collect()
+}
+fn decode(c: &[usize], k: &[usize]) -> Vec<usize> {
+    assert_eq!(c[56], 0);
+    let mut j = 0;
+    let mut p = vec![];
+    let mut replay = vec![];
+    for (i, &v) in c.iter().enumerate() {
+        if i == 56 {
+            p.push(0);
+            replay.push(0);
+            continue;
+        }
+        let r = (v + 29 - k[j]) % 29;
+        assert_ne!(r, 0);
+        replay.push((r + k[j]) % 29);
+        p.push(r);
+        j += 1
+    }
+    assert_eq!(replay, c);
+    assert_eq!(j, 84);
+    p
+}
+fn main() {
+    let t = fs::read_to_string("liber_primus_master.txt").unwrap();
+    let page = t.split_once("\n\n").unwrap().1.split('$').nth(16).unwrap();
+    let c = runes(page);
+    assert_eq!(c.len(), 85);
+    let ps = primes();
+    let e = runes("ᛖᚱᚪᛋᛖᚱ");
+    assert_eq!(spell(&e), "ERASER");
+    let base = mask(&[0], &ps);
+    let new = mask(&e, &ps);
+    let us = mask(&[1, 15], &ps);
+    let old = decode(&c, &base);
+    let other = decode(&c, &new);
+    let trial = decode(&c, &us);
+    assert_eq!(&old[2..], &other[2..]);
+    assert_eq!(&old[1..], &trial[1..]);
+    assert_eq!(spell(&old[..5]), "ANEND");
+    assert_eq!(spell(&other[..5]), "NOEND");
+    assert_eq!(spell(&trial[..5]), "INEND");
+    let files = env::args().skip(1).collect::<Vec<_>>();
+    if !files.is_empty() {
+        assert_eq!(files.len(), 2);
+        assert_eq!(c, runes(&fs::read_to_string(&files[0]).unwrap()));
+        assert_eq!(old, runes(&fs::read_to_string(&files[1]).unwrap()));
+        println!("Second archive matches all 85 printed and 85 known runes.")
+    }
+    for (word, key, plain) in [
+        ("ordinary", &base, &old),
+        ("US", &us, &trial),
+        ("ERASER", &new, &other),
+    ] {
+        println!(
+            "{word} shifts={:?} {} {} {} | {} rune matches",
+            &key[..5],
+            spell(&plain[..2]),
+            spell(&plain[2..5]),
+            spell(&plain[5..10]),
+            c.len()
+        )
+    }
+    let delta: Vec<_> = new
+        .iter()
+        .zip(&base)
+        .map(|(v, u)| (v + 29 - u) % 29)
+        .collect();
+    assert_eq!(&delta[..2], &[15, 6]);
+    assert!(delta[2..].iter().all(|&v| v == 0));
+    for m in 1..=6 {
+        let mut need = vec![None; m];
+        need[0] = Some(0);
+        let mut ok = true;
+        for (&p, &d) in ps.iter().zip(&delta) {
+            let z = (p - 1) % m;
+            if let Some(v) = need[z] {
+                if v != d {
+                    println!(
+                        "Length {m} fails at prime {p}, residue slot {} needs {v} and {d}",
+                        z + 1
+                    );
+                    ok = false;
+                    break;
+                }
+            }
+            need[z] = Some(d)
+        }
+        assert_eq!(ok, m == 6);
+        if ok {
+            println!(
+                "Length {m} works. {} six-rune arrays yield NO END and the unchanged remainder.",
+                29usize.pow(1 + need.iter().filter(|v| v.is_none()).count() as u32)
+            )
+        }
+    }
+    let mut pairs = 0;
+    for a in 1..29 {
+        for b in 1..29 {
+            let mut k = base.clone();
+            k[0] = (c[0] + 29 - a) % 29;
+            k[1] = (c[1] + 29 - b) % 29;
+            let key = [0, (k[0] + 28) % 29, (k[1] + 27) % 29, 0, 0, 0];
+            for (&p, &v) in ps.iter().zip(&k) {
+                assert_eq!(v, (p - 1 + key[(p - 1) % 6]) % 29)
+            }
+            let p = decode(&c, &k);
+            assert_eq!(&p[..2], &[a, b]);
+            assert_eq!(&p[2..], &old[2..]);
+            pairs += 1;
+        }
+    }
+    println!("{pairs} first pairs avoiding F, all with identical last 83 plaintext runes.");
+    assert_eq!(pairs, 784)
+}

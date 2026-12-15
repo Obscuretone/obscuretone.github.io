@@ -1,0 +1,723 @@
+//! Arithmetic from the solved passage. Work modulo 29. The optional
+//! page-56 comparison reads its answer only after the key is selected.
+//! Usage: divisor known, divisor plant, divisor open. No dependencies.
+#![allow(dead_code)]
+use std::{collections::BTreeSet, fs};
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+const L: usize = 24;
+const STOP: usize = 29;
+const NORMAL: usize = 0;
+const EXTRA: usize = 1;
+const BACK: usize = 2;
+const PERWORD: usize = 3;
+const RESET: usize = 4;
+const NAMES: [&str; 5] = ["rune", "space+1", "space-1", "word", "reset"];
+fn latin(w: &[u8]) -> String {
+    w.iter().map(|&c| SPELL[c as usize]).collect()
+}
+fn show(words: &[W]) -> String {
+    words.iter().map(|x| latin(x)).collect::<Vec<_>>().join(" ")
+}
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+fn english(s: &str) -> W {
+    let mut t = s;
+    let mut out = vec![];
+    while !t.is_empty() {
+        let tok = ["ING", "NG", "TH", "IA", "IO", "EA", "AE", "OE", "EO"]
+            .into_iter()
+            .find(|&g| t.starts_with(g))
+            .unwrap_or(&t[..1]);
+        let v = match tok {
+            "K" | "Q" => 5,
+            "V" => 1,
+            "Z" => 15,
+            "NG" => 21,
+            "IO" => 27,
+            _ => SPELL.iter().position(|&g| g == tok).unwrap() as u8,
+        };
+        out.push(v);
+        t = &t[tok.len()..];
+    }
+    out
+}
+fn books() -> Words {
+    let mut bank = vec![];
+    for f in [
+        "self-reliance",
+        "book-of-the-law-I",
+        "book-of-the-law-II",
+        "book-of-the-law-III",
+        "plaintext",
+        "agrippa",
+        "the-marriage-of-heaven-and-hell-formatted",
+    ] {
+        let t = data(&format!("books/{f}.txt")).to_uppercase();
+        for s in t
+            .split(|c: char| !c.is_ascii_uppercase())
+            .filter(|w| !w.is_empty())
+        {
+            let w = english(s);
+            assert!(w.len() <= L);
+            bank.push(w)
+        }
+    }
+    bank
+}
+fn cyclic_prime(n: usize) -> W {
+    let mut p = vec![true; (n + 1) * 20];
+    let mut row = vec![];
+    for i in 2..p.len() {
+        if p[i] {
+            row.push(((i - 1) % 29) as u8);
+            if row.len() == n {
+                break;
+            }
+            for j in (2 * i..p.len()).step_by(i) {
+                p[j] = false
+            }
+        }
+    }
+    assert_eq!(row.len(), n);
+    row
+}
+fn plain(t: &[Words], i: usize) -> Words {
+    // Only unkeyed texts may contribute to the short word bank.
+    let (sign, b) = match i {
+        0 => (-1, 28),
+        3 => (-1, 2),
+        2 | 4 | 6 | 17 => (1, 0),
+        _ => panic!(),
+    };
+    t[i].iter()
+        .map(|w| {
+            w.iter()
+                .map(|&a| (sign * (a as i32) + b).rem_euclid(29) as u8)
+                .collect()
+        })
+        .collect()
+}
+fn bank(t: &[Words]) -> Vec<W> {
+    let mut out = BTreeSet::new();
+    for k in 0..29 {
+        out.insert(vec![k]);
+    }
+    for i in [0, 2, 4, 6, 17] {
+        for mut word in plain(t, i) {
+            for _ in 0..2 {
+                for mask in [0, 1, 2] {
+                    let key: W = word
+                        .iter()
+                        .map(|&v| match (mask, v) {
+                            (1, 5) | (2, 5) => 0,
+                            (2, 0) => 5,
+                            _ => v,
+                        })
+                        .collect();
+                    for neg in [false, true] {
+                        let mut u: W = key
+                            .iter()
+                            .map(|&v| if neg { (29 - v) % 29 } else { v })
+                            .collect();
+                        let p = (1..=u.len())
+                            .find(|&m| {
+                                u.len() % m == 0
+                                    && u.iter().enumerate().all(|(j, &a)| u[j % m] == a)
+                            })
+                            .unwrap();
+                        u.truncate(p);
+                        out.insert(u);
+                    }
+                }
+                word.reverse();
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+fn primes(n: usize) -> Vec<usize> {
+    let mut sieve = vec![true; 20 * n + 64];
+    let mut out = vec![];
+    for p in 2..sieve.len() {
+        if !sieve[p] {
+            continue;
+        }
+        out.push(p);
+        if out.len() == n {
+            return out;
+        }
+        for j in (p * p..sieve.len()).step_by(p) {
+            sieve[j] = false
+        }
+    }
+    panic!()
+}
+fn lift(x: &mut W, ps: &[usize], inverse: bool) {
+    for &p in ps {
+        if p > x.len() {
+            break;
+        }
+        if inverse {
+            for i in (1..=x.len() / p).rev() {
+                x[i * p - 1] = (x[i * p - 1] + 29 - x[i - 1]) % 29
+            }
+        } else {
+            for i in 1..=x.len() / p {
+                x[i * p - 1] = (x[i * p - 1] + x[i - 1]) % 29
+            }
+        }
+    }
+}
+struct Table {
+    p: Vec<usize>,
+    phi: W,
+    sigma: W,
+}
+impl Table {
+    fn new(n: usize) -> Self {
+        let p = primes(n);
+        let mut phi: W = (1..=n).map(|v| (v % 29) as u8).collect();
+        let mut sigma = phi.clone();
+        lift(&mut phi, &p, true);
+        lift(&mut sigma, &p, false);
+        Self { p, phi, sigma }
+    }
+    fn variants(&self, key: &[u8]) -> Vec<(&'static str, W)> {
+        let n = self.p.len();
+        let mut raw = Vec::with_capacity(n);
+        raw.extend(key.iter().copied().cycle().take(n));
+        let mut out = vec![];
+        let mut b = raw.clone();
+        lift(&mut b, &self.p, true);
+        let mut a = raw.clone();
+        lift(&mut a, &self.p, false);
+        out.push(("repeat", raw));
+        let pm: W = self.p.iter().map(|&v| ((v - 1) % 29) as u8).collect();
+        let pp: W = self.p.iter().map(|&v| ((v + 1) % 29) as u8).collect();
+        let mut u = vec![];
+        let mut w = vec![];
+        for &p in &self.p {
+            let d = key[(p - 1) % key.len()];
+            u.push((d + 29 - key[0]) % 29);
+            w.push((d + key[0]) % 29)
+        }
+        for (x, y, names) in [
+            (b, &self.phi, ["M", "M+n", "M-n"]),
+            (a, &self.sigma, ["D", "D+n", "D-n"]),
+            (u, &pm, ["Mp", "Mp+n", "Mp-n"]),
+            (w, &pp, ["Dp", "Dp+n", "Dp-n"]),
+        ] {
+            let add = x.iter().zip(y).map(|(&a, &b)| (a + b) % 29).collect();
+            let sub = x.iter().zip(y).map(|(&a, &b)| (a + 29 - b) % 29).collect();
+            out.push((names[0], x));
+            out.push((names[1], add));
+            out.push((names[2], sub))
+        }
+        out
+    }
+}
+fn class(n: usize, i: usize) -> usize {
+    // New word or continuation, conditioned on the printed length.
+    if n <= 4 {
+        n * (n - 1) / 2 + i
+    } else if i == 0 {
+        10
+    } else if i + 1 == n {
+        11
+    } else {
+        12
+    }
+}
+type Model = Vec<[[f64; 29]; 30]>;
+fn train(ws: &[W]) -> Model {
+    let mut counts = vec![[[0.; 29]; 30]; 13];
+    for w in ws {
+        let mut prev = 29;
+        for (i, &c) in w.iter().enumerate() {
+            let a = class(w.len(), i);
+            counts[a][prev][c as usize] += 1.;
+            prev = c as usize
+        }
+    }
+    for table in &mut counts {
+        let mut base = [0.5; 29];
+        for row in table.iter() {
+            for (a, b) in base.iter_mut().zip(row) {
+                *a += b
+            }
+        }
+        let n = base.iter().sum::<f64>();
+        for row in table.iter_mut() {
+            let s = row.iter().sum::<f64>();
+            for (x, q) in row.iter_mut().zip(base) {
+                *x = (29. * (*x + 12. * q / n) / (s + 12.)).ln()
+            }
+        }
+    }
+    counts
+}
+struct Passage {
+    x: W,
+    pos: Vec<(usize, bool)>,
+    cut: usize,
+    lengths: Vec<usize>,
+    name: usize,
+    answer: Option<W>,
+}
+fn make(name: usize, words: &Words, answer: Option<W>) -> Passage {
+    let x = words.concat();
+    let mut pos = vec![];
+    let mut cut = 0;
+    for w in words {
+        for i in 0..w.len() {
+            pos.push((class(w.len(), i), i == 0))
+        }
+        if cut * 10 < 7 * x.len() {
+            cut = pos.len()
+        }
+    }
+    Passage {
+        x,
+        pos,
+        cut,
+        lengths: words.iter().map(Vec::len).collect(),
+        name,
+        answer,
+    }
+}
+fn enc(x: &[u8], k: &[u8], minus: bool, copy: bool) -> W {
+    let mut j = 0;
+    let mut out = vec![];
+    for &p in x {
+        if copy && p == 0 {
+            out.push(0)
+        } else {
+            out.push((k[j] + if minus { 29 - p } else { p }) % 29);
+            j += 1
+        }
+    }
+    out
+}
+#[inline]
+fn pt(v: u8, k: u8, neg: bool) -> u8 {
+    if neg {
+        (29 + k - v) % 29
+    } else {
+        (29 + v - k) % 29
+    }
+}
+const BAD: f64 = f64::NEG_INFINITY;
+#[derive(Clone, Copy)]
+struct State {
+    j: usize,
+    s: f64,
+    last: usize,
+    idx: usize,
+}
+#[derive(Default)]
+struct Work {
+    a: Vec<State>,
+    b: Vec<State>,
+    path: Vec<(usize, u8)>,
+}
+impl Work {
+    fn run<const TRACE: bool>(
+        &mut self,
+        t: &Passage,
+        k: &[u8],
+        m: &Model,
+        neg: bool,
+        copy: bool,
+    ) -> (f64, f64, W) {
+        let n = if TRACE { t.x.len() } else { t.cut };
+        let mut prefix = BAD;
+        if !copy {
+            let mut z = vec![];
+            let mut prev = 29;
+            let mut s = 0.;
+            for i in 0..n {
+                let x = pt(t.x[i], k[i], neg) as usize;
+                let (a, start) = t.pos[i];
+                s += m[a][if start { 29 } else { prev }][x];
+                prev = x;
+                if TRACE {
+                    z.push(x as u8)
+                }
+                if i + 1 == t.cut {
+                    prefix = s
+                }
+            }
+            return (prefix, s, z);
+        }
+        self.a.clear();
+        self.path.clear();
+        self.a.push(State {
+            j: 0,
+            s: 0.,
+            last: 29,
+            idx: 0,
+        });
+        for i in 0..n {
+            let (a, start) = t.pos[i];
+            let v = t.x[i];
+            self.b.clear();
+            for st in &self.a {
+                let p = pt(v, k[st.j], neg);
+                let row = &m[a][if start { 29 } else { st.last }];
+                let mut add = |x: u8, j: usize| {
+                    let s = st.s + row[x as usize];
+                    let last = x as usize;
+                    let mut nxt = State { j, s, last, idx: 0 };
+                    // At most two ways to arrive at (j, previous copied flag).
+                    // Copied means previous plaintext 0. Active means nonzero.
+                    for d in self.b.iter_mut().rev().take(if v == 0 { 2 } else { 1 }) {
+                        if d.j == j && d.last == last {
+                            if s > d.s {
+                                d.s = s;
+                                if TRACE {
+                                    self.path[d.idx] = (st.idx, x)
+                                }
+                            }
+                            return;
+                        }
+                    }
+                    if TRACE {
+                        nxt.idx = self.path.len();
+                        self.path.push((st.idx, x))
+                    }
+                    self.b.push(nxt)
+                };
+                if v == 0 {
+                    add(0, st.j)
+                }
+                if p != 0 {
+                    add(p, st.j + 1)
+                }
+            }
+            if self.b.is_empty() {
+                return (prefix, BAD, vec![]);
+            }
+            std::mem::swap(&mut self.a, &mut self.b);
+            if i + 1 == t.cut {
+                prefix = self.a.iter().map(|z| z.s).fold(BAD, f64::max)
+            }
+        }
+        let w = self.a.iter().max_by(|u, v| u.s.total_cmp(&v.s)).unwrap();
+        let mut ans = vec![];
+        if TRACE {
+            let mut i = w.idx;
+            for _ in 0..n {
+                let (j, p) = self.path[i];
+                ans.push(p);
+                i = j
+            }
+            ans.reverse();
+            assert_eq!(enc(&ans, k, neg, copy), t.x)
+        }
+        (prefix, w.s, ans)
+    }
+}
+fn reference(t: &[Words], id: usize) -> Words {
+    if ![1, 5, 16].contains(&id) {
+        return plain(t, id);
+    }
+    let (key, pauses) = match id {
+        1 => (
+            english("DIVINITY"),
+            vec![48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+        ),
+        5 => (english("FIRFUMFERENFE"), vec![49, 58]),
+        16 => (cyclic_prime(85), vec![56]),
+        _ => unreachable!(),
+    };
+    let mut p = 0;
+    let mut i = 0;
+    let row: Words = t[id]
+        .iter()
+        .map(|w| {
+            w.iter()
+                .map(|&c| {
+                    let j = i;
+                    i += 1;
+                    if pauses.contains(&j) {
+                        assert_eq!(c, 0);
+                        0
+                    } else {
+                        let x = (c + 29 - key[p % key.len()]) % 29;
+                        p += 1;
+                        assert_ne!(x, 0);
+                        x
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    row
+}
+fn run(pass: &[Passage], m: &Model, keys: &BTreeSet<W>, t: &[Words], known: bool) {
+    let tab = Table::new(pass.iter().map(|p| p.x.len()).max().unwrap());
+    let mut best = vec![vec![(BAD, vec![], vec![], "", false, false); 4]; pass.len()];
+    let mut tried = 0;
+    let mut work = Work::default();
+    let mut fits = vec![[0; 4]; pass.len()];
+    for seed in keys {
+        for (kind, k) in tab.variants(seed) {
+            for r in 0..4 {
+                let neg = r & 1 != 0;
+                let copy = r & 2 != 0;
+                tried += 1;
+                for (i, q) in pass.iter().enumerate() {
+                    let (v, _, _) = work.run::<false>(q, &k, m, neg, copy);
+                    if v.is_finite() {
+                        fits[i][r] += 1
+                    }
+                    if v > best[i][r].0 {
+                        best[i][r] = (v, seed.clone(), k.clone(), kind, neg, copy)
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "settings/section={tried} seed_cycles={} rules=4 forms=13",
+        keys.len()
+    );
+    let mut y = 0;
+    let mut n = 0;
+    let mut later = 0;
+    let mut good = 0;
+    for (i, q) in pass.iter().enumerate() {
+        let id = q.name;
+        let ans = if known {
+            Some(reference(t, id).concat())
+        } else {
+            q.answer.clone()
+        };
+        println!(
+            "section={id} n={} cut={} viable={:?}",
+            q.x.len(),
+            q.cut,
+            fits[i]
+        );
+        let mut rank = best[i].clone();
+        rank.sort_by(|u, v| v.0.total_cmp(&u.0));
+        for (j, (v, seed, k, kind, neg, copy)) in rank.into_iter().enumerate() {
+            if !v.is_finite() {
+                continue;
+            }
+            let (pre, all, plain) = work.run::<true>(q, &k, m, neg, copy);
+            assert_eq!(v, pre);
+            let test = all - pre;
+            if all.is_finite() {
+                assert_eq!(enc(&plain, &k, neg, copy), q.x)
+            }
+            println!(
+                "  {} {} seed={} neg={neg} copy={copy} train={pre:.3} later={test:.3}",
+                if j == 0 { "winner" } else { "other" },
+                kind,
+                latin(&seed)
+            );
+            if j == 0 || test > 0. {
+                let mut off = 0;
+                let mut words = vec![];
+                if !plain.is_empty() {
+                    for &l in &q.lengths {
+                        words.push(plain[off..off + l].to_vec());
+                        off += l
+                    }
+                }
+                println!(
+                    "  first {}",
+                    show(&words[..words.len().min(if test > 0. { 18 } else { 5 })])
+                );
+                if let Some(a) = ans.as_ref() {
+                    let right = plain.iter().zip(a).filter(|(a, b)| a == b).count();
+                    let later_right = plain
+                        .iter()
+                        .zip(a)
+                        .skip(q.cut)
+                        .filter(|(a, b)| a == b)
+                        .count();
+                    println!(
+                        "  right={right}/{} later={later_right}/{}",
+                        q.x.len(),
+                        q.x.len() - q.cut
+                    );
+                    if j == 0 {
+                        y += right;
+                        n += q.x.len();
+                        later += q.x.len() - q.cut;
+                        good += later_right
+                    }
+                }
+            }
+        }
+    }
+    if n > 0 {
+        println!("winners correct={y}/{n} later={good}/{later}")
+    }
+}
+fn main() {
+    let t = parts();
+    let mut keys = BTreeSet::new();
+    for mut k in bank(&t) {
+        for _ in 0..k.len() {
+            keys.insert(k.clone());
+            k.rotate_left(1)
+        }
+    }
+    let mode = std::env::args().nth(1).expect("known, plant, open");
+    let mut ws = books();
+    let mut p = vec![];
+    match mode.as_str() {
+        "known" => {
+            for i in [1, 5, 16] {
+                p.push(make(i, &t[i], None))
+            }
+        }
+        "open" => {
+            for i in [7, 8, 9, 11, 12, 13, 14, 15] {
+                p.push(make(i, &t[i], None))
+            }
+        }
+        "plant" => {
+            let raw = data("books/self-reliance.txt").to_uppercase();
+            let book: Words = raw
+                .split(|c: char| !c.is_ascii_uppercase())
+                .filter(|s| !s.is_empty())
+                .map(english)
+                .collect();
+            assert!(ws.starts_with(&book));
+            ws.drain(..book.len());
+            let mut at = 0;
+            for j in 0..13 {
+                let mut w = vec![];
+                let mut n = 0;
+                while n < 326 {
+                    n += book[at].len();
+                    w.push(book[at].clone());
+                    at += 1
+                }
+                let mut seed = english(if j % 2 == 1 {
+                    "FIRFUMFERENFE"
+                } else {
+                    "DIUINITY"
+                });
+                let rot = (j + 2) % seed.len();
+                seed.rotate_left(rot);
+                assert!(keys.contains(&seed));
+                let (name, k) = Table::new(n).variants(&seed).remove(j);
+                let plain = w.concat();
+                let neg = j % 3 == 0;
+                let copy = j % 4 >= 2;
+                let x = enc(&plain, &k, neg, copy);
+                println!("plant={j} {name} {} neg={neg} copy={copy}", latin(&seed));
+                let mut q = make(j, &w, Some(plain));
+                q.x = x;
+                p.push(q)
+            }
+        }
+        _ => panic!("known, plant, open"),
+    }
+    println!("mode={mode} training={}", ws.len());
+    run(&p, &train(&ws), &keys, &t, mode == "known")
+}
+#[test]
+fn arithmetic() {
+    let n = 128;
+    let tb = Table::new(n);
+    let gcd = |mut a: usize, mut b: usize| {
+        while b > 0 {
+            (a, b) = (b, a % b)
+        }
+        a
+    };
+    for (i, &v) in tb.phi.iter().enumerate() {
+        assert_eq!(
+            v,
+            ((1..=i + 1).filter(|&x| gcd(x, i + 1) == 1).count() % 29) as u8
+        )
+    }
+    let seed = english("DIVINITY");
+    let mut a: W = seed.iter().copied().cycle().take(tb.p[n - 1]).collect();
+    let old = a.clone();
+    let mut b = a.clone();
+    lift(&mut a, &tb.p, true);
+    lift(&mut b, &tb.p, false);
+    let mut rev = old.clone();
+    lift(&mut rev, &tb.p, false);
+    lift(&mut rev, &tb.p, true);
+    assert_eq!(rev, old);
+    let all = tb.variants(&seed);
+    for (i, &p) in tb.p.iter().enumerate() {
+        assert_eq!(a[p - 1], all[7].1[i]);
+        assert_eq!(b[p - 1], all[10].1[i])
+    }
+    assert_eq!(tb.variants(&[0])[8].1, cyclic_prime(n))
+}
+#[test]
+fn copies() {
+    let model = train(&[
+        vec![0, 1],
+        vec![2, 3, 0],
+        vec![0, 2, 4],
+        vec![2, 0, 0],
+        vec![3, 0, 2],
+    ]);
+    let mut work = Work::default();
+    for neg in [false, true] {
+        for k in [vec![0, 2, 0], vec![2, 1, 2], vec![1, 2, 1]] {
+            let mut brute = vec![BAD; 29 * 29 * 29];
+            let code = |u: &[u8]| u.iter().fold(0usize, |a, &b| a * 29 + b as usize);
+            for i in 0..29 {
+                for j in 0..29 {
+                    for l in 0..29 {
+                        let w = [i, j, l];
+                        let v = code(&enc(&w, &k, neg, true));
+                        let s = model[3][29][i as usize]
+                            + model[4][i as usize][j as usize]
+                            + model[5][j as usize][l as usize];
+                        brute[v] = brute[v].max(s)
+                    }
+                }
+            }
+            let mut sample = make(0, &vec![vec![0, 0, 0]], None);
+            for i in 0..29 {
+                for j in 0..29 {
+                    for l in 0..29 {
+                        sample.x = vec![i, j, l];
+                        let (_, v, _) = work.run::<true>(&sample, &k, &model, neg, true);
+                        assert_eq!(v, brute[code(&sample.x)])
+                    }
+                }
+            }
+        }
+    }
+}

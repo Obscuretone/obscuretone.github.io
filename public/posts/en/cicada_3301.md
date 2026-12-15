@@ -906,6 +906,79 @@ For the other side of the chart we encrypted eight passages of Emerson’s *Self
 
 Our English model only knows which runes tend to start or end a word and which rune tends to come next. It could miss a pattern that depends on a whole phrase. The solved pages could also tell us something besides which shifts to use.
 
+## December 15, 2026, no end
+
+We got the first letter of [page 56](https://github.com/relikd/LiberPrayground/blob/main/pages/p56_an_end.txt) wrong.
+
+The [known title](https://github.com/relikd/LiberPrayground/blob/main/pages/solved_p56_an_end.txt) is `AN END`. A two-letter key, `US`, gave us `IN END`. It got the other 84 runes right.
+
+Could we make the title say the opposite?
+
+### How to get NO END
+
+The square with `MOBIUS` in it comes just after a passage about primes and the totient function. We’d tried a Möbius strip. There’s also [Möbius inversion](https://crypto.stanford.edu/pbc/notes/numbertheory/mobius.html), which gives us a way to calculate totients.
+
+At a prime, the arithmetic is easy. Start with the numbers 1, 2, 3 and so on. For a prime p, subtract the number at position 1 from the number at position p. You get p − 1, the shifts we already know work on page 56.
+
+Now write `ERASER` over and over under the numbers and add each letter’s rune value to the number above it. Count letters from one and rune values from zero.
+
+| Prime | Letter at that position | Ordinary shift | New shift |
+|---|---|---|---|
+| 2 | R | 1 | 1 + 4 − 18 = 16, wrapping at 29 |
+| 3 | A | 2 | 2 + 24 − 18 = 8 |
+| 5 | E | 4 | 4 + 18 − 18 = 4 |
+| 7 | E | 6 | 6 + 18 − 18 = 6 |
+
+Every prime after 3 lands on the first or fifth letter of `ERASER`. They’re both E. From there on the two Es cancel.
+
+The first two printed runes have values 25 and 11. Subtract 16 and 8 and you get 9 and 3. That spells `NO`.
+
+**We picked the key to get that result.** With a six-rune key we could put any two runes except F at the front and leave the other 83 runes untouched. That gives us 784 possible openings. Every version encrypts back to the page. We kept the usual F pause and left the printed hash alone.
+
+### Hide the title
+
+So what does the rest of the page tell us about those five letters?
+
+We gave the program the [published reading](https://github.com/relikd/LiberPrayground/blob/main/pages/solved_p56_an_end.txt) starting at `WITHIN`. We stopped at the second H in `HASHES`. That’s 36 runes.
+
+We let it start at any of the first million primes. It could divide each prime by any number from 1 to 29 and use the remainder to look up a shift. It had to use the same divisor throughout, but it could make up the entire table. It could also multiply the plaintext by any number from 1 to 28 before adding the shift. The five title runes each use a prime. None is a printed F. In the known passage an unchanged rune could instead be a copy that used none.
+
+One setting survived. Start at 2, divide by 29, multiply by 1 and take no pauses in those 36 runes. Two slots in the table were still blank.
+
+`AN E?D`
+
+We gave it one more rune. The E in `HASHES`.
+
+![Prime 181 at body position 37 supplies the shift for prime 7 in the title. Subtracting 6 from 15 gives N.](/images/cicada-3301/hidden-title.svg)
+
+The E has value 18. It came out as 24, so the shift was 6. Its prime, 181, leaves the same remainder as 7. That fills in the missing shift in the title.
+
+`AN END`
+
+One table entry was still unknown. We tried every value for it and both ways to handle each printed F in the remaining 43 runes. An F in the original text passes through without using a prime. A different letter can also produce a printed F by using a shift.
+
+There were 332 readings. The first five runes of the ending came out the same in all of them. To pick among the rest we used the English model from the earlier puzzle books.
+
+| Rank | Two words that changed |
+|---|---|
+| 1 | PILGRIM · PAGE |
+| 2 | PILGAIM · PAGN |
+| 3 | PILGUIM · PAGS |
+
+The winner matched all 48 runes we’d hidden, five at the front and 43 at the back. The arithmetic settled the title. The English score picked the ending. This was a test on a page people had already solved.
+
+### What happened on the unsolved pages?
+
+We tested the six-letter trick on the eight long sections. In each we picked the longest word without a printed F, breaking ties by taking the first. At least two runes other than F had to come before it. That way there’s no pause inside the word and we’ve passed 2 and 3.
+
+None of the six-letter keys gave us a spelling on our word list at any starting prime from the third through the millionth.
+
+We gave the program more freedom. It could multiply the printed rune and the prime by separate numbers, then add a different shift according to which of two remainders the prime left. We tried division by 6 and by 4.
+
+That gave us 263 matches, including `PATRIOTICAL` on page 0. We kept each setting and tried the next word of at least ten runes without an F. We allowed every possible number of F pauses in between.
+
+All 387 attempts missed. The result depends on the word list, the printed breaks and the rule for advancing through the primes.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1075,3 +1148,24 @@ rustc --edition 2021 -O --crate-name solved_keys solved-keys-check.txt -o solved
 Each run tries 20 rules per string. Advance one place per rune, take an extra step at a space, step back at a space, advance once per word or restart at each word. Try adding or subtracting the plaintext, with or without copying F unchanged. A copied F uses no shift. For the chart divide `best` by `later` and multiply by 100. The program computes `ln(upper bound / uniform likelihood)`.
 
 Run `./solved-keys stream` to include Emerson in training on the unsolved pages. Run `./solved-keys open` for 813 shorter keys and the prime shifts from page 56. Both runs also came up empty.
+
+For the title experiment save the [Rust heading checker](/downloads/cicada-3301/hidden-title-check.txt) and the [ERASER example](/downloads/cicada-3301/eraser-check.txt) beside `liber_primus_master.txt`. The optional `rank` run also needs the seven files in `books` used by the hidden space decoder.
+
+```sh
+rustc --edition 2021 -O --crate-name hidden_title hidden-title-check.txt -o hidden-title
+./hidden-title
+./hidden-title rank
+rustc --edition 2021 -O --crate-name eraser eraser-check.txt -o eraser
+./eraser
+```
+
+For the long words save the [Rust checker for prime remainders](/downloads/cicada-3301/prime-remainders-check.txt) with the same transcription and `words_alpha.txt` from the five-word test. The additional [divisor search](/downloads/cicada-3301/divisor-check.txt) uses the seven books. The `known` run shows where `IN END` came from. It chooses a key before comparing the answer. The `plant` run encrypts passages of Emerson held out of training. The `open` run tests the unsolved sections.
+
+```sh
+rustc --edition 2021 -O --crate-name prime_remainders prime-remainders-check.txt -o prime-remainders
+./prime-remainders
+rustc --edition 2021 -O --crate-name divisor divisor-check.txt -o divisor
+./divisor known
+./divisor plant
+./divisor open
+```

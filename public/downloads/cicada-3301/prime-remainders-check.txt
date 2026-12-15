@@ -1,0 +1,401 @@
+//! A necessary test of short tables sampled at primes. Rust 2021.
+//! Inputs: liber_primus_master.txt and words_alpha.txt, in the current directory.
+//! The first eligible word of maximal length (10..14) in each long section.
+//! A start is a zero-based index in the list of primes. The first two are skipped.
+#![allow(dead_code)]
+use std::{collections::HashMap, fs};
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+const L: usize = 24;
+const STOP: usize = 29;
+const NORMAL: usize = 0;
+const EXTRA: usize = 1;
+const BACK: usize = 2;
+const PERWORD: usize = 3;
+const RESET: usize = 4;
+const NAMES: [&str; 5] = ["rune", "space+1", "space-1", "word", "reset"];
+fn latin(w: &[u8]) -> String {
+    w.iter().map(|&c| SPELL[c as usize]).collect()
+}
+fn show(words: &[W]) -> String {
+    words.iter().map(|x| latin(x)).collect::<Vec<_>>().join(" ")
+}
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+const COUNT: usize = 1_000_000;
+const MAX: usize = 14;
+type Row = [i32; MAX];
+fn inverse(x: i32) -> i32 {
+    (1..29).find(|&i| i * x % 29 == 1).unwrap()
+}
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if w.len() >= 10 {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if row.len() >= 10 && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[10..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [76160, 62784, 48500, 35172, 23912]
+    );
+    d
+}
+// For a cipher word c, remove a constant and an arbitrary multiple of c.
+// What remains of the plaintext must equal v R(primes) + d R(group).
+struct Basis {
+    n: usize,
+    j: usize,
+    inv: i32,
+    f: Row,
+}
+impl Basis {
+    fn new(c: &W) -> Self {
+        let j = (1..c.len()).find(|&i| c[i] != c[0]).unwrap();
+        let inv = inverse((c[j] as i32 + 29 - c[0] as i32) % 29);
+        let mut f = Row::default();
+        for i in 0..c.len() {
+            f[i] = ((c[i] as i32 + 29 - c[0] as i32) * inv) % 29
+        }
+        Self {
+            n: c.len(),
+            j,
+            inv,
+            f,
+        }
+    }
+    fn reduce(&self, x: &Row) -> Row {
+        let mut y = Row::default();
+        for i in 0..self.n {
+            y[i] = (x[i] - x[0] - (x[self.j] - x[0]) * self.f[i]).rem_euclid(29)
+        }
+        y
+    }
+    // Dividing by the first nonzero coordinate leaves a direction.
+    // The two omitted coordinates are zero, leaving at most 12 base-29 digits.
+    fn pack(&self, x: &Row, mult: i32) -> u64 {
+        let mut a = 0u64;
+        for i in 1..self.n {
+            if i != self.j {
+                a = a * 29 + ((x[i] * mult) % 29) as u64
+            }
+        }
+        a
+    }
+}
+fn as_row(x: &[u8]) -> Row {
+    let mut v = Row::default();
+    for (a, &b) in v.iter_mut().zip(x) {
+        *a = b as i32
+    }
+    v
+}
+#[derive(Debug, Clone, Copy)]
+struct Hit {
+    h: usize,
+    u: i32,
+    v: i32,
+    d: i32,
+    z: i32,
+}
+fn read(hit: Hit, c: &[u8], ps: &[i32], m: i32, h: usize) -> W {
+    c.iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let p = ps[h + i];
+            (hit.u * x as i32 + hit.v * (p % 29) + hit.z + hit.d * ((p % m == m - 1) as i32))
+                .rem_euclid(29) as u8
+        })
+        .collect()
+}
+fn study(
+    c: &W,
+    dict: &[W],
+    ps: &[i32],
+    modulus: i32,
+    limit: usize,
+    verbose: bool,
+) -> (usize, usize, Vec<Hit>) {
+    let mut matches = vec![];
+    let basis = Basis::new(c);
+    let n = c.len();
+    let mut inv = [0; 29];
+    for i in 1..29 {
+        inv[i] = inverse(i as i32)
+    }
+    let mut index: HashMap<u64, Vec<(usize, i32)>> = HashMap::new();
+    for (i, w) in dict.iter().enumerate() {
+        let y = basis.reduce(&as_row(w));
+        let a = y.iter().copied().find(|&v| v != 0).unwrap_or(0);
+        // If this fails, the affine-only case needs its own enumeration.
+        assert_ne!(a, 0, "zero projection for {}", latin(w));
+        let code = basis.pack(&y, inv[a as usize]);
+        index.entry(code).or_default().push((i, a))
+    }
+    let mut hits = 0;
+    let mut starts = 0;
+    let mut exceptions = 0;
+    for h in 2..limit {
+        let mut p = Row::default();
+        let mut g = Row::default();
+        for i in 0..n {
+            p[i] = ps[i + h] % 29;
+            g[i] = (ps[i + h] % modulus == modulus - 1) as i32;
+        }
+        let rp = basis.reduce(&p);
+        let rg = basis.reduce(&g);
+        let mut any = false;
+        // v!=0: take q=d/v and normalize R(p)+q R(g).
+        // v==0: take R(g) on its own.
+        let mut y = rp;
+        for q in 0..=29 {
+            if q == 29 {
+                y = rg
+            }
+            let a = y[1..n].iter().copied().find(|&v| v != 0).unwrap_or(0);
+            if a != 0 {
+                let code = basis.pack(&y, inv[a as usize]);
+                if let Some(options) = index.get(&code) {
+                    for &(j, m) in options {
+                        let mult = (m * inv[a as usize]) % 29;
+                        let (v, d) = if q == 29 {
+                            (0, mult)
+                        } else {
+                            (mult, (q * mult) % 29)
+                        };
+                        let w = &dict[j];
+                        let b = basis.j;
+                        let u =
+                            ((w[b] as i32 - w[0] as i32 - v * (p[b] - p[0]) - d * (g[b] - g[0]))
+                                * basis.inv)
+                                .rem_euclid(29);
+                        if u == 0 {
+                            continue;
+                        }
+                        let z =
+                            (w[0] as i32 - u * c[0] as i32 - v * p[0] - d * g[0]).rem_euclid(29);
+                        for i in 0..n {
+                            assert_eq!(
+                                (u * c[i] as i32 + v * p[i] + z + d * g[i]).rem_euclid(29),
+                                w[i] as i32
+                            )
+                        }
+                        let original = (u == 1 || u == 28) && (v + u) % 29 == 0 && z == u;
+                        if original {
+                            exceptions += 1
+                        }
+                        if verbose && (hits < 4 || original) {
+                            println!(
+                                "  h={h} p={} {} u={u} v={v} z={z} d={d} direct={original}",
+                                ps[h],
+                                latin(w)
+                            )
+                        }
+                        let hit = Hit { h, u, v, d, z };
+                        assert_eq!(&read(hit, c, ps, modulus, h), w);
+                        matches.push(hit);
+                        hits += 1;
+                        any = true;
+                    }
+                }
+            }
+            for i in 1..n {
+                let t = y[i] + rg[i];
+                y[i] = if t >= 29 { t - 29 } else { t }
+            }
+        }
+        if any {
+            starts += 1
+        }
+    }
+    if verbose {
+        println!("  represented_hits={hits} starts={starts} simple_rule_hits={exceptions}")
+    }
+    (starts, exceptions, matches)
+}
+fn plant(dict: &[W], ps: &[i32], modulus: i32, seed: usize) -> (W, usize) {
+    let h = 7 + seed * 5;
+    let w = &dict[(3347 * seed + 19) % dict.len()];
+    let mut c = vec![];
+    for (i, &r) in w.iter().enumerate() {
+        let p = ps[i + h];
+        c.push(((r as i32 + p - 1 + 9 * ((p % modulus != 1) as i32)) % 29) as u8)
+    }
+    (c, h)
+}
+fn main() {
+    let t = parts();
+    let dict = dictionary();
+    let limit = std::env::args()
+        .nth(1)
+        .map_or(COUNT, |v| v.parse().unwrap());
+    assert!((120..=COUNT).contains(&limit));
+    let ps = primes(limit + 4096);
+    let mut hits = 0;
+    let mut later = 0;
+    let mut checked = 0;
+    let mut early = 0;
+    for (i, id) in [7, 8, 9, 11, 12, 13, 14, 15].into_iter().enumerate() {
+        let mut at = 0;
+        let mut active = 0;
+        let mut best = None;
+        let mut longest = 0;
+        for (j, w) in t[id].iter().enumerate() {
+            if w.len() > longest && !w.contains(&0) && active >= 2 {
+                longest = w.len();
+                best = Some((j, at, active, w));
+            }
+            at += w.len();
+            active += w.iter().filter(|&&v| v != 0).count()
+        }
+        let (j, at, active, c) = best.unwrap();
+        let d = &dict[longest];
+        println!("section={id} word={} rune={} active_before>={active} len={longest} text={} spellings={}",j+1,at+1,latin(c),d.len());
+        for m in [6, 4] {
+            let (a, h) = plant(d, &ps, m, i);
+            let (s, e, ctrl) = study(&a, &d[..], &ps, m, h + 1, false);
+            assert!(s > 0 && e > 0);
+            assert!(ctrl.iter().any(|t| t.h == h
+                && t.u == 1
+                && t.v == 28
+                && t.z == 1
+                && t.d == 20));
+            let mut toy = d[(i * 307 + 5) % d.len()].clone();
+            let orig = toy.clone();
+            let ah = h + 23;
+            for (i, u) in toy.iter_mut().enumerate() {
+                let p = ps[ah + i];
+                *u = ((*u as i32 + p - 1 + 9 * ((p % m != 1) as i32)) % 29) as u8
+            }
+            assert!(ctrl
+                .iter()
+                .any(|&t| t.h == h && (h + 20..=h + 24).any(|q| read(t, &toy, &ps, m, q) == orig)));
+            println!("  modulus={m} seed_h={h} planted pass");
+            let (r, q, list) = study(c, d, &ps, m, limit, true);
+            if !list.is_empty() {
+                let (j2, c2) = t[id]
+                    .iter()
+                    .enumerate()
+                    .skip(j + 1)
+                    .find(|(_, w)| w.len() >= 10 && !w.contains(&0))
+                    .unwrap();
+                let ds = t[id][j..j2].concat();
+                let upper = ds.len();
+                let lower = ds.iter().filter(|&&v| v != 0).count();
+                let mut n = 0;
+                for hit in list {
+                    for off in lower..=upper {
+                        let w = read(hit, c2, &ps, m, hit.h + off);
+                        checked += 1;
+                        if dict[c2.len()].binary_search(&w).is_ok() {
+                            println!("  survivor {hit:?} at {off}: {}", latin(&w));
+                            n += 1;
+                        }
+                    }
+                }
+                println!(
+                    "  later_word={} gap={lower}..{upper} later_matches={n}",
+                    j2 + 1
+                );
+                later += n
+            }
+            hits += r;
+            early += q
+        }
+    }
+    println!(
+        "limit={limit} starts/word={} controls=16 summed_hits={hits} direct_hits={early} later_checked={checked} later={later}",
+        limit - 2
+    )
+}
