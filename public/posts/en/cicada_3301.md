@@ -524,6 +524,36 @@ We checked all 3,300 places to cut the key. Subtraction failed at every one, eve
 
 That rules out a single copied F under these assumptions. It leaves open several Fs scattered through a passage. The example in the diagram is still made up.
 
+## December 15, 2026, find the divinity within
+
+I’d been thinking about the word *circumference*. If Cicada wanted us to read something in a circle, would they put the instructions in the parts we could already read?
+
+There’s a precedent. One passage singles out primes and Euler’s totient function. Take the first few primes, 2, 3, 5, 7 and 11. Their totients are 1, 2, 4, 6 and 10. Those are the first five shifts you subtract to read [page 56](https://www.cicadasolvers.com/quickstart/).
+
+There’s even a [signed message from 2016](https://raw.githubusercontent.com/krisyotam/cicada3301/main/tools/solvers/ibotpeaches/messages/2016/hello-the-path-lies-empty.asc) that says “their meaning is the road.”
+
+So I went back to the [parable](https://github.com/relikd/LiberPrayground/blob/main/pages/p57_parable.jpg). Its last line tells us to find the divinity within. Its first three words after the title are “Like the instar.”
+
+What happens if we look for those words in the encrypted book?
+
+In runes they’re `LICE THE INSTAR`. C and K share a rune. TH takes one. We need three words of four, two and six runes. One place they fit is 346 runes into *Welcome*. Number the runes from 0 to 28 and subtract our guess from what’s printed there.
+
+![The twelve shifts read INITY followed by DIUINIT. Start at the fourth rune of DIUINITY and wrap around after Y.](/images/cicada-3301/instar-key.svg)
+
+Read the shifts as letters and you get `INITYDIUINIT`. The alphabet uses U for V. We’ve caught `DIVINITY` partway round a turn.
+
+Why start at the fourth letter? Seven of the first 346 runes are Fs that passed through unchanged. That leaves 339 steps on the key, or 42 trips through eight letters with three left over.
+
+We went back and tried **every three-word phrase** on the last page, including the title. For each phrase we tried every other word outside it on that page as a repeating key, starting at every letter. We tried addition and subtraction, with and without copying F. We kept each group of three inside a single section.
+
+There were 173 pairings of a phrase and a spot earlier in the book with the right word lengths. Of those, 134 were in the unsolved sections. The only match was “Like the instar” with `DIVINITY` in *Welcome*. It works with either F rule because the phrase has no F.
+
+The poem was already in the [2013 recording](https://uncovering-cicada.fandom.com/wiki/Instar_emergence_%28mp3_and_hidden_poem%29). That makes it a useful clue someone could have had before seeing the book. I don’t know if that’s how anyone actually found the key.
+
+And *circumference*? Take the singular spelling printed in the book and walk around the 29-rune alphabet by each rune’s number. The steps add up to **116**, exactly four trips around. Six of the 271 distinct spellings in the solved text land back at zero. `YOURSELF` is another one.
+
+The spelling that actually decrypts the second koan, `FIRFUMFERENFE`, adds up to 101. I’d put more weight on the twelve shifts we can read.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -594,4 +624,10 @@ The [shared key checker](/downloads/cicada-3301/shared-span-check.txt) needs the
 
 ```sh
 python3 -B shared-span-check.txt
+```
+
+The [instar checker](/downloads/cicada-3301/instar-check.txt) uses just the transcription and Python 3.10 or later. It searches the printed runes first, then uses the published solutions to check the key position and count the words that make a complete turn.
+
+```sh
+python3 -B instar-check.txt
 ```
