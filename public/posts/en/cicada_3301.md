@@ -504,6 +504,12 @@ Subtract the original rune from the shift instead and the limit is **1,782**, st
 
 The program makes up words and shifts that reach both limits. The shorter words are a mess. We still can’t read the passages. A missing spelling, a copied F that doesn’t use a shift or a skipped shift could change the answer.
 
+What if we’re missing a few words? We already know the list misses BELEIUE.
+
+We tried sharing exactly 3,301 shifts. There are 20,196,190 ways to place two stretches that long. At every placement we found at least **seven conflicts** for addition or **six for subtraction**. We counted conflicts that had no words in common, so one unusual spelling in one place couldn’t get us out of two of them.
+
+Those limits are tight. We could make up an example for addition with seven of 275 long words missing from the list. For subtraction it took six of 277. We counted each appearance of a word separately. A word like BELEIUE could turn up more than once.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -570,7 +576,7 @@ The [starting position checker](/downloads/cicada-3301/offset-check.txt) needs t
 python3 -B offset-check.txt
 ```
 
-The [shared key checker](/downloads/cicada-3301/shared-span-check.txt) needs the same transcription and word list, Python 3.10 or later and a C++17 compiler. It counts from zero at the first rune on page 0, including the nine-rune caption. It builds both examples, encrypts them again and checks every pair of starts one rune past each limit.
+The [shared key checker](/downloads/cicada-3301/shared-span-check.txt) needs the same transcription and word list, Python 3.10 or later and a C++17 compiler. It counts from zero at the first rune on page 0, including the nine-rune caption. It constructs and re-encrypts all four examples, checks every pair of starts one rune past each limit and counts the exceptions needed at 3,301.
 
 ```sh
 python3 -B shared-span-check.txt
