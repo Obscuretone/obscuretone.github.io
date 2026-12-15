@@ -1,0 +1,1075 @@
+//! A spacing-blind decoder. Earlier puzzle books train both models.
+//! Known answers and real break positions are retained only for auditing.
+//! Inputs at the working directory. No external crates.
+use std::{collections::BTreeSet, fs};
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+const L: usize = 24;
+const STOP: usize = 29;
+const NORMAL: usize = 0;
+const EXTRA: usize = 1;
+const BACK: usize = 2;
+const PERWORD: usize = 3;
+const RESET: usize = 4;
+const NAMES: [&str; 5] = ["rune", "space+1", "space-1", "word", "reset"];
+fn latin(w: &[u8]) -> String {
+    w.iter().map(|&c| SPELL[c as usize]).collect()
+}
+fn show(words: &[W]) -> String {
+    words.iter().map(|x| latin(x)).collect::<Vec<_>>().join(" ")
+}
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+fn english(s: &str) -> W {
+    let mut t = s;
+    let mut out = vec![];
+    while !t.is_empty() {
+        let tok = ["ING", "NG", "TH", "IA", "IO", "EA", "AE", "OE", "EO"]
+            .into_iter()
+            .find(|&g| t.starts_with(g))
+            .unwrap_or(&t[..1]);
+        let v = match tok {
+            "K" | "Q" => 5,
+            "V" => 1,
+            "Z" => 15,
+            "NG" => 21,
+            "IO" => 27,
+            _ => SPELL.iter().position(|&g| g == tok).unwrap() as u8,
+        };
+        out.push(v);
+        t = &t[tok.len()..];
+    }
+    out
+}
+fn books() -> Words {
+    let mut bank = vec![];
+    for f in [
+        "self-reliance",
+        "book-of-the-law-I",
+        "book-of-the-law-II",
+        "book-of-the-law-III",
+        "plaintext",
+        "agrippa",
+        "the-marriage-of-heaven-and-hell-formatted",
+    ] {
+        let t = data(&format!("books/{f}.txt")).to_uppercase();
+        for s in t
+            .split(|c: char| !c.is_ascii_uppercase())
+            .filter(|w| !w.is_empty())
+        {
+            let w = english(s);
+            assert!(w.len() <= L);
+            bank.push(w)
+        }
+    }
+    bank
+}
+fn cyclic_prime(n: usize) -> W {
+    let mut p = vec![true; (n + 1) * 20];
+    let mut row = vec![];
+    for i in 2..p.len() {
+        if p[i] {
+            row.push(((i - 1) % 29) as u8);
+            if row.len() == n {
+                break;
+            }
+            for j in (2 * i..p.len()).step_by(i) {
+                p[j] = false
+            }
+        }
+    }
+    assert_eq!(row.len(), n);
+    row
+}
+fn plain(t: &[Words], i: usize) -> Words {
+    // Only unkeyed texts may contribute to the key bank.
+    let (sign, b) = match i {
+        0 => (-1, 28),
+        3 => (-1, 2),
+        2 | 4 | 6 | 17 => (1, 0),
+        _ => panic!(),
+    };
+    t[i].iter()
+        .map(|w| {
+            w.iter()
+                .map(|&a| (sign * (a as i32) + b).rem_euclid(29) as u8)
+                .collect()
+        })
+        .collect()
+}
+fn bank(t: &[Words]) -> Vec<W> {
+    let mut out = BTreeSet::new();
+    for k in 0..29 {
+        out.insert(vec![k]);
+    }
+    for i in [0, 2, 4, 6, 17] {
+        for mut word in plain(t, i) {
+            for _ in 0..2 {
+                for mask in [0, 1, 2] {
+                    let key: W = word
+                        .iter()
+                        .map(|&v| match (mask, v) {
+                            (1, 5) | (2, 5) => 0,
+                            (2, 0) => 5,
+                            _ => v,
+                        })
+                        .collect();
+                    for neg in [false, true] {
+                        let mut u: W = key
+                            .iter()
+                            .map(|&v| if neg { (29 - v) % 29 } else { v })
+                            .collect();
+                        let p = (1..=u.len())
+                            .find(|&m| {
+                                u.len() % m == 0
+                                    && u.iter().enumerate().all(|(j, &a)| u[j % m] == a)
+                            })
+                            .unwrap();
+                        u.truncate(p);
+                        out.insert(u);
+                    }
+                }
+                word.reverse();
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+#[derive(Default)]
+struct Node {
+    next: [usize; 29],
+    count: f64,
+    end: f64,
+}
+struct Model {
+    tree: Vec<Node>,
+    tri: Vec<[f64; 30]>,
+    bi: [[f64; 30]; 30],
+}
+impl Model {
+    fn new(ws: &[W]) -> Self {
+        let mut tree = vec![Node::default(), Node::default()];
+        let mut tri = vec![[0.; 30]; 900];
+        let mut bi = [[0.; 30]; 30];
+        let mut uni = [0.5; 30];
+        for w in ws {
+            let (mut u, mut v, mut z) = (STOP, STOP, 1);
+            for c in w.iter().map(|&x| x as usize).chain([STOP]) {
+                tri[u * 30 + v][c] += 1.;
+                bi[v][c] += 1.;
+                uni[c] += 1.;
+                u = v;
+                v = c;
+                if c < 29 {
+                    if tree[z].next[c] == 0 {
+                        tree[z].next[c] = tree.len();
+                        tree.push(Node::default())
+                    }
+                    z = tree[z].next[c];
+                }
+            }
+        }
+        let total: f64 = uni.iter().sum();
+        for row in &mut bi {
+            let n: f64 = row.iter().sum();
+            for (c, x) in row.iter_mut().enumerate() {
+                *x = (*x + 10. * uni[c] / total) / (n + 10.)
+            }
+        }
+        let q = 1. - bi[STOP][STOP];
+        bi[STOP][STOP] = 0.;
+        for p in &mut bi[STOP] {
+            *p /= q
+        }
+        for (i, row) in tri.iter_mut().enumerate() {
+            let n: f64 = row.iter().sum();
+            for (c, x) in row.iter_mut().enumerate() {
+                *x = (*x + 8. * bi[i % 30][c]) / (n + 8.)
+            }
+        }
+        // The word prior is half empirical and half interpolated character trigrams.
+        for w in ws {
+            let mut z = 1;
+            let mut mass = 0.5 / ws.len() as f64;
+            for &c in w {
+                mass *= 29.;
+                z = tree[z].next[c as usize];
+                tree[z].count += mass
+            }
+            tree[z].end += mass
+        }
+        Self { tree, tri, bi }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Rule {
+    mode: usize,
+    copy: bool,
+    minus: bool,
+    retry: bool,
+}
+impl Rule {
+    fn skip(self, k: &[u8], t: usize) -> usize {
+        let mut next = (t + 1) % k.len();
+        while next != t && k[next] == k[t] {
+            next = (next + 1) % k.len()
+        }
+        assert_ne!(next, t);
+        next
+    }
+    fn end(self, t: usize, k: usize) -> usize {
+        match self.mode {
+            EXTRA => (t + 1) % k,
+            BACK => (t + k - 1) % k,
+            RESET => 0,
+            _ => t,
+        }
+    }
+    fn step(self) -> usize {
+        if self.mode == PERWORD {
+            0
+        } else {
+            1
+        }
+    }
+    fn boundary(self, t: usize, k: usize) -> usize {
+        if self.mode == PERWORD {
+            (t + 1) % k
+        } else {
+            self.end(t, k)
+        }
+    }
+    fn name(self) -> String {
+        format!(
+            "{}{}{}{}",
+            NAMES[self.mode],
+            if self.copy { "/F" } else { "" },
+            if self.minus { "/rev" } else { "" },
+            if self.retry { "/retry" } else { "" }
+        )
+    }
+    fn p(self, c: u8, key: u8) -> u8 {
+        if self.minus {
+            (key + 29 - c) % 29
+        } else {
+            (c + 29 - key) % 29
+        }
+    }
+}
+fn encrypt(w: &[W], key: &[u8], r: Rule, mut t: usize) -> W {
+    let mut out = vec![];
+    for token in w {
+        for (h, &p) in token.iter().enumerate() {
+            if r.copy && p == 0 {
+                out.push(0);
+                continue;
+            }
+            let add = if r.minus { 29 - p } else { p };
+            if r.retry && h > 0 && Some(&((key[t] + add) % 29)) == out.last() {
+                t = r.skip(key, t)
+            }
+            out.push((key[t] + add) % 29);
+            t = (t + r.step()) % key.len()
+        }
+        t = r.boundary(t, key.len())
+    }
+    out
+}
+fn rules() -> Vec<Rule> {
+    (0..20)
+        .map(|j| Rule {
+            mode: j % 5,
+            copy: j / 5 % 2 != 0,
+            minus: j >= 10,
+            retry: false,
+        })
+        .collect()
+}
+fn family(retry: bool) -> Vec<Rule> {
+    rules()
+        .into_iter()
+        .filter(|r| !retry || r.mode != PERWORD)
+        .map(|mut r| {
+            r.retry = retry;
+            r
+        })
+        .collect()
+}
+fn reference(t: &[Words], id: usize) -> Words {
+    if ![1, 5, 16].contains(&id) {
+        return plain(t, id);
+    }
+    let (key, pauses) = match id {
+        1 => (
+            english("DIVINITY"),
+            vec![48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+        ),
+        5 => (english("FIRFUMFERENFE"), vec![49, 58]),
+        16 => (cyclic_prime(85), vec![56]),
+        _ => unreachable!(),
+    };
+    let mut p = 0;
+    let mut i = 0;
+    let row: Words = t[id]
+        .iter()
+        .map(|w| {
+            w.iter()
+                .map(|&c| {
+                    let j = i;
+                    i += 1;
+                    if pauses.contains(&j) {
+                        assert_eq!(c, 0);
+                        0
+                    } else {
+                        let x = (c + 29 - key[p % key.len()]) % 29;
+                        p += 1;
+                        assert_ne!(x, 0);
+                        x
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        encrypt(
+            &row,
+            &key,
+            Rule {
+                mode: NORMAL,
+                copy: true,
+                minus: false,
+                retry: false
+            },
+            0
+        ),
+        t[id].concat()
+    );
+    row
+}
+// First pass: normalized first-order word model. At phase t the three
+// forward masses are next starts a word, continuing after a key step,
+// and continuing after a copied F. Last plaintext is known in each state.
+fn quick(c: &[u8], key: &[u8], r: Rule, m: &Model, anchor: bool) -> f64 {
+    let k = key.len();
+    let mut a = vec![[0.; 3]; k];
+    let mut b = a.clone();
+    if anchor || r.mode == RESET {
+        a[0][0] = 1.
+    } else {
+        for x in &mut a {
+            x[0] = 1. / k as f64
+        }
+    }
+    let step = r.step();
+    let mut last = 0;
+    let mut score = 0.;
+    let info: Vec<_> = (0..k)
+        .map(|t| {
+            let j = (t + step) % k;
+            (
+                key[(t + k - step) % k],
+                j,
+                r.boundary(j, k),
+                r.boundary(t, k),
+                if r.retry { r.skip(key, t) } else { t },
+            )
+        })
+        .collect();
+    for &v in c {
+        b.fill([0.; 3]);
+        let mut total = 0.;
+        let can_copy = r.copy && v == 0;
+        for t in 0..k {
+            let (old, j, end, keep, alt) = info[t];
+            let z = r.p(last, old) as usize;
+            let [q, before, f] = a[t];
+            let prob = |p: usize| q * m.bi[STOP][p] + before * m.bi[z][p] + f * m.bi[0][p];
+            let p = r.p(v, key[t]) as usize;
+            if !r.copy || p != 0 {
+                let u = if r.retry && v == last {
+                    q * m.bi[STOP][p]
+                } else {
+                    prob(p)
+                };
+                let e = u * m.bi[p][STOP];
+                b[end][0] += e;
+                b[j][1] += u;
+                total += u
+            }
+            if r.retry && (v + key[t]) % 29 == (last + key[alt]) % 29 {
+                let p = r.p(last, key[t]) as usize;
+                if p != 0 || !r.copy {
+                    let u = before * m.bi[z][p] + f * m.bi[0][p];
+                    b[info[alt].2][0] += u * m.bi[p][STOP];
+                    b[info[alt].1][1] += u;
+                    total += u
+                }
+            }
+            if can_copy {
+                let u = prob(0);
+                b[keep][0] += u * m.bi[0][STOP];
+                b[t][2] += u;
+                total += u
+            }
+        }
+        if total == 0. {
+            return f64::NEG_INFINITY;
+        }
+        score += (29. * total).ln();
+        let inv = 1. / total;
+        for x in &mut b {
+            for v in x {
+                *v *= inv
+            }
+        }
+        std::mem::swap(&mut a, &mut b);
+        last = v
+    }
+    score
+}
+// Exact forward sums for a word mixture, in units of uniform-rune
+// likelihood. States that end a word merge by next key position.
+// The last observed word need not be complete when scoring a prefix.
+#[derive(Clone, Copy)]
+struct Cell {
+    sum: f64,
+    top: f64,
+    back: usize,
+    mask: u64,
+}
+impl Cell {
+    const EMPTY: Cell = Cell {
+        sum: 0.,
+        top: f64::NEG_INFINITY,
+        back: usize::MAX,
+        mask: 0,
+    };
+}
+struct Span {
+    word: usize,
+    phase: usize,
+    p: u8,
+    q: u8,
+    depth: usize,
+    root: f64,
+    mask: u64,
+}
+struct Walk<'a> {
+    c: &'a [u8],
+    key: &'a [u8],
+    rule: Rule,
+    model: &'a Model,
+    dp: &'a mut [Cell],
+    start: usize,
+    prev: usize,
+    base: Cell,
+    observe: usize,
+    evidence: f64,
+    trace: bool,
+}
+impl Walk<'_> {
+    fn extend(&mut self, z: &Span) {
+        let v = self.c[self.start + z.depth];
+        let t = z.phase;
+        if v == 0 && self.rule.copy {
+            self.add(z, 0, t, z.mask | (1 << (2 * z.depth)))
+        }
+        let p = self.rule.p(v, self.key[t]);
+        let prev = if self.rule.retry && z.depth > 0 {
+            self.c[self.start + z.depth - 1]
+        } else {
+            29
+        };
+        if prev != v && (p != 0 || !self.rule.copy) {
+            self.add(z, p, (t + self.rule.step()) % self.key.len(), z.mask)
+        }
+        if prev < 29 && v != prev {
+            let p = self.rule.p(prev, self.key[t]);
+            let a = self.rule.skip(self.key, t);
+            if (!self.rule.copy || p != 0) && self.rule.p(v, self.key[a]) == p {
+                self.add(
+                    z,
+                    p,
+                    (a + 1) % self.key.len(),
+                    z.mask | (2 << (2 * z.depth)),
+                )
+            }
+        }
+    }
+    fn add(&mut self, z: &Span, p: u8, t: usize, mask: u64) {
+        let i = p as usize;
+        let h = z.depth + 1;
+        let n = self.start + h;
+        let node = self.model.tree[z.word].next[i];
+        let x = &self.model.tree[node];
+        let r = z.root * self.model.tri[z.p as usize * 30 + z.q as usize][i];
+        // root carries the Markov probability times 29^h. Trie
+        // counts below are already expressed in the same units.
+        let weight = r * 29.;
+        let idx = z.q as usize * 30 + i;
+        let stop = if h == L {
+            1.
+        } else {
+            self.model.tri[idx][STOP]
+        };
+        let done = weight * stop + x.end;
+        let end = self.rule.boundary(t, self.key.len());
+        let slot = if self.trace { n } else { n % (L + 1) };
+        let d = &mut self.dp[slot * self.key.len() + end];
+        d.sum += self.base.sum * done;
+        if self.trace {
+            let a = self.base.top + done.ln();
+            if a > d.top {
+                d.top = a;
+                d.back = self.prev;
+                d.mask = mask
+            }
+        }
+        if n == self.observe {
+            self.evidence += self.base.sum * (weight + x.count)
+        }
+        if n < self.c.len() && h < L {
+            self.extend(&Span {
+                word: node,
+                phase: t,
+                p: z.q,
+                q: p,
+                depth: h,
+                root: weight,
+                mask,
+            })
+        }
+    }
+}
+struct Read {
+    score: f64,
+    best: f64,
+    start: usize,
+    words: Words,
+}
+fn exact(c: &[u8], key: &[u8], rule: Rule, m: &Model, anchor: bool, trace: bool) -> Read {
+    let n = c.len();
+    let k = key.len();
+    assert!(n > 0);
+    let rows = if trace { n + 1 } else { L + 1 };
+    let mut dp = vec![Cell::EMPTY; rows * k];
+    let count = if anchor || rule.mode == RESET { 1 } else { k };
+    for x in &mut dp[..count] {
+        x.sum = 1. / count as f64;
+        x.top = x.sum.ln()
+    }
+    let mut scale = 0.;
+    let mut evidence = 0.;
+    for i in 0..n {
+        let row = i % rows;
+        let sum = dp[row * k..(row + 1) * k]
+            .iter()
+            .map(|x| x.sum)
+            .sum::<f64>();
+        if sum > 1e40 || (sum > 0. && sum < 1e-40) {
+            let factor = sum.clamp(1e-80, 1e80);
+            if trace {
+                for z in &mut dp[i * k..(n + 1).min(i + L + 1) * k] {
+                    z.sum /= factor
+                }
+            } else {
+                for z in &mut dp {
+                    z.sum /= factor
+                }
+            }
+            evidence /= factor;
+            scale += factor.ln()
+        }
+        for t in 0..k {
+            let ix = row * k + t;
+            let base = dp[ix];
+            if base.sum == 0. {
+                continue;
+            }
+            let mut walk = Walk {
+                c,
+                key,
+                rule,
+                model: m,
+                dp: &mut dp,
+                start: i,
+                prev: ix,
+                base,
+                observe: n,
+                evidence: 0.,
+                trace,
+            };
+            walk.extend(&Span {
+                word: 1,
+                phase: t,
+                p: 29,
+                q: 29,
+                depth: 0,
+                root: 0.5,
+                mask: 0,
+            });
+            evidence += walk.evidence
+        }
+        if !trace {
+            dp[row * k..(row + 1) * k].fill(Cell::EMPTY)
+        }
+    }
+    if !trace {
+        return Read {
+            score: evidence.ln() + scale,
+            best: f64::NEG_INFINITY,
+            start: 0,
+            words: vec![],
+        };
+    }
+    let mut last = (n * k..(n + 1) * k)
+        .max_by(|&u, &v| dp[u].top.total_cmp(&dp[v].top))
+        .unwrap();
+    let best = dp[last].top;
+    let mut words = vec![];
+    if best.is_finite() && trace {
+        while last >= k {
+            let z = dp[last];
+            let mut t = z.back % k;
+            let mut w = vec![];
+            for (j, &v) in c[z.back / k..last / k].iter().enumerate() {
+                let op = (z.mask >> (2 * j)) & 3;
+                if op == 2 {
+                    t = rule.skip(key, t)
+                }
+                if op == 1 {
+                    w.push(0)
+                } else {
+                    w.push(rule.p(v, key[t]));
+                    t = (t + rule.step()) % k
+                }
+            }
+            assert_eq!(rule.boundary(t, k), last % k);
+            words.push(w);
+            last = z.back
+        }
+        words.reverse();
+        assert_eq!(encrypt(&words, key, rule, last), c)
+    }
+    Read {
+        score: evidence.ln() + scale,
+        best,
+        start: last,
+        words,
+    }
+}
+// Optional second experiment AFTER recovery. Hold the decoded runes fixed.
+// Supply only the number of words, then maximize the same word probability.
+fn counted(x: &[u8], count: usize, m: &Model) -> Words {
+    let n = x.len();
+    let w = count + 1;
+    let mut dp = vec![f64::NEG_INFINITY; (n + 1) * w];
+    let mut back = vec![0u8; (n + 1) * w];
+    dp[0] = 0.;
+    for i in 0..n {
+        let (mut u, mut v, mut node, mut prob) = (29, 29, 1, 0.5);
+        for len in 1..=L.min(n - i) {
+            let c = x[i + len - 1] as usize;
+            prob *= 29. * m.tri[30 * u + v][c];
+            u = v;
+            v = c;
+            node = m.tree[node].next[c];
+            let score = (prob
+                * if len == L {
+                    1.
+                } else {
+                    m.tri[30 * u + v][STOP]
+                }
+                + m.tree[node].end)
+                .ln();
+            for k in 1..=count.min(i + 1) {
+                let a = dp[i * w + k - 1] + score;
+                let j = (i + len) * w + k;
+                if a > dp[j] {
+                    dp[j] = a;
+                    back[j] = len as u8
+                }
+            }
+        }
+    }
+    let mut end = n;
+    let mut result = vec![];
+    for k in (1..=count).rev() {
+        let len = back[end * w + k] as usize;
+        assert!(len > 0);
+        result.push(x[end - len..end].to_vec());
+        end -= len
+    }
+    assert_eq!(end, 0);
+    result.reverse();
+    result
+}
+fn audit(w: &Words, z: &Words) -> (usize, usize, usize, usize, usize) {
+    let edges = |w: &Words| {
+        let mut i = 0;
+        w.iter()
+            .take(w.len().saturating_sub(1))
+            .map(|q| {
+                i += q.len();
+                i
+            })
+            .collect::<BTreeSet<_>>()
+    };
+    let e = edges(w);
+    let f = edges(z);
+    let a = w.concat();
+    let b = z.concat();
+    assert_eq!(a.len(), b.len());
+    (
+        a.iter().zip(&b).filter(|(i, j)| i == j).count(),
+        a.len(),
+        e.intersection(&f).count(),
+        e.len(),
+        f.len(),
+    )
+}
+#[derive(Clone, Copy)]
+struct Trial {
+    key: usize,
+    r: Rule,
+    screen: f64,
+    train: f64,
+}
+fn simulate(
+    label: usize,
+    c: &[u8],
+    keys: &[W],
+    model: &Model,
+    truth: Option<&Words>,
+    top: usize,
+    retry: bool,
+) {
+    let n = c.len();
+    let cut = n * 7 / 10;
+    let short = cut.min(112);
+    let prime = cyclic_prime(if retry { 3 * n + 1 } else { 2 * n + 1 });
+    assert!(top > 0);
+    let mut candidates = vec![];
+    let mut runs = 0;
+    for r in family(retry) {
+        let mut bank = vec![];
+        for (j, key) in keys.iter().enumerate() {
+            if key.len() == 1 && (r.mode != NORMAL || retry) {
+                continue;
+            }
+            let s = quick(&c[..short], key, r, model, false);
+            runs += 1;
+            if s.is_finite() {
+                bank.push((s, j))
+            }
+        }
+        bank.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        for &(screen, j) in bank.iter().take(top) {
+            candidates.push(Trial {
+                key: j,
+                r,
+                screen,
+                train: 0.,
+            })
+        }
+        // Prime shifts use a long cyclic array beginning at the first prime.
+        let s = quick(&c[..short], &prime, r, model, true);
+        runs += 1;
+        if s.is_finite() {
+            candidates.push(Trial {
+                key: keys.len(),
+                r,
+                screen: s,
+                train: 0.,
+            })
+        }
+    }
+    let get = |id: usize| if id == keys.len() { &prime } else { &keys[id] };
+    let describe = |id: usize| {
+        if id == keys.len() {
+            "prime-1".to_owned()
+        } else {
+            latin(&keys[id])
+        }
+    };
+    for q in &mut candidates {
+        let k = get(q.key);
+        let prime = q.key == keys.len();
+        q.train = exact(&c[..cut], k, q.r, model, prime, false).score;
+    }
+    candidates.sort_by(|a, b| b.train.total_cmp(&a.train));
+    let winner = candidates[0];
+    let j = winner.key;
+    let prime = j == keys.len();
+    let full = exact(c, get(j), winner.r, model, prime, false);
+    let hold = full.score - winner.train;
+    println!("case {label} runes={n} prefix={cut} screen={short} settings={runs} promoted={} key={} mode={} first={:.3} fit={:.3} hold={:.3} next={:.3}",candidates.len(),describe(j),winner.r.name(),winner.screen,winner.train,hold,candidates[1].train);
+    if truth.is_some() || hold > 0. || !prime || n <= 515 {
+        let result = exact(c, get(j), winner.r, model, prime, true);
+        assert_eq!(result.score, full.score);
+        if result.words.is_empty() {
+            println!("  no whole decode");
+            return;
+        }
+        let words = &result.words;
+        if label == 1 || label == 5 || label == 16 {
+            let symbols: Vec<char> = ALPHA.chars().collect();
+            println!(
+                "read {label} {}",
+                words
+                    .iter()
+                    .map(|z| z.iter().map(|&v| symbols[v as usize]).collect::<String>())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
+        if let Some(w) = truth {
+            let a = audit(w, words);
+            let b = w.concat();
+            let z = words.concat();
+            println!(
+                "  rune={}/{} later={}/{} boundaries={}/{}/{} start={} best={:.3}",
+                a.0,
+                a.1,
+                b[cut..]
+                    .iter()
+                    .zip(&z[cut..])
+                    .filter(|(x, y)| x == y)
+                    .count(),
+                n - cut,
+                a.2,
+                a.3,
+                a.4,
+                result.start,
+                result.best
+            );
+            println!("  truth {}", show(w));
+            println!("  guess {}", show(words));
+            if label < 20 && winner.r.mode == NORMAL && !retry {
+                let constrained = counted(&z, w.len(), model);
+                assert_eq!(encrypt(&constrained, get(j), winner.r, result.start), c);
+                println!(
+                    "  counted {:?} {}",
+                    audit(w, &constrained),
+                    show(&constrained)
+                )
+            }
+        } else {
+            println!(
+                "  replayed start={} first words {}",
+                result.start,
+                show(&words[..words.len().min(10)])
+            );
+        }
+    }
+    for mode in 0..5 {
+        if let Some(q) = candidates.iter().find(|q| q.r.mode == mode) {
+            println!(
+                "  mode={} key={} fit={:.3} screen={:.3}",
+                q.r.name(),
+                describe(q.key),
+                q.train,
+                q.screen
+            )
+        }
+    }
+}
+fn main() {
+    let t = parts();
+    let keys = bank(&t);
+    let ws = books();
+    let m = Model::new(&ws);
+    let cfg = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "check".to_string());
+    let retry = std::env::args().nth(3).as_deref() == Some("retry");
+    let top = std::env::args().nth(2).map_or(3, |s| s.parse().unwrap());
+    println!(
+        "books={} keys={} slots={} top={top}",
+        ws.len(),
+        keys.len(),
+        keys.iter().map(Vec::len).sum::<usize>()
+    );
+    assert_eq!(
+        t[7..16].iter().flatten().map(Vec::len).sum::<usize>(),
+        12956
+    );
+    if cfg == "blind" {
+        // No answer comparison, pauses or word counts in this run.
+        for id in [1, 5, 16] {
+            simulate(id, &t[id].concat(), &keys, &m, None, top, retry)
+        }
+    }
+    if cfg == "check" {
+        let mut total = 0;
+        for id in [0, 1, 2, 3, 4, 5, 6, 16, 17] {
+            let w = reference(&t, id);
+            let a = w.concat();
+            let z = exact(&a, &[0], rules()[0], &m, false, true);
+            println!("plain {id} {:?} llr={:.2}", audit(&w, &z.words), z.score);
+            total += a.len()
+        }
+        assert_eq!(total, 2977);
+        for id in [1, 5, 16] {
+            let c = t[id].concat();
+            let w = reference(&t, id);
+            simulate(id, &c, &keys, &m, Some(&w), top, retry)
+        }
+    }
+    if cfg == "plant" {
+        let w = reference(&t, 3);
+        let key = english("FIRFUMFERENFE");
+        for id in 0..5 {
+            if retry && id == PERWORD {
+                continue;
+            }
+            let r = Rule {
+                mode: id,
+                copy: true,
+                minus: id % 2 == 1,
+                retry,
+            };
+            let c = encrypt(&w, &key, r, if id == RESET { 0 } else { 3 });
+            simulate(200 + id, &c, &keys, &m, Some(&w), top, retry)
+        }
+    }
+    if cfg == "open" || cfg == "null" {
+        let mut seed = 3301_u64;
+        for id in [7, 8, 9, 11, 12, 13, 14, 15] {
+            let mut c = t[id].concat();
+            if cfg == "null" {
+                for i in (1..c.len()).rev() {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    c.swap(i, ((seed >> 16) as usize) % (i + 1))
+                }
+            }
+            simulate(id, &c, &keys, &m, None, top, retry)
+        }
+    }
+}
+#[test]
+fn normalized() {
+    let m = Model::new(&[
+        vec![0],
+        vec![1, 1],
+        vec![1, 0],
+        vec![0, 3, 4],
+        vec![2, 3, 4, 0],
+    ]);
+    for r in rules().into_iter().chain(family(true)) {
+        let k = &[0, 1, 7];
+        let (mut a, mut b) = (0., 0.);
+        for i in 0..29 {
+            let mut e = 0.;
+            let mut f = 0.;
+            for j in 0..29 {
+                e += exact(&[i, j], k, r, &m, false, false).score.exp() / 29.;
+                f += quick(&[i, j], k, r, &m, false).exp() / 29.
+            }
+            assert!((e - exact(&[i], k, r, &m, false, false).score.exp()).abs() < 1e-9);
+            assert!((f - quick(&[i], k, r, &m, false).exp()).abs() < 1e-9);
+            a += e / 29.;
+            b += f / 29.
+        }
+        assert!((a - 1.).abs() < 1e-9 && (b - 1.).abs() < 1e-9);
+    }
+}
+
+// Enumerate both possible break positions after a first rune (break
+// or continue), every input pair and initial phase. This is the forward
+// cipher, independently of either decoder's inverse branches.
+#[test]
+fn exhaustive_pairs() {
+    let training = vec![
+        vec![0],
+        vec![0, 2],
+        vec![2, 1],
+        vec![1, 2, 0],
+        vec![1, 1, 2],
+        vec![0, 0, 2],
+    ];
+    let m = Model::new(&training);
+    let k = [2, 2, 5, 0];
+    let prior = |prefix: &[u8], end: bool| {
+        let mut u = 29;
+        let mut v = 29;
+        let mut p = 1.;
+        for &c in prefix {
+            p *= m.tri[30 * u + v][c as usize];
+            u = v;
+            v = c as usize
+        }
+        if end {
+            p *= m.tri[30 * u + v][STOP]
+        }
+        let exact = training
+            .iter()
+            .filter(|t| {
+                if end {
+                    t.as_slice() == prefix
+                } else {
+                    t.starts_with(prefix)
+                }
+            })
+            .count();
+        0.5 * p + 0.5 * (exact as f64) / (training.len() as f64)
+    };
+    for r in rules().into_iter().chain(family(true)) {
+        let mut a = [0.; 841];
+        let mut f = [0.; 841];
+        let count = if r.mode == RESET { 1 } else { k.len() };
+        for t in 0..count {
+            for x in 0..29 {
+                for y in 0..29 {
+                    let split = encrypt(&[vec![x], vec![y]], &k, r, t);
+                    let joint = encrypt(&[vec![x, y]], &k, r, t);
+                    let two = 29 * split[0] as usize + split[1] as usize;
+                    let one = 29 * joint[0] as usize + joint[1] as usize;
+                    a[two] += prior(&[x], true) * prior(&[y], false);
+                    a[one] += prior(&[x, y], false);
+                    f[two] +=
+                        m.bi[STOP][x as usize] * m.bi[x as usize][STOP] * m.bi[STOP][y as usize];
+                    f[one] += m.bi[STOP][x as usize] * m.bi[x as usize][y as usize];
+                }
+            }
+        }
+        for j in 0..841 {
+            let c = [(j / 29) as u8, (j % 29) as u8];
+            let res = exact(&c, &k, r, &m, false, true);
+            assert!(
+                (res.score.exp() * count as f64 / 841. - a[j]).abs() < 1e-10,
+                "{r:?} {c:?}"
+            );
+            assert!(
+                (quick(&c, &k, r, &m, false).exp() * count as f64 / 841. - f[j]).abs() < 1e-10,
+                "{r:?} {c:?}"
+            );
+        }
+    }
+}

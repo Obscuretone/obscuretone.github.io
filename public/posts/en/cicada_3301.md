@@ -828,6 +828,52 @@ Reading straight through gave us **23 matches**. The closest we could get with a
 
 The word lengths gave us very little reason to prefer the printed order. The runes on either side of the spaces did. The dots could still have gone in after encryption. We haven’t established that they mark the ends of the original words.
 
+## December 15, 2026, putting the dots back
+
+On [page 56](https://github.com/relikd/LiberPrayground/blob/main/pages/p56_an_end.txt) we got every rune right and spelled *pilgrim* as two words.
+
+We’d taken all the spaces out of three passages people have already solved. We kept the runes in order and gave the program 813 possible keys, including variations on words from other pages. We also let it try the primes minus one. It had to work out where an F might have passed through unchanged.
+
+We used seven texts from earlier puzzles to estimate how likely a string of runes was to be a word. The program could try both `PIL GRIM` and `PILGRIM` and carry both readings forward while it chose a key.
+
+| Passage | Runes right | Real breaks found | Extra breaks |
+| --- | --- | --- | --- |
+| Welcome | 515 of 515 | 122 of 123 | 9 |
+| The koan about the I | 319 of 319 | 84 of 86 | 2 |
+| An End | 85 of 85 | 24 of 24 | 2 |
+
+In the [known reading of An End](https://github.com/relikd/LiberPrayground/blob/main/pages/solved_p56_an_end.txt), the other word we split was `HASHES`. So we gave the program the right word count and asked it to space the same runes again.
+
+| Version | Reading |
+| --- | --- |
+| Known | A PAGE THAT HASHES TO |
+| First try | A PAGE THAT HAS HES TO |
+| Told there were 25 words on the page | APAGE THAT HAS HESTO |
+
+It kept `PIL GRIM`.
+
+We picked the key and the rule for advancing it on the first 70% of each passage. That left 277 runes across the three solved passages. We got all 277 back.
+
+The eight long unsolved sections left us 3,888 runes to check. In every section, giving each rune an equal chance beat the key we’d picked on the opening. We tried skipping shifts that would print the previous rune again inside a word, leaving any copied Fs alone. All eight still failed.
+
+### Could the repeats tell us where to put the spaces?
+
+Suppose Cicada never allowed the same rune twice in a row inside a word. Then every time we see a pair of identical neighbours, there must be a break between them, even if the dot has gone missing.
+
+There are 86 such pairs on the unsolved pages, counting across spaces. The printed breaks account for 23. This time we left the runes alone and moved only the spaces.
+
+We put the 2,896 word lengths in a circle. We wanted a single jump that visited every length once before coming home. That left 1,440 jumps. For each one we laid the lengths out over the runes, trying all 12,956 places to begin.
+
+**The best of those 18,656,640 arrangements split 40 of the 86 pairs.** That leaves 46 repeats inside words.
+
+![At least 46 repeats remain unexplained with no exemptions, 41 with one, and one with 17. It takes 18 exempt rune types to reach zero.](/images/cicada-3301/moved-dots.svg)
+
+Since F gets special treatment elsewhere, we let it repeat anywhere. That got us down to 42. Letting the program pick which rune to exempt got us to 41.
+
+To account for every repeat we had to let **18 of the 29 runes** repeat freely. Only one arrangement managed it with 18. Start at rune 4,894, counting from one, lay down the first length and then jump ahead 1,183 places in the list of lengths each time.
+
+That’s a limit on this way of moving the dots. It leaves open what happens if the lengths came from somewhere else, or if the cipher sometimes allows a repeat.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -959,3 +1005,22 @@ rustc --edition 2021 -O --crate-name equal_joins equal-joins-check.txt -o equal-
 ```
 
 It also checks the eight separate circles. With a free start in each one, the printed order still gives 23 matches. Of the other 6,435 jumps, going back 1,755 places on each circle comes closest with 57.
+
+For the 86 pairs, save the [Rust checker for moving the dots](/downloads/cicada-3301/moved-dots-check.txt) beside `liber_primus_master.txt`. It counts offsets from zero. It also repeats the calculation separately on the eight longer sections.
+
+```sh
+rustc --edition 2021 -O --crate-name moved_dots moved-dots-check.txt -o moved-dots
+./moved-dots
+```
+
+For the three solved passages, save the [Rust decoder](/downloads/cicada-3301/hidden-spaces-check.txt) in the same place. Add [Agrippa](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2012/006-two-book-codes/books/agrippa.txt), [the 2012 plaintext](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2012/003-subreddit/plaintext.txt) and [the Blake excerpt](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2012/008-second-chance/the-marriage-of-heaven-and-hell-formatted.txt) to the four files in `books` from the circular jump test. Keep their filenames.
+
+```sh
+rustc --edition 2021 -O --crate-name hidden_spaces hidden-spaces-check.txt -o hidden-spaces
+./hidden-spaces blind
+./hidden-spaces check
+./hidden-spaces open
+./hidden-spaces open 3 retry
+```
+
+The first run prints the three readings without consulting the answers. The second compares them and tries the word counts. The last two test the open sections. The program first scores up to 112 runes, then takes up to three keys per rule and the viable prime settings into the longer comparison. The `hold` column gives the log likelihood of the later runes relative to a uniform guess. A negative number means the guess did better. This search can miss keys at the first cut.
