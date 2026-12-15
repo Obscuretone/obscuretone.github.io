@@ -52,6 +52,13 @@ def dictionary():
 # Each short conflict is checked from the dictionary, not taken on trust.
 conflicts={1:[(3771,3780,4144),(3894,3904,2801),(3771,3779,4145),(2805,2819,8935)],
           -1:[(3771,3780,4144)]}
+# Additional short contradictions needed when some long words are unknown.
+more={1:[(3893,3903,4549),(5924,5933,4549),(2060,2069,4794),(2775,2783,4795),
+         (2690,2699,6074),(3948,3956,6724),(3655,3667,7112)],
+     -1:[(3893,3902,4549)]}
+# A missing entry makes that one occurrence free, not all words of that length.
+omissions={1:(1188,4795,[1269,2060,2744,2775,3405,3546,4323]),
+          -1:(2528,4549,[2886,3151,3405,3890,3944,5125])}
 fits={1:(3155,4956,3584),-1:(3399,5181,3585)}
 
 def plus(fragment,delta):
@@ -71,10 +78,13 @@ def check_example(pool,ct,s):
           'last five',len(right),'both',len(left & right),flush=True)
     assert left and right and not (left & right)
 
-def solve(a,b,d,s,ct,owner,length,pool):
+def solve(a,b,d,s,ct,owner,length,pool,skip=()):
     # One variable per touched long word, even for a partial word.
     # Each overlap gives an equation between two substrings.
     assert 0<=a<b<=a+d<b+d<=len(ct)
+    assert len(set(skip))==len(skip)
+    for z in skip:
+        assert length[z]>=7 and ((z<b and z+length[z]>a) or (z<b+d and z+length[z]>a+d))
     graph={}
     i=a
     while i<b:
@@ -82,8 +92,8 @@ def solve(a,b,d,s,ct,owner,length,pool):
         j=min(b,x+length[x],y+length[y]-d)
         assert i<j
         for z in (x,y):
-            if length[z]>=7:graph.setdefault(z,[])
-        if min(length[x],length[y])>=7:
+            if length[z]>=7 and z not in skip:graph.setdefault(z,[])
+        if x in graph and y in graph:
             delta=[s*(ct[t+d]-ct[t]) for t in range(i,j)]
             graph[x].append((y,i-x,i+d-y,delta))
             graph[y].append((x,i+d-y,i-x,[-t for t in delta]))
@@ -130,10 +140,10 @@ def solve(a,b,d,s,ct,owner,length,pool):
             plain.setdefault(z,(s*(ct[z]-k))%29)
             assert ct[z]==(k+s*plain[z])%29
     for z,n in length.items():
-        if n>=7 and ((z<b and z+n>a) or (z<b+d and z+n>a+d)):
+        if n>=7 and z not in skip and ((z<b and z+n>a) or (z<b+d and z+n>a+d)):
             assert bytes(plain[i] for i in range(z,z+n)) in pool[n]
     print('Fit',s,'starts',a,a+d,'length',len(key),'words',len(graph),
-          're-encrypted',2*len(key),flush=True)
+          'omitted',len(skip),'re-encrypted',2*len(key),flush=True)
     return True
 
 program=r"""
@@ -152,6 +162,7 @@ struct Table { vector<Part> bin[R][R]; };
 struct Site { int pos; string text; Table* dict; };
 int mod(int x){return (x+58)%R;}
 vector<Site> sites;
+int owner[N];
 map<pair<int,int>,Table> tables;
 void build(){
     vector<string> stock[15];
@@ -165,6 +176,7 @@ void build(){
     while(getline(cin,line) && !line.empty()){
         for(char &c:line)c-='A';
         int n=line.size();
+        for(int j=0;j<n;j++)owner[position+j]=position;
         if(n>=7)for(int off=0;off+6<=n;off++){
             auto [it,created]=tables.try_emplace(make_pair(n,off));
             int width=min(7,n-off);
@@ -259,6 +271,41 @@ void prove(int s,int T){
     cout<<"Sign "<<s<<", length "<<T<<", placements "<<total
         <<", after local checks "<<partial<<", after word checks "<<remain<<endl;
     assert(total==1LL*(N-2*T+1)*(N-2*T+2)/2 && remain==0);
+
+    // Each impossible interval forces at least one exception among
+    // the words it touches. Exhibit enough disjoint intervals for
+    // every placement. A skipped interval can only weaken the bound.
+    int target,add;cin>>target>>add;assert(cin);
+    const int L=3301;
+    for(int i=0;i<add;i++){
+        int a,b,d;cin>>a>>b>>d;assert(cin);
+        bans[d].emplace_back(a,b);
+    }
+    int lowest=N;total=0;
+    for(int d=L;d<=N-L;d++){
+        auto& hits=bans[d];
+        sort(hits.begin(),hits.end());
+        int i=0;
+        for(int x=0;x<=N-L-d;x++){
+            while(i<hits.size() && hits[i].first<x)i++;
+            int u=-1,v=-1,n=0;
+            // If the two stretches touch a single word in the middle,
+            // don't count it from the right stretch.
+            if(owner[x+L-1]==owner[x+d])v=owner[x+d];
+            for(int j=i;j<hits.size();j++){
+                auto [a,b]=hits[j];
+                if(a>=x+L)break;
+                if(b>x+L || owner[a]<=u || owner[a+d]<=v)continue;
+                u=owner[b-1];v=owner[b-1+d];
+                if(++n==target)break;
+            }
+            lowest=min(lowest,n);total++;
+            if(n<target){cerr<<"Check placement "<<x<<" "<<d<<" "<<n<<endl;break;}
+        }
+    }
+    cout<<"Sign "<<s<<", length "<<L<<", placements "<<total
+        <<", minimum off-list words "<<lowest<<endl;
+    assert(total==20196190 && lowest==target);
 }
 int main(){
     ios::sync_with_stdio(false);
@@ -289,6 +336,9 @@ def main():
         for bad in conflicts[s]:
             assert not solve(*bad,s,ct,owner,length,pool),bad
         assert solve(*fits[s],s,ct,owner,length,pool)
+        for bad in more[s]:assert not solve(*bad,s,ct,owner,length,pool),bad
+        a,d,exceptions=omissions[s]
+        assert solve(a,a+3301,d,s,ct,owner,length,pool,exceptions)
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         src=root/'check.cpp'
@@ -307,6 +357,8 @@ def main():
                 a,b,d=fits[s]
                 out.write(f'{b-a+1} {len(conflicts[s])}\n'.encode())
                 for u,v,r in conflicts[s]:out.write(f'{u} {v} {r}\n'.encode())
+                out.write(f'{len(omissions[s][2])} {len(more[s])}\n'.encode())
+                for u,v,r in more[s]:out.write(f'{u} {v} {r}\n'.encode())
         with inp.open('rb') as f:subprocess.run([str(exe)],stdin=f,check=True)
 
 if __name__=='__main__':main()
