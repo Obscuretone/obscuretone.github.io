@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460" role="img" aria-labelledby="title desc">
+  <title id="title">The key starts in the middle of DIVINITY</title>
+  <desc id="desc">Subtract the twelve runes of Like the instar from the matching part of Welcome. The shifts read INITY, then DIUINIT. They start at the fourth rune of DIUINITY, the runic spelling of DIVINITY.</desc>
+  <rect width="800" height="460" fill="#F8F5ED"/>
+  <g font-family="Arial, sans-serif" fill="#163A43">
+    <text x="29" y="47" font-size="31" font-weight="bold">What’s inside the first three words?</text>
+    <text x="30" y="82" font-size="20">Subtract the parable from Welcome. Add 29 to any negative answer.</text>
+    <rect x="144" y="109" width="204" height="45" rx="7" fill="#E9E6DB"/>
+    <rect x="352" y="109" width="100" height="45" rx="7" fill="#E9E6DB"/>
+    <rect x="456" y="109" width="312" height="45" rx="7" fill="#E9E6DB"/>
+    <g fill="#163A43" font-size="21" font-weight="bold" text-anchor="middle"><text x="170" y="139">L</text><text x="222" y="139">I</text><text x="274" y="139">C</text><text x="326" y="139">E</text><text x="378" y="139">TH</text><text x="430" y="139">E</text><text x="482" y="139">I</text><text x="534" y="139">N</text><text x="586" y="139">S</text><text x="638" y="139">T</text><text x="690" y="139">A</text><text x="742" y="139">R</text></g>
+    <g font-size="19" font-weight="bold">
+      <text x="30" y="139">Phrase</text>
+      <text x="30" y="194">Welcome</text>
+      <text x="30" y="238">Parable</text>
+      <text x="30" y="299">Shifts</text>
+      <text x="30" y="346">Key</text>
+    </g>
+    <g fill="#163A43" font-size="21" font-weight="bold" text-anchor="middle"><text x="170" y="194">1</text><text x="222" y="194">19</text><text x="274" y="194">15</text><text x="326" y="194">5</text><text x="378" y="194">28</text><text x="430" y="194">12</text><text x="482" y="194">20</text><text x="534" y="194">10</text><text x="586" y="194">25</text><text x="638" y="194">25</text><text x="690" y="194">5</text><text x="742" y="194">20</text></g>
+    <g fill="#163A43" font-size="21" font-weight="bold" text-anchor="middle"><text x="170" y="238">20</text><text x="222" y="238">10</text><text x="274" y="238">5</text><text x="326" y="238">18</text><text x="378" y="238">2</text><text x="430" y="238">18</text><text x="482" y="238">10</text><text x="534" y="238">9</text><text x="586" y="238">15</text><text x="638" y="238">16</text><text x="690" y="238">24</text><text x="742" y="238">4</text></g>
+    <path d="M30 257 H768" fill="none" stroke="#163A43" stroke-width="2"/>
+    <rect x="144" y="269" width="256" height="96" rx="8" fill="#D9EAE6"/>
+    <rect x="405" y="269" width="363" height="96" rx="8" fill="#F5DEC9"/>
+    <g fill="#163A43" font-size="21" font-weight="bold" text-anchor="middle"><text x="170" y="299">10</text><text x="222" y="299">9</text><text x="274" y="299">10</text><text x="326" y="299">16</text><text x="378" y="299">26</text><text x="430" y="299">23</text><text x="482" y="299">10</text><text x="534" y="299">1</text><text x="586" y="299">10</text><text x="638" y="299">9</text><text x="690" y="299">10</text><text x="742" y="299">16</text></g>
+    <g fill="#163A43" font-size="25" font-weight="bold" text-anchor="middle"><text x="170" y="346">I</text><text x="222" y="346">N</text><text x="274" y="346">I</text><text x="326" y="346">T</text><text x="378" y="346">Y</text><text x="430" y="346">D</text><text x="482" y="346">I</text><text x="534" y="346">U</text><text x="586" y="346">I</text><text x="638" y="346">N</text><text x="690" y="346">I</text><text x="742" y="346">T</text></g>
+    <g font-size="18" text-anchor="middle" font-weight="bold">
+      <text x="272" y="392">Last five</text><text x="586" y="392">First seven</text>
+    </g>
+    <text x="30" y="434" font-size="22">Start with the fourth rune of DIUINITY and wrap around after Y.</text>
+  </g>
+</svg>
