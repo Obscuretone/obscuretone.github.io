@@ -1,0 +1,155 @@
+"""Proof by counting distinct key positions. Use Python 3.10+ with
+assertions on. No compiler or network access needed. Put these two
+files beside this program and run python3 -B two-laps-check.txt.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All numbers use the zero-based alphabet. Allow about a minute.
+"""
+import hashlib, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in range(18)}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+
+# Entries are zero-based word index : offset in its active shifts.
+# For C=P+K prove 28 distinct slots on the entire two-lap cycle.
+# For C=K-P prove 14 distinct slots even after identifying mirror images.
+witnesses={
+    (7,1): '5:0 5:1 5:2 5:3 13:0 147:0 155:0 155:1 155:2 90:0 90:1 131:0 131:1 67:0 95:1 145:0 157:0 157:1 36:0 59:0 60:0 150:0 151:0 147:1 13:2 67:1 95:0 46:0',
+    (7,-1): '5:0 5:1 5:2 13:0 13:1 67:0 90:0 95:0 131:0 147:0 147:1 155:0 157:0 145:0',
+    (8,1): '218:2 218:4 248:2 248:4 9:0 9:3 1:0 1:1 1:2 83:0 83:1 99:2 149:2 167:0 137:1 11:1 77:1 89:0 119:0 226:0 248:0 248:1 248:3 9:1 218:1 167:1 1:3 99:0',
+    (8,-1): '1:0 1:1 9:0 9:1 31:1 77:0 83:0 83:1 85:0 99:1 137:0 218:0 218:3 248:1',
+    (9,1): '341:0 341:1 341:2 341:3 341:4 341:5 341:6 218:0 218:1 218:2 218:3 218:4 31:0 31:1 224:2 224:3 224:4 99:1 99:2 99:3 106:0 106:3 165:0 165:2 213:0 213:1 60:0 60:1',
+    (9,-1): '29:1 31:1 37:1 106:0 106:1 106:2 165:0 192:1 213:0 213:2 218:3 287:1 307:0 341:0',
+    (11,1): '35:0 35:3 35:4 35:5 73:0 73:2 73:3 73:4 76:0 76:2 76:4 417:0 417:4 422:0 422:3 359:0 359:1 359:2 368:0 368:1 368:2 368:3 196:0 196:1 196:2 370:0 370:1 370:2',
+    (11,-1): '35:2 35:3 73:0 73:2 76:1 221:0 359:1 359:2 363:0 368:1 368:2 370:1 407:1 417:1',
+    (12,1): '120:1 120:2 120:3 120:4 120:5 104:0 104:1 104:2 108:0 108:1 123:1 123:2 16:1 127:0 157:1 160:0 181:0 142:0 120:0 63:1 16:0 95:1 127:1 157:0 160:1 61:0 184:1 176:1',
+    (12,-1): '21:0 104:0 108:1 120:4 123:0 123:1 127:0 63:0 184:0 104:1 108:0 157:0 120:0 160:0',
+    (13,1): '1:1 1:2 1:3 1:4 19:0 19:3 19:4 41:0 41:2 41:3 97:0 97:3 123:1 123:3 232:0 232:1 232:3 307:0 307:1 307:2 311:0 311:1 311:2 44:0 44:2 70:0 70:2 301:0',
+    (13,-1): '19:0 19:2 41:0 41:2 43:1 97:0 123:2 232:0 232:1 232:2 307:0 311:0 1:2 41:1',
+    (14,1): '85:0 283:0 283:2 283:3 283:4 110:3 261:1 261:3 191:0 92:2 128:1 128:2 161:0 161:1 204:0 204:1 342:1 18:1 47:1 123:0 85:1 85:2 342:2 85:3 110:2 85:4 110:0 110:1',
+    (14,-1): '85:0 85:1 128:0 141:0 161:0 261:0 261:2 283:0 47:0 123:0 85:2 283:3 85:3 92:1',
+    (15,1): '591:0 591:1 591:2 591:3 591:4 591:5 180:0 180:1 180:2 180:3 180:4 725:0 725:1 725:2 725:3 725:4 8:0 8:1 8:2 8:3 8:4 373:0 373:4 620:1 620:2 620:3 620:4 196:0',
+    (15,-1): '8:0 8:2 172:1 180:2 196:1 233:1 233:2 349:0 367:0 373:0 407:0 411:0 462:0 591:2',
+}
+
+def square():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_text()
+    part=raw.split('\n\n',1)[1].split('$')[2]
+    p=[n for n in range(2,110) if all(n%j for j in range(2,n))]
+    cells=[line[:-1].split('-') for line in part[part.index('272-'):].splitlines() if line.endswith('/')]
+    grid=[[int(x) if x.isdigit() else sum(p[abc.index(t)] for t in x) for x in row] for row in cells]
+    assert grid==[row[::-1] for row in grid[::-1]]
+    assert len(grid)==5 and all(len(row)==5 for row in grid)
+    for row in grid+list(zip(*grid))+[[grid[i][j] for i,j in enumerate(r)] for r in (range(5),range(4,-1,-1))]:
+        assert sum(row)==1033
+    assert [''.join(names[abc.index(t)]for t in x)if not x.isdigit()else x for x in cells[2]]==['226','OBSCURA','FORM','245','MOBIUS']
+    assert [p[abc.index(t)]for t in cells[2][4]]==[71,7,61,31,3,53]
+    assert grid[2]==[226,245,91,245,226]
+    print('Middle row',grid[2],'Each line sums to',sum(grid[2]))
+
+def streams(c,p,s):
+    # Copying matching Fs is optional. Include every subset.
+    raw=bytes((x-s*y)%29 for x,y in zip(c,p))
+    variants=[raw]
+    for i in range(len(c)-1,-1,-1):
+        if c[i]==p[i]==0:
+            variants += [v[:i]+v[i+1:] for v in variants]
+    return variants
+
+negative=bytes(-x%29 for x in range(256))
+def label(seq,s):
+    if s==1:
+        # After two laps the same eight shifts recur in the same order.
+        return min(seq,seq[::-1])
+    # If lap two sends x to b-x, successive differences change sign.
+    # Each trip in the opposite direction also reverses their order.
+    d=bytes((x-y)%29 for x,y in zip(seq[1:],seq))
+    f=d.translate(negative)
+    return min(d,d[::-1],f,f[::-1])
+
+def check(words,sign,entries,dictionary):
+    req={}
+    for token in entries.split():
+        j,h=map(int,token.split(':'))
+        req.setdefault(j,[]).append(h)
+    width=8 if sign==1 else 9
+    used=set()
+    for j,starts in req.items():
+        c=words[j]
+        assert min(starts)>=0 and max(starts)+width<=len(c)-c.count(0)
+        allowed=dictionary[len(c)]
+        assert allowed
+        local=set()
+        for p in allowed:
+            for k in streams(c,p,sign):
+                ids=[label(k[h:h+width],sign)for h in starts]
+                # Within one word only the same spelling and copy choices coexist.
+                if len(starts)>1 and len(set(ids))!=len(ids):return False
+                local.update(ids)
+        if not local.isdisjoint(used):return False
+        used.update(local)
+    return True
+
+def controls():
+    # Two different words start at the same slot, one in reverse.
+    a=bytes([5,10,4,5,1,19,0,18,4,18,9,5,18])
+    b=bytes([10,9,16,18,20,20,10,6,18,9,5,18])
+    # One word has a copied F inside the window.
+    for s in (1,-1):
+        key=bytes([27,21,0,15,5,1,6,16,8,9,9,0])
+        w=8 if s==1 else 9
+        ca=bytes((s*t+k)%29 for t,k in zip(a.replace(b'\0',b''),key))
+        ca=ca[:6]+b'\0'+ca[6:]
+        for center in range(29):
+            k=key[:w][::-1]+key[w:]
+            if s==-1:k=bytes((center-x)%29 for x in k)
+            cb=bytes((s*t+z)%29 for t,z in zip(b,k))
+            assert not check([ca,cb],s,'0:0 1:0',{len(a):[a],len(b):[b]})
+    print('Recovered deliberate collisions for both signs')
+
+if __name__=='__main__':
+    if not __debug__:raise RuntimeError('Enable assertions')
+    book=load()
+    square()
+    controls()
+    pool=dictionary()
+    for (i,s),v in witnesses.items():
+        n=len(v.split())
+        assert n==(28 if s==1 else 14)
+        assert check(book[i],s,v,pool)
+        print('Section',i,'sign',s,'minimum',n,'slots over',2 if s==1 else 1,'lap(s)',flush=True)
