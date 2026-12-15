@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="487" viewBox="0 0 840 487" role="img" aria-labelledby="title description">
+<title id="title">How many shuffles did as well?</title>
+<desc id="description">Each shuffled copy gets the same search for a circular jump. Out of 999, zero matched either hidden jump, 60 matched or beat the solved pages, 667 did as well on one circle of open pages and 364 did as well on eight circles.</desc>
+<rect width="840" height="487" fill="#F8F5ED"/>
+<g font-family="Arial,sans-serif" fill="#163A43">
+<text x="30" y="45" font-weight="bold" font-size="32">How many shuffles did as well?</text>
+<text x="31" y="78" font-size="21">Each of the 999 shuffled copies got to pick its own best jump.</text>
+<g font-size="17" font-weight="bold" letter-spacing="1.2">
+<text x="32" y="114" fill="#10685F">KNOWN ORDER</text>
+<text x="32" y="310" fill="#AC4426">UNSOLVED PAGES</text>
+</g>
+<g font-size="22"><g transform="translate(0 240)">
+<text x="32" y="7">Solved pages</text>
+<rect x="292" y="-10" width="440" height="20" fill="#E3E3D9" rx="2"/>
+<rect x="292" y="-10" width="26.426" height="20" fill="#10685F" rx="2"/>
+<text x="807" y="8" text-anchor="end" font-weight="bold" font-size="25" fill="#10685F">60</text>
+</g>
+<g transform="translate(0 144)">
+<text x="32" y="7">Hidden jump of 17</text>
+<rect x="292" y="-10" width="440" height="20" fill="#E3E3D9" rx="2"/>
+<path d="M292 -10v20" stroke="#10685F" stroke-width="3"/>
+<text x="807" y="8" text-anchor="end" font-weight="bold" font-size="25" fill="#10685F">0</text>
+</g>
+<g transform="translate(0 192)">
+<text x="32" y="7">Hidden jump of 3,301</text>
+<rect x="292" y="-10" width="440" height="20" fill="#E3E3D9" rx="2"/>
+<path d="M292 -10v20" stroke="#10685F" stroke-width="3"/>
+<text x="807" y="8" text-anchor="end" font-weight="bold" font-size="25" fill="#10685F">0</text>
+</g>
+<g transform="translate(0 343)">
+<text x="32" y="7">One circle</text>
+<rect x="292" y="-10" width="440" height="20" fill="#E3E3D9" rx="2"/>
+<rect x="292" y="-10" width="293.774" height="20" fill="#AC4426" rx="2"/>
+<text x="807" y="8" text-anchor="end" font-weight="bold" font-size="25" fill="#AC4426">667</text>
+</g>
+<g transform="translate(0 391)">
+<text x="32" y="7">Eight circles</text>
+<rect x="292" y="-10" width="440" height="20" fill="#E3E3D9" rx="2"/>
+<rect x="292" y="-10" width="160.320" height="20" fill="#AC4426" rx="2"/>
+<text x="807" y="8" text-anchor="end" font-weight="bold" font-size="25" fill="#AC4426">364</text>
+</g></g>
+<path d="M32 270H808M32 424H808" stroke="#B3C3B9" stroke-width="1.5"/>
+<text x="32" y="461" font-size="20">The score uses pairs of word lengths from Emerson’s <tspan font-style="italic">Self-Reliance</tspan>.</text>
+</g>
+</svg>

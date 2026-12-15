@@ -786,6 +786,32 @@ A full turn takes 26 steps. To land five places ahead we’d need 5, 31, 57 or a
 
 Even with a fresh start for every word, none of the four keys read any of the other 36 words of seven runes or more in this section. That last check depends on the word list. The count through the middle doesn’t.
 
+## December 15, 2026, reading the spaces
+
+The copy of Emerson’s *Self-Reliance* in the Cicada archive starts with “I read the other day some verses…”
+
+Write the first three words in runes and count them. I get `1 3 2`. The EA in *read* takes one rune. So does the TH in *the*.
+
+I wanted to know if we could spot English with that little to go on. [Dukotah’s Round 49 report](https://github.com/Dukotah/cicada3301/blob/8fb0483aa440dd3108ce8ad20d6c8f77d301880a/liber-primus/analysis/round49/SYNTHESIS.md) had found surprisingly little order in the lengths of consecutive words on the unsolved pages. What if we were reading the words in the wrong order?
+
+We counted pairs of neighbouring word lengths throughout Emerson’s essay. For instance, how often does a three follow a one, given how many ones and threes there are? We gave more points to pairs that turned up more often than we’d expect by chance.
+
+Then we threw away the letters in the solved pages of *Liber Primus*. That left 739 numbers. We put them in a circle and tried every jump from 1 to 738. If a jump took us back to the start too soon, we picked up at the first unused number. We counted the pair across the join, too.
+
+**The winning jump was one.** The program picked the order the words appeared on the page.
+
+We shuffled the lengths within each solved section 999 times. At a jump of one, none of those copies scored as well as the book. Give each copy its pick of all 738 jumps and 60 of them did.
+
+![Of 999 shuffles, 60 matched or beat the solved pages, 667 did as well on one circle of unsolved words and 364 on eight circles.](/images/cicada-3301/word-jumps.svg)
+
+We tried the same thing with the 2,896 word lengths on pages 0 through 55. Jumping ahead 431 places scored highest. **667 of the 999 shuffles did at least as well.**
+
+We also made a separate circle for each of the eight longer sections, leaving out a two-word caption. We tried the same jump on all eight, up to 3,301 places in either direction. We left out jumps that stood still in any section. Of the 6,436 choices left, going back 2,450 places won. This time 364 shuffles did as well or better.
+
+To see if we could actually find a hidden jump, we took another book Cicada had used, *The Book of the Law*. We dealt out its word lengths every 17 places around one circle, then tried again with a jump of 3,301 in eight circles the same sizes as the ones in *Liber Primus*. The program picked the right jump both times. No shuffle matched either score.
+
+We still don’t know whether those spaces mark the ends of words. We do know how easy it is to get a score like the one we got for 431.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -899,3 +925,12 @@ rustc --edition 2021 -O --crate-name four_keys four-keys-check.txt -o four-keys
 ```
 
 It finds the four keys with ordinary advancement inside the two test words, allowing an F to pass through. It then permits retries when checking the readings and the gap in both directions. A separate search that also allowed retries while looking for the keys gave the same four.
+
+For the spaces, save the [Rust checker](/downloads/cicada-3301/word-jumps-check.txt) beside `liber_primus_master.txt`. Make a folder called `books` there and save [Self-Reliance](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2014/001-twitter/self-reliance.txt) and [chapter I](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2013/001-232.jpg/book-of-the-law-I.txt), [chapter II](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2013/001-232.jpg/book-of-the-law-II.txt) and [chapter III](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2013/001-232.jpg/book-of-the-law-III.txt) of *The Book of the Law* in it. Keep the filenames.
+
+```sh
+rustc --edition 2021 -O --crate-name word_jumps word-jumps-check.txt -o word-jumps
+./word-jumps
+```
+
+The checker groups lengths into 1, 2, 3, 4–5, 6–8 and 9 or more. It estimates rune lengths in the two English books by taking the longest listed spelling first. It counts actual runes in *Liber Primus*. The chart uses the `style` rows. Look for `ge_at_1` for the fixed jump and `ge_best` for the search. The `MI` rows measure how much one length tells us about the next without using Emerson. On the unsolved pages 800 shuffles matched or beat the best score on one circle and 939 did on eight.
