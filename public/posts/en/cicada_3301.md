@@ -197,9 +197,39 @@ Of course the one word I can read is CHEAT.
 
 The [page 56 checker](/downloads/cicada-3301/page-56-check.txt) prints every starting point and pause in that example. The minimum of five depends on using the same wheel and alphabets as page 56, the printed order, the section breaks and the starting range. The example leaves the longer words free to say whatever they like.
 
+## December 15, 2026, hiding the last three words
+
+There’s a fairly obvious problem with asking Codex to read page 56. It knows how page 56 ends.
+
+So we gave a [short Python program](/downloads/cicada-3301/last-word-check.txt) the first 75 runes of the published answer, up to and including SEEC. The last ten runes it gets are the ones printed in the book.
+
+`ᚱᚷᛡ ᛝᚱᛒ ᚫᚾᚢᛋ`
+
+[People have been able to read this page since 2014](https://cicadanotebook.com/sessions/119.html). [Cicada Notebook tried hiding the text after the hash](https://cicadanotebook.com/sessions/257.html). I wanted to see how much of the cipher itself we could take away and still get a word back.
+
+Shuffle both alphabets again. Take a prime, subtract one and divide by 29. Use the remainder to look up how many places to move on the wheel. This time the program starts with a blank lookup table. A remainder of 14 could tell us to move five places. So could a remainder of 3.
+
+We tried a million starting primes. In the part we can read, there are four places where the same rune went in and came out. At each one we let the program either use a prime or copy the rune and pause.
+
+Here’s one way to catch a bad guess. Suppose we have two places with the same remainder and the same printed rune. The wheel has to move the same distance both times and land in the same place. If the known letters at those two places differ, we can throw that guess out.
+
+That test and its reverse cut 16 million guesses down to 1,478. The program then filled in the tables, keeping each letter in its own slot. It found 16 ways to do it, counting equivalent ways of numbering the slots once and leaving unused letters blank.
+
+All 16 start at the prime 2 and pause once, at the F in OF. There’s no printed F in the last ten runes, so we kept the primes moving.
+
+![The two uncertain letters give eight possible endings. All sixteen tables read the last four runes as PAGE. One table reads OUT THIS PAGE.](/images/cicada-3301/last-word.svg)
+
+PAGE occurs earlier in the answer we supplied. The first time it’s written `ᛞᚾᚣᛄ`. The second time it’s `ᚫᚾᚢᛋ`. Only the second rune matches.
+
+You can check that A by hand. Count from zero and skip the hash. The rune ᚾ at position 31 stands for A. The prime there is 131. At position 82 we get ᚾ again, this time with the prime 421. Subtract one from each and both leave a remainder of 14. Whatever we wrote in box 14, the second ᚾ has to be A too.
+
+**All 16 tables give us PAGE.** If we require the 29 boxes to hold 29 different shifts, just one table survives. It gives us `OUT THIS PAGE`.
+
+I was hoping the numbers on pages 49 through 51 might tell us which box to use elsewhere in the book. We tried 30 ways to read the grid and let each long section choose its own table, advancing once per rune. On eight examples we made up, the program read all 3,865 runes we’d held back. It still couldn’t read the book.
+
 ## Run the checks
 
-Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt) and [page 56 checker](/downloads/cicada-3301/page-56-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
+Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt) and [last word checker](/downloads/cicada-3301/last-word-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
 
 ```sh
 python3 -B parable-check.txt
@@ -209,6 +239,7 @@ python3 -B line-permutation-check.txt
 python3 -B jump-check.txt
 python3 -B prime-wheel-check.txt
 python3 -B page-56-check.txt
+python3 -B last-word-check.txt
 ```
 
 Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The third checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
