@@ -1,0 +1,326 @@
+//! Circular reading without decryption. Run at the data root.
+//! Inputs: liber_primus_master.txt and four texts in books/.
+//! No crates, key material, candidate plaintext or guesses at LP2 letters.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const B: usize = 6;
+type Counts = [usize; B * B];
+type Score = [i64; 2];
+type Parts = Vec<Vec<usize>>;
+fn input(f: &str) -> String {
+    fs::read_to_string(f).unwrap()
+}
+fn bin(n: usize) -> usize {
+    match n {
+        1..=3 => n - 1,
+        4..=5 => 3,
+        6..=8 => 4,
+        9.. => 5,
+        _ => unreachable!(),
+    }
+}
+fn book() -> (Parts, Parts) {
+    let t = input("liber_primus_master.txt");
+    let data = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    let (mut known, mut open) = (vec![], vec![]);
+    let mut nr = [0, 0];
+    for (i, s) in data.split('$').enumerate() {
+        let u = (7..=15).contains(&i);
+        let mut row = vec![];
+        for w in s.split(|a| !ABC.contains(a)).filter(|w| !w.is_empty()) {
+            let n = w.chars().count();
+            nr[u as usize] += n;
+            row.push(bin(n))
+        }
+        if !row.is_empty() {
+            if u {
+                open.push(row)
+            } else {
+                known.push(row)
+            }
+        }
+    }
+    assert_eq!(nr, [2977, 12956]);
+    assert_eq!(open.iter().map(Vec::len).sum::<usize>(), 2896);
+    assert_eq!(open[3].len(), 2);
+    (known, open)
+}
+// Deterministic proxy for rune length when reading the earlier books.
+fn english(s: &str) -> Vec<usize> {
+    s.to_ascii_uppercase()
+        .split(|c: char| !c.is_ascii_uppercase())
+        .filter(|w| !w.is_empty())
+        .map(|mut w| {
+            let mut n = 0;
+            while !w.is_empty() {
+                let k = ["ING", "TH", "EO", "NG", "OE", "AE", "IA", "IO", "EA"]
+                    .iter()
+                    .find(|&&g| w.starts_with(g))
+                    .map_or(1, |g| g.len());
+                n += 1;
+                w = &w[k..];
+            }
+            bin(n)
+        })
+        .collect()
+}
+fn gcd(mut a: usize, mut b: usize) -> usize {
+    while b != 0 {
+        (a, b) = (b, a % b)
+    }
+    a
+}
+// A stride with g cycles enters residues 0,1,...,g-1 in that order.
+fn route(n: usize, d: usize) -> Vec<usize> {
+    assert!(d > 0 && d < n);
+    let g = gcd(n, d);
+    (0..g)
+        .flat_map(|r| (0..n / g).map(move |j| (j * d + r) % n))
+        .collect()
+}
+fn direct(x: &[usize], d: usize) -> Counts {
+    let mut c = [0; B * B];
+    let r = route(x.len(), d);
+    for (i, &a) in r.iter().enumerate() {
+        c[x[a] * B + x[r[(i + 1) % r.len()]]] += 1
+    }
+    c
+}
+// Compute the same table without materializing the route. Every lag d
+// includes g edges closing the individual cycles. Replace just those edges.
+fn pairs(x: &[usize], d: usize) -> Counts {
+    let n = x.len();
+    let mut c = [0; B * B];
+    for (&a, &b) in x[..n - d]
+        .iter()
+        .zip(&x[d..])
+        .chain(x[n - d..].iter().zip(&x[..d]))
+    {
+        c[a * B + b] += 1
+    }
+    let g = gcd(n, d);
+    if g > 1 {
+        for r in 0..g {
+            let a = B * x[n - d + r];
+            c[a + x[r]] -= 1;
+            c[a + x[(r + 1) % g]] += 1
+        }
+    }
+    c
+}
+struct Model {
+    weight: [i64; B * B],
+    tlog: Vec<i64>,
+}
+impl Model {
+    fn new(prose: &[usize], n: usize) -> Self {
+        let c = pairs(prose, 1);
+        let totals: [usize; B] =
+            std::array::from_fn(|a| c[a * B..(a + 1) * B].iter().sum::<usize>() + B);
+        let weight = std::array::from_fn(|i| {
+            let p = ((c[i] + 1) * (prose.len() + B * B)) as f64
+                / (totals[i / B] * totals[i % B]) as f64;
+            (p.ln() * 1e6).round() as i64
+        });
+        let tlog = (0..=n)
+            .map(|k| (k as f64 * (k.max(1) as f64).ln() * 1e6).round() as i64)
+            .collect();
+        Model { weight, tlog }
+    }
+    // Fixed marginals for all walks and shuffles. Maximizing mutual
+    // information is equivalent to maximizing the sum of count*ln(count).
+    fn score(&self, c: &Counts) -> Score {
+        let mut s = [0, 0];
+        for i in 0..c.len() {
+            s[0] += c[i] as i64 * self.weight[i];
+            s[1] += self.tlog[c[i]]
+        }
+        s
+    }
+}
+fn distros(x: &Parts, reset: bool) -> Vec<(i32, Counts)> {
+    if !reset {
+        let z = x.concat();
+        return (1..z.len()).map(|d| (d as i32, pairs(&z, d))).collect();
+    }
+    let tables: Vec<Vec<Counts>> = x
+        .iter()
+        .map(|s| {
+            std::iter::once([0; B * B])
+                .chain((1..s.len()).map(|d| pairs(s, d)))
+                .collect()
+        })
+        .collect();
+    let mut out = vec![];
+    for d in -3301i32..=3301 {
+        let mut c = [0; B * B];
+        if tables.iter().any(|t| d % (t.len() as i32) == 0) {
+            continue;
+        }
+        for t in &tables {
+            let row = &t[d.rem_euclid(t.len() as i32) as usize];
+            for k in 0..B * B {
+                c[k] += row[k]
+            }
+        }
+        out.push((d, c))
+    }
+    out
+}
+fn check(x: &Parts, reset: bool, t: &[(i32, Counts)]) {
+    for (d, c) in t {
+        if !reset {
+            assert_eq!(*c, direct(&x.concat(), *d as usize));
+            continue;
+        }
+        let mut all = [0; B * B];
+        for s in x {
+            let q = direct(s, d.rem_euclid(s.len() as i32) as usize);
+            for i in 0..B * B {
+                all[i] += q[i]
+            }
+        }
+        assert_eq!(*c, all)
+    }
+}
+struct Rand(u64);
+impl Rand {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
+        let v = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        let v = (v ^ (v >> 27)).wrapping_mul(0x94d049bb133111eb);
+        v ^ (v >> 31)
+    }
+    fn shuffle(&mut self, row: &mut [usize]) {
+        for i in (1..row.len()).rev() {
+            let bound = (i + 1) as u64;
+            let mut u = self.next();
+            while u < bound.wrapping_neg() % bound {
+                u = self.next()
+            }
+            row.swap(i, (u % bound) as usize)
+        }
+    }
+}
+fn analyse(name: &str, x: &Parts, reset: bool, m: &Model, draws: usize, expect: i32) {
+    let obs = distros(x, reset);
+    check(x, reset, &obs);
+    let s: Vec<(i32, Score)> = obs.iter().map(|(d, t)| (*d, m.score(t))).collect();
+    let plain = s.iter().find(|(d, _)| *d == 1).unwrap().1;
+    let hit = s.iter().find(|(d, _)| *d == expect).unwrap().1;
+    let mut order = [vec![], vec![]];
+    for k in 0..2 {
+        order[k] = s.iter().map(|&(d, t)| (t[k], d)).collect();
+        order[k].sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)))
+    }
+    println!(
+        "{name} n={} reset={reset} parts={:?} routes={} expect={expect} draws={draws}",
+        x.concat().len(),
+        x.iter().map(Vec::len).collect::<Vec<_>>(),
+        obs.len()
+    );
+    let mut rng = Rand(0x3301_c1ca_da15_2026);
+    let mut null = [vec![], vec![]];
+    let mut first = [vec![], vec![]];
+    let mut z = x.clone();
+    for _ in 0..draws {
+        for row in &mut z {
+            rng.shuffle(row)
+        }
+        let mut best = [i64::MIN; 2];
+        for (d, t) in distros(&z, reset) {
+            let q = m.score(&t);
+            for k in 0..2 {
+                best[k] = best[k].max(q[k]);
+                if d == 1 {
+                    first[k].push(q[k])
+                }
+            }
+        }
+        for k in 0..2 {
+            null[k].push(best[k])
+        }
+    }
+    for k in 0..2 {
+        let a = &order[k];
+        let mut v = std::mem::take(&mut null[k]);
+        let first = &first[k];
+        let q = a[0].0;
+        let avg = first.iter().sum::<i64>() as f64 / draws as f64;
+        let sd =
+            (first.iter().map(|&p| (p as f64 - avg).powi(2)).sum::<f64>() / draws as f64).sqrt();
+        v.sort_unstable();
+        let norm = |w: i64| (w as f64 - avg) / sd;
+        println!("  {} best={:?} expect_rank={} #ties={} z_at_1={:.3} ge_at_1={} best_z={:.3} ge_best={} null_max_z[50,95,100]={:.3},{:.3},{:.3}",
+           ["style","MI"][k],&a[..4],1+a.iter().filter(|t|t.0>hit[k]).count(),a.iter().filter(|t|t.0==hit[k]).count(),norm(plain[k]),first.iter().filter(|&&t|t>=plain[k]).count(),norm(q),v.iter().filter(|&&t|t>=q).count(),norm(v[draws/2]),norm(v[draws*95/100]),norm(v[draws-1]));
+    }
+}
+// Hide consecutive prose at the specified places. The scanner only sees
+// the scrambled lengths. A planted passage contains no copied LP text.
+fn plant(law: &[usize], shape: &Parts, d: i32) -> Parts {
+    let mut pos = 0;
+    shape
+        .iter()
+        .map(|s| {
+            let n = s.len();
+            let mut dst = vec![0; n];
+            let r = route(n, d.rem_euclid(n as i32) as usize);
+            for &i in &r {
+                dst[i] = law[pos];
+                pos += 1
+            }
+            dst
+        })
+        .collect()
+}
+fn main() {
+    let draws = std::env::args().nth(1).map_or(999, |s| s.parse().unwrap());
+    assert!(draws > 0);
+    let (known, x) = book();
+    let train = english(&input("books/self-reliance.txt"));
+    let law: Vec<_> = ["I", "II", "III"]
+        .iter()
+        .flat_map(|n| english(&input(&format!("books/book-of-the-law-{n}.txt"))))
+        .collect();
+    let long: Parts = x.iter().filter(|s| s.len() > 2).cloned().collect();
+    assert_eq!(long.len(), 8);
+    let n = x.concat().len();
+    let m = Model::new(&train, n);
+    println!(
+        "train={} law={} known={:?} open={:?}",
+        train.len(),
+        law.len(),
+        known.iter().map(Vec::len).collect::<Vec<_>>(),
+        x.iter().map(Vec::len).collect::<Vec<_>>()
+    );
+    analyse("known", &known, false, &m, draws, 1);
+    let circle = plant(&law, &vec![vec![0; n]], 17);
+    analyse("planted17", &circle, false, &m, draws, 17);
+    let split = plant(&law, &long, 3301);
+    analyse("planted3301", &split, true, &m, draws, 3301);
+    analyse("open", &x, false, &m, draws, 1);
+    analyse("sections", &long, true, &m, draws, 1);
+}
+#[test]
+fn routes() {
+    for n in 2..101 {
+        let x: Vec<_> = (0..n).map(|i| (i * i + 3 * i + i / 5) % B).collect();
+        for d in 1..n {
+            let mut r = route(n, d);
+            r.sort_unstable();
+            assert_eq!(r, (0..n).collect::<Vec<_>>());
+            assert_eq!(pairs(&x, d), direct(&x, d))
+        }
+    }
+}
+#[test]
+fn reading() {
+    assert_eq!(
+        english("a, THING THREE seed in the morning."),
+        [0, 1, 3, 3, 1, 1, 3]
+    );
+}
