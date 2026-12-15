@@ -1,0 +1,207 @@
+"""How many distinct readings must the one-rune words have?
+Run python3 -B page-56-check.txt in the same folder as liber_primus_master.txt.
+Standard library only. Wulfic's master transcription comes from
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+Known text check from https://github.com/relikd/LiberPrayground/blob/main/pages/solved_p56_an_end.txt
+
+Fixed plaintext and ciphertext alphabets. The same permutation of 29 slots
+is applied p-1 times per advancing rune. Only F can copy unchanged and
+pause, but it may also take a normal step. Separate choices of the first
+prime from indices 0..12955. Section boundaries and rune order from the
+transcription. Count red and black, skip separators, numbers and grid.
+Use the established page 56 reading to constrain the shared transformation.
+"""
+from pathlib import Path
+from hashlib import sha256
+from itertools import combinations
+from math import isqrt
+from collections import defaultdict
+import re
+
+if not __debug__:
+    raise SystemExit("Run with assertions enabled.")
+alphabet = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ"
+raw = Path(__file__).with_name("liber_primus_master.txt").read_bytes()
+assert sha256(raw).hexdigest() == "df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746"
+chunks = raw.decode().split("\n\n",1)[1].split("$")
+text = {}
+single = {}
+for s in range(7,17):
+    words = re.findall("["+alphabet+"]+",re.sub(r"[%/\s]","",chunks[s]))
+    text[s] = []
+    single[s] = []
+    for word in words:
+        if len(word)==1:
+            single[s].append(len(text[s]))
+        text[s].extend(alphabet.index(x) for x in word)
+N = sum(len(text[s]) for s in range(7,16))
+assert N==12956 and sum(len(single[s]) for s in range(7,16))==83
+
+def shifts(n):
+    sieve = bytearray([1])*n
+    for i in range(2,isqrt(n)+1):
+        if sieve[i]:
+            sieve[i*i::i] = bytes(len(sieve[i*i::i]))
+    return [(i-1)%29 for i in range(2,n) if sieve[i]]
+
+K = shifts(200000)
+assert len(K)>N+3316
+
+def calibrate():
+    c = text[16]
+    # Recover the published reading under its known rule, then check
+    # its independent fingerprint before asking which other rules fit.
+    p = [(x-K[i-int(i>56)])%29 if i!=56 else 0 for i,x in enumerate(c)]
+    assert len(p)==85
+    assert sha256(bytes(p)).hexdigest()=="055635e1cf2c9117f581c57f8550bb354168ee4863bf4beaee705d50cdd1969e"
+    assert [i for i in range(85) if c[i]==p[i]==0]==[56]
+    # Separate input and output symbols. Every ordinary step connects
+    # two positions on one cycle. Even without edge 56, every output
+    # lies in one connected component. That forces a cycle of length 29.
+    edges = defaultdict(list)
+    for i,(x,y) in enumerate(zip(c,p)):
+        if i==56:
+            continue
+        k = K[i-int(i>56)]
+        edges[29+y].append((x,k))
+        edges[x].append((29+y,-k))
+    todo = [0]
+    reached = {0}
+    for x in todo:
+        for y,_ in edges[x]:
+            if y not in reached:
+                reached.add(y)
+                todo.append(y)
+    assert set(range(29))<=reached and len(reached)==50
+    # Repeated input-output pairs must use equal shifts mod 29.
+    for skip in [0,1]:
+        candidates = list(range(N))
+        counts = []
+        for i,j in [(6,63),(11,57),(31,82),(36,77)]:
+            assert i<56<j and p[i]==p[j] and c[i]==c[j]
+            candidates = [h for h in candidates if K[h+i]==K[h+j-skip]]
+            counts.append(len(candidates))
+        print("Page 56 with",skip,"pause. Remaining starts",counts)
+        assert candidates==([0] if skip else [])
+    # With the offset and the one copy fixed, orient the cycle in the
+    # direction of the permutation and set the output F at position 0.
+    slots = {0:0}
+    for x in todo:
+        for y,k in edges[x]:
+            z = (slots[x]+k)%29
+            assert slots.setdefault(y,z)==z
+    assert set(slots)==reached and all(slots[x]==x%29 for x in slots)
+    print("Forced slots after choosing an origin: 29 printed and 21 plaintext.")
+
+def project(s):
+    # For the lower bound use two sections without any F singletons.
+    # Between consecutive one-rune words any number of copies up to
+    # the count of printed Fs is possible. The index of the next prime
+    # advances by one at every other position.
+    assert all(text[s][j] for j in single[s])
+    prev = 0
+    out = []
+    for i in single[s]:
+        gap = text[s][prev:i]
+        out.append((len(gap),gap.count(0),text[s][i]))
+        prev = i+1
+    return out
+
+def try_four():
+    # A set bit at h means the next shift can be K[h].
+    masks = [0]*29
+    for h,k in enumerate(K):
+        masks[k] |= 1<<h
+    def possible(steps,letters):
+        bits = (1<<N)-1
+        for length,free,c in steps:
+            a,b,d,e = letters
+            valid = masks[(c-a)%29] | masks[(c-b)%29] | masks[(c-d)%29] | masks[(c-e)%29]
+            # Union the shifts 0..free by successively doubling the range.
+            width = 1
+            while width<=free:
+                add = min(width,free+1-width)
+                bits |= bits<<add
+                width += add
+            bits = ((bits<<(length-free)) & valid)<<1
+            if not bits:
+                return False
+        return True
+    first,second = project(11),project(13)
+    assert (len(first),len(second))==(18,12)
+    pool = list(combinations(range(29),4))
+    left = [q for q in pool if possible(first,q)]
+    both = [q for q in left if possible(second,q)]
+    print("Four slots",len(pool),"after pages 15-22",len(left),"after pages 27-33",len(both))
+    print("Six choices after the first section",left)
+    assert (len(pool),len(left),len(both))==(23751,6,0)
+    # This also covers 1, 2 or 3 slots by padding to four.
+
+def demonstrate():
+    # Identity alphabets, i.e. the ordinary 29-slot rule. Give an actual
+    # five-letter example on ALL 83 words, including both red ones.
+    letters = {1,6,10,18,24}
+    reads = []
+    for s in range(7,16):
+        row = text[s]
+        states = {j:(j,()) for j in range(N)}
+        prev = 0
+        for i in single[s]:
+            opts = [j for j in range(prev,i) if row[j]==0]
+            new = {}
+            for h,(start,pauses) in states.items():
+                for count in range(len(opts)+1):
+                    pos = h+i-prev-count
+                    if (row[i]-K[pos])%29 in letters:
+                        new.setdefault(pos+1,(start,pauses+tuple(opts[:count])))
+            states = new
+            prev = i+1
+        start,pauses = next(iter(states.values()))
+        h = start
+        plain = []
+        for j,x in enumerate(row):
+            if j in pauses:
+                assert x==0
+                plain.append(0)
+            else:
+                plain.append((x-K[h])%29)
+                h += 1
+        back = []
+        h = start
+        for j,v in enumerate(plain):
+            if j in pauses:
+                assert v==0
+                back.append(0)
+            else:
+                back.append((v+K[h])%29)
+                h += 1
+        assert back==row
+        reads.extend(plain[i] for i in single[s])
+        print("Section",s,"start",start,"copies at",list(pauses))
+    assert len(reads)==83 and set(reads)==letters
+    print("Minimum five. All 83 one-rune words fit. The longer words were unconstrained.")
+
+def stroke(limit=N):
+    # This illustration uses the slots for A and I forced by page 56.
+    # Track prime indices at the next step, merging paths that meet.
+    key = K if limit==N else shifts(800000)
+    assert len(key)>limit+785
+    states = set(range(limit))
+    for j,(length,n,c) in enumerate(project(9)[:6]):
+        reachable = {h+length-t for h in states for t in range(n+1)}
+        states = {h+1 for h in reachable if (c-key[h])%29 in (10,24)}
+        if j==4 and limit==N:
+            assert states=={3451,6156,10347}
+        if j==5 and limit==N:
+            assert single[9][j]==785 and c==10
+            print("Page 10 line 12. Prime index and plaintext slot",
+                  sorted((h,(c-key[h])%29) for h in reachable))
+    return len(states)
+
+if __name__=="__main__":
+    calibrate()
+    try_four()
+    demonstrate()
+    assert stroke()==0
+    assert stroke(51102)==0 and stroke(51103)>0
+    print("Offset 51,102 is the first to pass these six A/I tests if we extend the search.")

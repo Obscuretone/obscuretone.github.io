@@ -155,9 +155,51 @@ The [checker](/downloads/cicada-3301/prime-wheel-check.txt) works through both c
 
 We still can’t read that little stroke. I’m curious how many times the key would have to pause to make this work.
 
+## December 15, 2026, what if we let F pause?
+
+That same little stroke got us again.
+
+This time we let every printed F go either way. Copy it and leave the prime alone, or treat it like any other rune. We also asked the wheel to do one more thing. It had to give us the [known reading of page 56](https://github.com/relikd/LiberPrayground/blob/main/pages/solved_p56_an_end.txt).
+
+[Other solvers have tried letting F pause](https://cicadanotebook.com/sessions/86.html). What I wanted to know was how much freedom we’d still have to shuffle the two alphabets.
+
+### Working backwards from a page we can read
+
+Take two I’s on [page 56](https://github.com/relikd/LiberPrayground/blob/main/pages/p56_an_end.txt). Count from zero, leaving out the hash. At positions 6 and 63 the same letter goes in and the same symbol comes out. The two shifts have to differ by a whole number of trips around the wheel.
+
+How big a wheel? Draw a dot for each plaintext letter on the left of a sheet of paper and one for each printed symbol on the right. Connect each letter to the symbol it produced. Set aside the one place where F went in and F came out. You can still follow the lines from any printed symbol to all 28 others. They have to be on the same wheel.
+
+If we pause at that F and start with the prime 2, the primes for those two I’s are 17 and 307. The difference is 290. Ten trips around.
+
+We tried the first 12,956 starting primes again. Four pairs like that leave just one choice of starting point and pause on page 56. Start at 2 and pause at position 56. Now write the shift on each connecting line. Once you number one dot, you can follow the lines to number all 29 printed symbols and 21 plaintext letters, including A and I.
+
+### Back to page 10
+
+Start fresh on page 8. Give it any of those 12,956 starting primes. After the first five one-rune words have all come out as A or I, only three places in the prime list are possible. There’s just one printed F between us and the sixth word.
+
+![Pausing at F gives slots 22, 15 or 20. Advancing gives 18, 16 or 16. A needs 24 and I needs 10.](/images/cicada-3301/sixth-word.svg)
+
+There’s a good reason to keep mentioning the limit on starting primes. **Offset 51,102 works** for those six words. It’s the first one that does.
+
+### How many letters would we need?
+
+Back inside the original range, let each section pick its own starting prime. Forget A and I for a minute. Pick any four letters that could stand on their own.
+
+There are 23,751 ways to pick four slots. The 18 one-rune words from just after the caption on page 15 through page 22 leave six choices. None works on pages 27 through 33.
+
+**Five is enough.** With A, I, U, G and E, we got all 83 one-rune words to fit, including both red ones. We could reverse every step and get the original 12,956 runes back.
+
+Here’s how that reading starts on page 0.
+
+`BHFHUHII MLGOX CHEAT HNE`
+
+Of course the one word I can read is CHEAT.
+
+The [page 56 checker](/downloads/cicada-3301/page-56-check.txt) prints every starting point and pause in that example. The minimum of five depends on using the same wheel and alphabets as page 56, the printed order, the section breaks and the starting range. The example leaves the longer words free to say whatever they like.
+
 ## Run the checks
 
-Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt) and [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
+Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt) and [page 56 checker](/downloads/cicada-3301/page-56-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
 
 ```sh
 python3 -B parable-check.txt
@@ -166,6 +208,7 @@ python3 -B circle-verifier.txt
 python3 -B line-permutation-check.txt
 python3 -B jump-check.txt
 python3 -B prime-wheel-check.txt
+python3 -B page-56-check.txt
 ```
 
 Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The third checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
