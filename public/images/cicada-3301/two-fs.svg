@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="434" viewBox="0 0 800 434" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways to write the same two Fs</title>
+  <desc id="desc">In Welcome the key is at Y, worth 26. Adding 26 to O gives F. Copying the original F leaves the key where it is. OF and FO print as FF and both leave the next shift at D.</desc>
+  <rect width="800" height="434" fill="#F8F5ED"/>
+  <g fill="#163A43" font-family="Arial, sans-serif">
+    <text x="30" y="47" font-size="32" font-weight="bold">Two ways to write the same two Fs</text>
+    <text x="31" y="84" font-size="21">The key is on Y, the last letter of DIVINITY. The next letter is D.</text>
+    <g text-anchor="middle" font-size="17" font-weight="bold" fill="#47626A">
+      <text x="78" y="133">Original</text><text x="240" y="133">First rune</text><text x="458" y="133">Second rune</text><text x="632" y="133">Printed</text><text x="731" y="133">Next</text>
+    </g>
+    <rect x="139" y="151" width="202" height="60" rx="8" fill="#BCDFD4"/>
+    <rect x="357" y="151" width="202" height="60" rx="8" fill="#F6DABC"/>
+    <rect x="139" y="226" width="202" height="60" rx="8" fill="#F6DABC"/>
+    <rect x="357" y="226" width="202" height="60" rx="8" fill="#BCDFD4"/>
+    <g text-anchor="middle" font-size="26" font-weight="bold">
+      <text x="78" y="190">OF</text><text x="632" y="190">FF</text><text x="731" y="190">D</text>
+      <text x="78" y="265">FO</text><text x="632" y="265">FF</text><text x="731" y="265">D</text>
+      <g font-size="21">
+        <text x="240" y="188">O + Y gives F</text><text x="458" y="188">Copy F</text>
+        <text x="240" y="263">Copy F</text><text x="458" y="263">O + Y gives F</text>
+      </g>
+    </g>
+    <path stroke="#B5B5A9" d="M31 314H769"/>
+    <text x="31" y="355" font-size="21">O is 3 and Y is 26. Together they make 29, which wraps to F at zero.</text>
+    <text x="31" y="396" font-size="21">Only the O uses a shift. Everything after the pair reads the same.</text>
+  </g>
+</svg>

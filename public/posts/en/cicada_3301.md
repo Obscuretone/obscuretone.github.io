@@ -623,6 +623,57 @@ Then we let the key jump to **any** of its letters at each step. Four sections f
 
 That rules out using one of those 277 keys throughout a section with fixed signs, provided those long words are in our list and we’ve allowed the right spellings. The nine-rune caption has two short words. This test tells us nothing about it.
 
+## December 15, 2026, two ways to write FF
+
+We got 832 of 834 runes back from two passages people had already solved.
+
+They’re the word *of*.
+
+One passage in the book is called *The Loss of Divinity*. I wondered what would happen if you took that literally and subtracted `DIVINITY` from another key. To see whether this might work, we tried recovering [two known keys](https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/MASTER_TRACKER.md) by looking for pairs of words.
+
+We started with the 129 spellings you can read directly and the six variations on *circumference* from the last entry. For each passage we took just the two longest encrypted words and tried every spelling of the right length in the word list.
+
+Put two keywords on separate circles. Add or subtract the current letter of each key and the proposed original rune. The result has to match the printed rune, wrapping around at 29. Each key can move one step or wait. A matching pair of Fs can pass through without using either key.
+
+Each new word gets a fresh choice of starting letters and directions. We keep the same two keywords and the same plus and minus signs. We also allow one or both keys to be silent.
+
+In *Welcome*, 44 combinations of keys and signs worked for the longest word. For the next longest we got 397. Only 39 worked for both.
+
+All 39 contained `DIUINITY`. The second key could be silent, or it could be any of the 19 candidate words containing F, with either sign. F is zero. You can sit on it all day.
+
+The same thing happened in the second koan. We got 39 combinations again. Every one contained `FIRFUMFERENFE`.
+
+### Where those two letters went
+
+Now we had a single key for each passage. We went back to the simpler rule the original solvers used. Move one place for each letter except an original F, which goes onto the page unchanged. We tried every starting point and both directions. We left the positions of those Fs for the program to work out.
+
+That gave us 4,480 possible readings of *Welcome* and six of the koan. We counted how many words in each reading fell outside the word list, allowing only A or I for a one-rune word.
+
+One reading of the koan got every word. It matched all 319 known runes. Two readings of *Welcome* tied. Both missed just one word, the book’s spelling `WIDSOM`. They agreed on 513 of 515 runes.
+
+![OF and FO both print as FF and leave the next key letter at D.](/images/cicada-3301/two-fs.svg)
+
+Count from zero in *Welcome*. At positions 47 and 48, the page has two Fs. Either the O used the last letter of `DIVINITY` and the F waited, or the F waited and the O used it. Every rune after that comes out the same.
+
+The word list accepts both `OF` and `FO`. The sentence gives us “the end of all things.”
+
+### How we got SPECTACULAR
+
+For the unsolved pages we expanded the pool to all 277 candidates from the previous entry. We took the five longest words in each of the eight long sections, breaking ties in print order. We left out the nine-rune caption.
+
+On pages 0–2, the two longest words seem to work with `PRACTICES` and `PILGRIMAGE`. Look at the signs needed to get each one onto the page.
+
+| Proposed word | Message | PRACTICES | PILGRIMAGE |
+|---|---|---|---|
+| PREHUMILIATE | − | + | + |
+| SPECTACULAR | + | − | + |
+
+Even after letting the keys stop and start wherever they liked, we had to flip two signs. The only other pair of keywords that worked for both words when we let the signs change, `THAT` and `REPLIED`, also needed different signs for the two words.
+
+With fixed signs, **no pair worked for the two longest words** in any of the eight sections. No pair got more than two of the five, whichever two you picked.
+
+We’ve already seen the book spell *wisdom* in a way our list missed. To explain these results with missing spellings alone, at least three of the five words in each section would have to be missing. That’s a limit on this particular way of combining keys. The unsolved pages are still open.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -708,4 +759,10 @@ The [circumference checker](/downloads/cicada-3301/circumference-check.txt) uses
 ```sh
 python3 -B copied-f-check.txt
 python3 -B circumference-check.txt
+```
+
+The [two-word checker](/downloads/cicada-3301/two-words-check.txt) uses the transcription, the word list, Python 3.10 or later and a C++17 compiler called `c++`. It recovers the keys, compares the possible readings, tests two messages with independently moving keys and checks the five longest words in each open section with long words. It prints the key positions for both examples in the table.
+
+```sh
+python3 -B two-words-check.txt
 ```
