@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="486" viewBox="0 0 800 486" role="img" aria-labelledby="title desc">
+  <title id="title">Where does page 23 start?</title>
+  <desc id="desc">Setting page 0 at zero, the best fit for page 8 is 76 places later. Page 23 fits best 86 places after page 8. This puts it at positive 162. Comparing pages 0 and 23 directly puts page 23 at negative 5.</desc>
+  <rect width="800" height="486" fill="#F8F5ED"/>
+  <g font-family="Arial, sans-serif" fill="#163A43">
+    <text x="30" y="48" font-size="32" font-weight="bold">Where does page 23 start?</text>
+    <text x="31" y="82" font-size="20">Count positions on the key relative to the start of page 0.</text>
+    <g font-size="20" font-weight="bold">
+      <text x="31" y="131">Going through page 8</text>
+      <text x="31" y="295">Comparing pages 0 and 23 directly</text>
+    </g>
+    <g fill="#D9EAE6">
+      <rect x="30" y="150" width="156" height="94" rx="9"/>
+      <rect x="322" y="150" width="156" height="94" rx="9"/>
+      <rect x="614" y="150" width="156" height="94" rx="9"/>
+      <rect x="30" y="312" width="156" height="94" rx="9"/>
+      <rect x="614" y="312" width="156" height="94" rx="9" fill="#F5DEC9"/>
+    </g>
+    <g text-anchor="middle" font-size="19">
+      <text x="108" y="182">Page 0</text>
+      <text x="400" y="182">Page 8</text>
+      <text x="692" y="182">Page 23</text>
+      <text x="108" y="344">Page 0</text>
+      <text x="692" y="344">Page 23</text>
+      <g font-size="34" font-weight="bold">
+        <text x="108" y="224">0</text><text x="400" y="224">+76</text>
+        <text x="692" y="224">+162</text>
+        <text x="108" y="386">0</text>
+        <text x="692" y="386" fill="#873E1A">−5</text>
+      </g>
+      <text x="254" y="190">76 later</text><text x="546" y="190">86 later</text>
+      <text x="400" y="352">5 earlier</text>
+    </g>
+    <path d="M200 205H305m-10-7 10 7-10 7 M492 205H597m-10-7 10 7-10 7 M200 367H597m-10-7 10 7-10 7" stroke="#24675F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M30 428H770" stroke="#B5C7C0"/>
+    <text x="30" y="464" font-size="21" font-weight="bold">The two answers are 167 key positions apart.</text>
+  </g>
+</svg>

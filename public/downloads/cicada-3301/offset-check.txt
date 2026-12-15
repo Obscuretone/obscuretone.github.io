@@ -1,0 +1,556 @@
+"""Can eight sections share a random additive key with unknown starts?
+Use python3 -B offset-check.txt. Needs Python 3.10+, c++ with C++17 and
+the following file saved as liber_primus_master.txt beside this script.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+No network access. Optional --books checks the embedded training counts
+against six files from https://github.com/neuroretransmit/cicada
+saved by filename in a books folder next to this script. See paths below.
+The repeat suppression probability comes from the H9 experiment at
+https://github.com/pnotisdev/cicada3301/blob/main/work/pad_reuse_power.py
+
+C = K + sign*P (mod 29). Each key entry independently uniform. Plaintext
+probabilities depend on length and position, independently between runes.
+A literal plaintext F copies without consuming an entry. On a normal step,
+discard a key entry with probability .82 if the ciphertext would repeat the
+previous printed rune. Retry the same plaintext with the next entry. At the
+start of a body there is no previous rune. Ignore spaces and punctuation.
+Compare each pair's likelihood with that of independent key streams under
+the same conventions. Add the natural log ratios. This is a composite
+score. Pairs are dependent. It is not a log probability for all eight texts.
+"""
+from pathlib import Path
+from collections import Counter,defaultdict
+from itertools import combinations,product
+import math,hashlib,random,re,sys,subprocess,tempfile,io
+root=Path(__file__).resolve().parent
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+GP=[k for k in range(2,110) if all(k%i for i in range(2,k))]
+assert len(GP)==29
+latin='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+letters={w:i for i,w in enumerate(latin)}|dict(K=5,V=1,Z=15,NG=21,IO=27,Q=5)
+def code(s):return [letters[t] for t in re.findall('ING|NG|TH|IA|IO|EA|AE|OE|EO|[A-Z]',s)]
+sources={
+    'the-marriage-of-heaven-and-hell-formatted.txt': {'blob': 'f414f9dcd9ddb04f60609e3e062e0c1baf867ef4', 'path': '2012/008-second-chance/the-marriage-of-heaven-and-hell-formatted.txt'},
+    'agrippa.txt': {'blob': '673ba225d1277945f2d2e5056bf025db8e89bb92', 'path': '2012/006-two-book-codes/books/agrippa.txt'},
+    'book-of-the-law-III.txt': {'blob': '36e716252a271d31f5c4ba25b3cb78199ccc1114', 'path': '2013/001-232.jpg/book-of-the-law-III.txt'},
+    'book-of-the-law-I.txt': {'blob': '64876892683fab1467481fe87d85743a8ea17982', 'path': '2013/001-232.jpg/book-of-the-law-I.txt'},
+    'plaintext.txt': {'blob': 'da595691468ae514686ac693ac6ee70411fb06ec', 'path': '2012/003-subreddit/plaintext.txt'},
+    'book-of-the-law-II.txt': {'blob': 'cb4353b080d7584441f85502aeccb60796e6fe0f', 'path': '2013/001-232.jpg/book-of-the-law-II.txt'},
+}
+def corpus():
+    for name,rec in sources.items():
+        raw=(root/'books'/name).read_bytes()
+        assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==rec['blob']
+        for s in re.findall('[A-Z]+',raw.decode().upper()):yield code(s)
+def counts():
+    c=defaultdict(Counter);m=defaultdict(Counter)
+    for w in corpus():
+        for j,x in enumerate(w):
+            t=3 if len(w)==1 else 0 if j==0 else 2 if j==len(w)-1 else 1
+            m[t][x]+=1;c[len(w),j][x]+=1
+    return [[z[x] for x in range(29)] for z in [m[i] for i in range(4)]+[c[n,j] for n in range(1,15) for j in range(n)]]
+# Four backoff counts (first, interior, final, single), then each
+# length and zero-based position in order, up through length 14.
+frequency=[
+    [370, 232, 1463, 632, 183, 463, 147, 598, 461, 281, 540, 43, 0, 220, 0, 754, 352, 550, 169, 469, 299, 0, 0, 243, 972, 1, 120, 0, 37],
+    [170, 1108, 113, 2044, 1615, 594, 258, 221, 634, 1340, 1498, 7, 17, 307, 39, 757, 803, 141, 2563, 349, 1215, 72, 6, 346, 1619, 3, 90, 72, 275],
+    [465, 143, 174, 353, 613, 141, 10, 105, 116, 748, 22, 0, 0, 56, 11, 914, 1103, 13, 2212, 204, 384, 189, 0, 1026, 51, 0, 538, 6, 2],
+    [2, 3, 0, 32, 2, 1, 3, 4, 1, 0, 208, 1, 0, 2, 2, 26, 3, 1, 0, 3, 2, 0, 0, 8, 205, 0, 1, 0, 0],
+    [2, 3, 0, 32, 2, 1, 3, 4, 1, 0, 208, 1, 0, 2, 2, 26, 3, 1, 0, 3, 2, 0, 0, 8, 205, 0, 1, 0, 0],
+    [0, 28, 768, 461, 17, 17, 7, 10, 69, 42, 457, 1, 0, 2, 0, 32, 171, 138, 0, 201, 1, 0, 0, 18, 167, 0, 47, 0, 5],
+    [423, 10, 0, 253, 35, 0, 0, 0, 7, 234, 2, 0, 0, 17, 1, 219, 133, 0, 1053, 49, 0, 20, 0, 0, 27, 0, 173, 1, 2],
+    [100, 3, 470, 79, 15, 44, 16, 193, 153, 140, 26, 17, 0, 13, 0, 83, 26, 88, 5, 80, 81, 0, 0, 49, 575, 0, 40, 0, 25],
+    [5, 114, 0, 414, 110, 12, 4, 14, 53, 450, 244, 0, 0, 0, 0, 13, 15, 0, 319, 1, 77, 12, 2, 1, 375, 0, 5, 0, 81],
+    [7, 125, 122, 42, 168, 6, 6, 57, 4, 153, 14, 0, 0, 6, 7, 195, 401, 0, 204, 85, 82, 21, 0, 472, 2, 0, 140, 2, 0],
+    [133, 75, 154, 46, 37, 92, 49, 198, 137, 46, 14, 9, 0, 38, 0, 145, 68, 86, 37, 79, 108, 0, 0, 55, 50, 1, 25, 0, 2],
+    [0, 108, 11, 376, 81, 3, 1, 9, 48, 68, 233, 0, 0, 51, 1, 4, 19, 2, 261, 11, 59, 9, 0, 1, 249, 1, 6, 2, 70],
+    [27, 136, 7, 180, 250, 65, 11, 30, 0, 112, 96, 0, 0, 9, 3, 155, 45, 5, 144, 68, 185, 8, 3, 47, 63, 0, 14, 1, 20],
+    [9, 2, 22, 48, 139, 71, 4, 26, 30, 141, 1, 0, 0, 10, 0, 69, 208, 12, 449, 41, 133, 44, 0, 158, 8, 0, 57, 2, 0],
+    [70, 42, 19, 16, 33, 104, 40, 122, 58, 21, 5, 2, 0, 42, 0, 245, 28, 92, 33, 24, 52, 0, 0, 26, 69, 0, 2, 0, 2],
+    [8, 44, 4, 184, 121, 3, 2, 25, 195, 45, 121, 0, 4, 18, 2, 8, 49, 14, 53, 12, 94, 1, 0, 5, 93, 0, 7, 0, 35],
+    [5, 125, 34, 115, 105, 13, 51, 15, 0, 46, 117, 1, 0, 16, 4, 18, 50, 12, 72, 27, 23, 8, 0, 47, 233, 0, 4, 0, 6],
+    [4, 44, 8, 41, 65, 103, 25, 15, 44, 57, 65, 0, 5, 6, 0, 78, 51, 9, 205, 14, 211, 5, 0, 38, 36, 0, 2, 3, 13],
+    [11, 2, 18, 2, 105, 45, 0, 5, 44, 93, 0, 0, 0, 10, 0, 127, 134, 0, 207, 6, 137, 46, 0, 100, 3, 0, 52, 0, 0],
+    [22, 23, 38, 15, 27, 88, 15, 31, 16, 20, 14, 6, 0, 39, 0, 138, 22, 87, 29, 36, 38, 0, 0, 22, 43, 0, 6, 0, 1],
+    [2, 38, 0, 96, 74, 7, 1, 2, 50, 43, 76, 0, 1, 9, 12, 7, 32, 4, 170, 5, 33, 2, 0, 1, 91, 0, 13, 2, 5],
+    [26, 37, 2, 87, 87, 59, 15, 15, 25, 35, 52, 1, 0, 12, 1, 52, 41, 10, 39, 40, 63, 2, 0, 21, 38, 0, 10, 0, 6],
+    [5, 68, 23, 74, 53, 31, 31, 12, 16, 33, 39, 0, 1, 16, 0, 36, 65, 14, 113, 9, 48, 0, 0, 38, 35, 0, 2, 3, 11],
+    [0, 19, 3, 36, 51, 36, 28, 2, 24, 38, 20, 0, 1, 8, 0, 44, 25, 4, 253, 8, 122, 9, 0, 16, 12, 0, 3, 14, 0],
+    [13, 4, 7, 4, 102, 4, 0, 14, 26, 58, 4, 0, 0, 1, 0, 89, 94, 0, 136, 10, 10, 35, 0, 118, 2, 0, 45, 0, 0],
+    [21, 19, 1, 7, 29, 49, 7, 26, 12, 6, 6, 4, 0, 57, 0, 64, 27, 37, 27, 19, 8, 0, 0, 34, 29, 0, 0, 0, 0],
+    [2, 32, 0, 82, 70, 20, 7, 2, 19, 30, 39, 0, 0, 8, 2, 3, 18, 2, 81, 6, 16, 1, 0, 1, 38, 1, 5, 0, 4],
+    [4, 38, 3, 54, 78, 31, 12, 13, 2, 13, 31, 5, 0, 19, 1, 38, 24, 1, 31, 17, 21, 3, 1, 5, 39, 0, 2, 0, 3],
+    [12, 25, 3, 17, 35, 25, 5, 14, 11, 26, 36, 0, 1, 40, 0, 28, 60, 6, 41, 32, 19, 1, 0, 15, 29, 0, 1, 0, 7],
+    [7, 50, 3, 35, 34, 10, 12, 2, 45, 27, 37, 0, 1, 8, 0, 6, 27, 8, 94, 1, 20, 2, 0, 6, 46, 0, 1, 7, 0],
+    [2, 12, 2, 11, 64, 19, 4, 13, 12, 36, 25, 0, 1, 6, 0, 59, 11, 0, 130, 9, 46, 1, 0, 11, 7, 0, 0, 7, 1],
+    [2, 0, 2, 4, 26, 6, 0, 2, 2, 27, 0, 0, 0, 11, 3, 112, 97, 1, 67, 2, 10, 17, 0, 53, 5, 0, 39, 1, 0],
+    [18, 9, 10, 6, 16, 29, 7, 5, 6, 3, 9, 2, 0, 14, 0, 21, 3, 12, 19, 13, 7, 0, 0, 16, 17, 0, 0, 0, 1],
+    [0, 21, 0, 39, 20, 6, 1, 1, 5, 19, 25, 0, 0, 3, 5, 1, 9, 2, 42, 1, 10, 0, 0, 1, 26, 0, 3, 0, 3],
+    [6, 19, 4, 12, 39, 12, 9, 1, 3, 24, 6, 0, 0, 7, 0, 28, 11, 2, 21, 9, 12, 0, 0, 9, 8, 0, 0, 0, 1],
+    [4, 17, 0, 8, 17, 18, 5, 5, 9, 11, 23, 0, 0, 10, 0, 11, 28, 0, 36, 8, 11, 0, 0, 8, 10, 0, 1, 1, 2],
+    [14, 13, 1, 13, 22, 9, 2, 5, 8, 19, 26, 0, 0, 5, 0, 8, 22, 2, 30, 12, 7, 4, 0, 6, 10, 0, 1, 0, 4],
+    [4, 8, 0, 26, 29, 6, 7, 4, 3, 19, 20, 0, 2, 6, 0, 12, 14, 11, 31, 5, 9, 0, 0, 4, 19, 0, 0, 4, 0],
+    [0, 14, 0, 10, 23, 6, 0, 0, 6, 7, 9, 0, 0, 0, 0, 22, 32, 0, 88, 3, 16, 0, 0, 0, 4, 0, 1, 1, 1],
+    [0, 0, 1, 0, 19, 5, 0, 1, 1, 16, 1, 0, 0, 0, 0, 47, 18, 0, 42, 3, 7, 3, 0, 64, 1, 0, 14, 0, 0],
+    [2, 11, 2, 1, 4, 26, 2, 3, 4, 2, 6, 2, 0, 13, 0, 22, 2, 8, 14, 12, 3, 0, 0, 12, 10, 0, 0, 0, 0],
+    [1, 4, 0, 15, 10, 1, 0, 1, 8, 19, 15, 0, 0, 7, 8, 2, 5, 1, 32, 2, 4, 0, 0, 3, 18, 0, 4, 0, 1],
+    [1, 13, 2, 9, 19, 21, 4, 0, 1, 13, 7, 0, 0, 4, 0, 15, 12, 1, 5, 10, 10, 1, 0, 3, 10, 0, 0, 0, 0],
+    [4, 4, 0, 8, 16, 12, 1, 4, 9, 6, 10, 0, 0, 6, 0, 8, 13, 1, 35, 3, 4, 0, 0, 5, 11, 1, 0, 0, 0],
+    [2, 17, 1, 10, 13, 2, 3, 2, 1, 13, 13, 0, 0, 1, 0, 8, 9, 5, 18, 5, 14, 1, 0, 1, 20, 0, 1, 1, 0],
+    [3, 4, 0, 3, 16, 9, 0, 2, 5, 19, 20, 0, 0, 0, 0, 9, 11, 3, 21, 4, 10, 0, 0, 10, 11, 0, 0, 1, 0],
+    [2, 8, 0, 16, 10, 2, 1, 0, 6, 9, 27, 0, 0, 0, 0, 3, 20, 5, 12, 2, 12, 2, 0, 7, 12, 0, 1, 4, 0],
+    [0, 13, 0, 1, 7, 11, 6, 3, 2, 10, 4, 0, 0, 0, 0, 22, 9, 0, 49, 1, 15, 0, 0, 2, 0, 0, 0, 6, 0],
+    [0, 0, 1, 0, 12, 1, 0, 0, 2, 13, 0, 0, 0, 0, 0, 30, 10, 0, 37, 8, 2, 2, 0, 31, 0, 0, 12, 0, 0],
+    [3, 16, 0, 0, 4, 7, 4, 7, 4, 1, 2, 0, 0, 0, 0, 3, 3, 2, 3, 2, 0, 0, 0, 7, 9, 0, 0, 0, 0],
+    [0, 1, 0, 18, 4, 0, 0, 2, 1, 14, 9, 0, 0, 3, 0, 1, 3, 3, 8, 1, 0, 0, 0, 2, 6, 0, 0, 0, 1],
+    [3, 4, 0, 3, 12, 2, 1, 0, 1, 7, 4, 0, 0, 2, 0, 10, 4, 1, 6, 2, 4, 0, 0, 6, 5, 0, 0, 0, 0],
+    [2, 4, 0, 2, 6, 6, 0, 0, 0, 6, 2, 0, 0, 3, 0, 8, 10, 1, 16, 1, 5, 0, 0, 2, 3, 0, 0, 0, 0],
+    [1, 2, 0, 8, 13, 3, 2, 0, 6, 4, 7, 0, 0, 3, 0, 7, 3, 0, 9, 2, 4, 0, 0, 2, 0, 0, 1, 0, 0],
+    [3, 8, 0, 3, 6, 2, 1, 3, 1, 4, 8, 0, 0, 2, 0, 6, 8, 1, 7, 1, 5, 0, 0, 3, 5, 0, 0, 0, 0],
+    [0, 11, 0, 4, 6, 5, 0, 1, 2, 5, 0, 0, 0, 6, 0, 1, 7, 0, 7, 3, 5, 0, 0, 2, 10, 0, 2, 0, 0],
+    [0, 4, 2, 12, 5, 1, 1, 0, 3, 4, 5, 0, 0, 4, 0, 0, 12, 0, 8, 1, 5, 0, 0, 2, 7, 0, 0, 1, 0],
+    [0, 9, 0, 3, 5, 2, 0, 0, 0, 10, 0, 0, 0, 0, 0, 3, 2, 0, 28, 1, 3, 0, 0, 0, 3, 0, 0, 8, 0],
+    [0, 0, 0, 0, 7, 1, 0, 0, 0, 9, 0, 0, 0, 1, 0, 18, 4, 0, 6, 0, 1, 1, 0, 25, 0, 0, 4, 0, 0],
+    [1, 3, 1, 0, 1, 3, 0, 3, 1, 0, 1, 0, 0, 1, 0, 1, 2, 0, 1, 1, 1, 0, 0, 2, 3, 0, 0, 0, 1],
+    [0, 1, 0, 5, 3, 0, 0, 1, 1, 3, 2, 0, 0, 0, 0, 0, 0, 3, 2, 2, 1, 0, 0, 0, 3, 0, 0, 0, 0],
+    [0, 5, 0, 1, 6, 1, 1, 0, 1, 4, 1, 0, 0, 2, 0, 0, 0, 1, 2, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0],
+    [1, 0, 0, 1, 3, 2, 1, 0, 0, 4, 1, 0, 0, 0, 0, 3, 3, 0, 1, 0, 0, 0, 0, 3, 4, 0, 0, 0, 0],
+    [1, 2, 0, 4, 3, 2, 0, 0, 5, 0, 1, 0, 0, 0, 0, 1, 3, 0, 3, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    [1, 1, 0, 0, 3, 0, 0, 2, 0, 2, 2, 0, 0, 0, 0, 1, 2, 0, 6, 0, 1, 0, 0, 1, 5, 0, 0, 0, 0],
+    [2, 3, 0, 2, 1, 1, 0, 0, 0, 2, 2, 0, 0, 1, 0, 2, 0, 1, 4, 0, 1, 0, 0, 4, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 2, 4, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 1, 0, 2, 1, 3, 0, 0, 1, 4, 0, 0, 1, 0],
+    [1, 0, 0, 2, 1, 0, 0, 0, 1, 1, 2, 0, 0, 1, 0, 2, 2, 5, 8, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    [0, 1, 0, 0, 6, 1, 1, 0, 0, 4, 0, 0, 0, 0, 0, 2, 2, 0, 6, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0],
+    [0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 7, 3, 0, 4, 0, 2, 0, 0, 5, 3, 0, 0, 0, 0],
+    [0, 3, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0],
+    [0, 0, 0, 0, 1, 0, 0, 0, 0, 4, 1, 0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 1, 2, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+    [2, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0],
+    [1, 1, 0, 0, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+    [0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 2, 1, 0, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0],
+    [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 3, 1, 1, 0, 1, 0, 0, 1, 2, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 2, 0],
+    [0, 0, 1, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1, 0, 4, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0],
+    [0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+]
+def train():
+    result=[]
+    for n in range(1,15):
+        for j in range(n):
+            t=3 if n==1 else 0 if j==0 else 2 if j==n-1 else 1
+            u=frequency[t];v=frequency[len(result)+4]
+            result.append([(.90*29*(v[x]+80*(u[x]+.5)/(sum(u)+14.5))/(sum(v)+80)+.10)/29 for x in range(29)])
+    return result
+def load():
+    raw=(root/'liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        w=re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+        return [[abc.index(x) for x in v] for v in w]
+    return {i:words(i) for i in (0,2,3,4,6,17,7,8,9,11,12,13,14,15)}
+text=load()
+# Number of initial red words read from the images. The short caption
+# preceding the section at page 15 is its own block and is not scored.
+data=[]
+for sec,page,n in [(7,0,2),(8,3,3),(9,8,2),(11,15,3),(12,23,4),(13,27,3),(14,33,2),(15,40,2)]:
+    data.append((sec,page,text[sec][:n],text[sec][n:]))
+assert [sum(map(len,w)) for _,_,_,w in data]==[716,1129,1717,1883,1005,1505,1581,3308]
+def features(row):
+    sec,page,h,_=row;v=sum(h,[])
+    d={'zero':0,'runes':len(v),'nonF':len(v)-v.count(0),'words':len(h),'page':page,'section':sec,
+       'first-length':len(h[0]),'last-length':len(h[-1]),'distinct':len(set(v)),
+       'length-product':math.prod(map(len,h))}
+    for name,vals in [('raw',list(range(29))),('prime',GP),('totient',[x-1 for x in GP])]:
+        def value(w):return sum(vals[x] for x in w)
+        for what,k in [('sum',value(v)),('first',vals[v[0]]),('last',vals[v[-1]]),
+                    ('initials',value([w[0] for w in h])),('ends',value([w[-1] for w in h])),
+                    ('first-word',value(h[0])),('last-word',value(h[-1])),
+                    ('edges',value([v[0],v[-1]])),('inside',value(v[1:-1])),
+                    ('one-based',value(v)+len(v)),
+                    ('weighted',sum((i+1)*vals[x] for i,x in enumerate(v)))]:
+            d[name+'-'+what]=k
+    return d
+def hypotheses():
+    # modulo the two earlier key lengths, number of runes, largest GP prime,
+    # or grid length. Plain small quantities are represented by mod 256.
+    ds=[features(row) for row in data]
+    for k in ds[0]:
+        for m,r in product([256,107,29,13,8],[1,-1]):
+            yield (k,m,r),tuple(d[k]*r%m for d in ds)
+rules=dict(hypotheses())
+
+pairs=list(combinations(range(8),2))
+def build(code,path):
+    src=path.with_suffix('.cpp')
+    src.write_text(code)
+    subprocess.run(['c++','-O3','-std=c++17',str(src),'-o',str(path)],check=True)
+def score(path,examples):
+    buf=io.StringIO()
+    for row in train():print(*row,file=buf)
+    for i,case in enumerate(examples):
+        print(i,len(case),255,1,.82,file=buf)
+        for passage in case:
+            values=[(x,len(w)*(len(w)-1)//2+j) for w in passage for j,x in enumerate(w)]
+            assert len(values)>=716
+            print(716,*(f'{x} {t}' for x,t in values[:716]),file=buf)
+    raw=subprocess.check_output([str(path)],text=True,input=buf.getvalue())
+    result=[{} for u in examples]
+    for row in raw.splitlines():
+        a,b,c,s,*v=row.split()
+        val=list(map(float,v))
+        assert len(val)==511 and all(math.isfinite(x) for x in val)
+        result[int(a)][int(b),int(c),int(s)]=val
+    assert all(len(u)==56 for u in result)
+    return result
+def control():
+    # Resample words from six solved sections. First undo the two reversed
+    # alphabets. The plaintext and the synthetic key never enter the scorer.
+    words=[]
+    for i in (0,2,3,4,6,17):
+        for w in text[i]:
+            if i in (0,3):w=[(28-x+3*(i==3))%29 for x in w]
+            if 1<=len(w)<=14:words.append(w)
+    rng=random.Random(661231)
+    K=[rng.randrange(29) for i in range(1600)]
+    offsets=rules['prime-weighted',256,1]
+    result=[]
+    for h in offsets:
+        n=0;c=[];prev=None
+        while n<716:
+            w=rng.choice(words);enc=[]
+            for v in w:
+                if not v:x=0
+                else:
+                    while True:
+                        x=(K[h]+v)%29;h+=1
+                        if x!=prev or rng.random()>=.82:break
+                    assert (x-K[h-1])%29==v
+                prev=x;n+=1;enc.append(x)
+            c.append(enc)
+        result.append(c)
+    return result,offsets
+def fit(tab):
+    # Commit to one schedule on the first five sections. No scores from
+    # 27, 33 or 40 contribute to this choice.
+    winner=None;seen=set()
+    for s in (1,-1):
+        for name,h in rules.items():
+            sig=s,tuple(x-h[0] for x in h[:5])
+            if sig in seen:continue
+            seen.add(sig)
+            a=sum(tab[i,j,s][255+h[j]-h[i]] for i,j in pairs if j<5)
+            if winner is None or winner[0]<a:winner=(a,name,h,s)
+    assert len(seen)==644
+    a,name,h,s=winner
+    held=[sum(tab[i,j,s][255+h[j]-h[i]] for i in range(5)) for j in (5,6,7)]
+    print('Chosen on five sections',name,h,'sign',s,'score',round(a,4))
+    print('Scores on 27, 33 and 40',[round(v,4) for v in held])
+    return h,s,held
+def bound(path,tab):
+    # Take the better of two signs independently on each pair. The input
+    # to the integer check is rounded upward to a millionth plus one unit.
+    E={(i,j):[max(u,v) for u,v in zip(tab[i,j,1],tab[i,j,-1])] for i,j in pairs}
+    for i,j in [(0,2),(2,4),(0,4)]:
+        v=E[i,j]
+        print('Pages',data[i][1],data[j][1],'best offset',v.index(max(v))-255,'score',round(max(v),4))
+    assert [E[p].index(max(E[p]))-255 for p in [(0,2),(2,4),(0,4)]]==[76,86,-5]
+    print('Pages 0 and 23 at +162',round(E[0,4][255+162],4))
+    # Copy each edge into all six triples containing it. The C++ program
+    # redistributes scores while preserving every edge sum for each offset.
+    # A globally consistent choice cannot exceed the sum of the individual
+    # maxima on those 56 triples. Each triple enforces d_ik = d_ij + d_jk.
+    buf='combined\n'+'\n'.join(' '.join(str(math.ceil(v*1e6)+1) for v in E[p]) for p in pairs)+'\n'
+    out=subprocess.check_output([str(path),'12'],text=True,input=buf)
+    value=int(out.splitlines()[-1].split()[-1])/6000000
+    print('Upper bound on the 28-pair score',round(value,5))
+    assert value < -5.7
+def main():
+    if not __debug__:raise SystemExit('Run without -O so every check executes.')
+    if '--books' in sys.argv:
+        assert counts()==frequency
+        print('All 109 rows of training counts match')
+    with tempfile.TemporaryDirectory() as directory:
+        path=Path(directory)
+        build(engine,path/'pair')
+        build(cert,path/'bound')
+        sample,truth=control()
+        real,planted=score(path/'pair',[[w for _,_,_,w in data],sample])
+        print('Planted test')
+        h,s,held=fit(planted)
+        assert s==1 and min(held)>0 and len({x-y for x,y in zip(h,truth)})==1
+        print('Book')
+        h,s,held=fit(real)
+        assert max(held)<0
+        bound(path/'bound',real)
+
+engine=r'''
+// Joint hidden literal-F copies and suppressed repeated ciphertext.
+// Integrate over unobserved rejected shifts, carrying the current plaintext
+// as long as that side has not printed yet. No alignment band or drift cap.
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <vector>
+using namespace std;
+constexpr int N=29, T=105;
+using V=array<double,N>;
+V priors[T];
+struct Obs{
+    int now,prev; double copy,r;
+    V prior;
+};
+using Text=vector<Obs>;
+Text readrow(int n,double q,bool literal){
+    Text z;
+    for(int i=0;i<n;i++){
+        int c,t;cin>>c>>t;assert(cin&&0<=t&&t<T&&0<=c&&c<N);
+        int prev=i?z.back().now:0;
+        V p=priors[t];
+        double f=literal?p[0]:0;
+        double printed=i?(1-(prev==c?q:0))/(N-q):1./N;
+        double copy=c==0?f/(f+(1-f)*printed):0;
+        if(literal){p[0]=0;for(double& x:p)x/=1-f;}
+        z.push_back({c,prev,copy,i?q/N:0,p});
+    }
+    return z;
+}
+struct Edge{double fresh,forced;};
+vector<double> prefix(const Text& a, const vector<Edge>& at,int limit){
+    int n=a.size();vector<Edge> prev(n+1),now(n+1);
+    vector<double> out(limit+1);out[0]=log(at[0].fresh);
+    prev[0]={1.,0.};
+    for(int d=1;d<=limit;d++){
+        double carry=0,score=0;
+        now[0]={};
+        for(int i=0;i<n;i++){
+            double fresh=carry+prev[i].fresh;
+            double active=fresh*(1-a[i].copy)+prev[i].forced;
+            carry=fresh*a[i].copy;
+            now[i].forced=active*a[i].r;
+            now[i+1]={active*(1-a[i].r),0.};
+            score+=now[i].forced*at[i].forced+now[i+1].fresh*at[i+1].fresh;
+        }
+        now[n].fresh+=carry+prev[n].fresh;
+        score+=carry+prev[n].fresh;
+        assert(score>0&&isfinite(score));
+        out[d]=log(score);prev.swap(now);
+    }
+    return out;
+}
+struct Cell{
+    V pending;
+    double fresh;
+};
+double dot(const V&p,const V&q){
+    double x=0;for(int i=0;i<N;i++)x+=p[i]*q[i];return x;
+}
+void compare(const Text&A,const Text&B,int s,int lim){
+    int n=A.size(),m=B.size();
+    Cell done;done.pending.fill(1);done.fresh=1.;
+    vector<Cell> below(m+1,done),row(m+1,done);
+    vector<Edge> col(n+1,{1.,1.}),top(m+1,{1.,1.});
+    for(int i=n-1;i>=0;i--){
+        const auto&a=A[i];V right=done.pending;
+        for(int j=m-1;j>=0;j--){
+            const auto&b=B[j];V x{},y{};
+            auto delta=[&](int aa,int bb){return (N+s*(bb-aa))%N;};
+            const int old=delta(a.prev,b.prev);
+            const double loop=1./(1.-N*a.r*b.r);
+            auto add=[&](int d,double weight,int what){
+                if(weight==0)return;
+                double w=N*weight*(d==old?loop:1.);
+                // With both rejected the shift equation repeats exactly.
+                // Its geometric sum is included in w above.
+                for(int u=0;u<N;u++){
+                    int v=(u+d)%N;
+                    double z=w*(what==0?below[j+1].fresh:
+                                what==1?right[u]:below[j].pending[v]);
+                    x[u]+=b.prior[v]*z;
+                    y[v]+=a.prior[u]*z;
+                }
+            };
+            add(delta(a.now,b.now),(1-a.r)*(1-b.r),0);
+            add(delta(a.prev,b.now),a.r*(1-b.r),1);
+            add(delta(a.now,b.prev),(1-a.r)*b.r,2);
+            for(int k=0;k<N;k++){
+                right[k]=b.copy*right[k]+(1-b.copy)*x[k];
+                row[j].pending[k]=a.copy*below[j].pending[k]+(1-a.copy)*y[k];
+            }
+            double forcedA=dot(a.prior,right);
+            double cur=a.copy*below[j].fresh+(1-a.copy)*forcedA;
+            row[j].fresh=cur;
+            if(!j)col[i]={cur,forcedA};
+            if(!i)top[j]={cur,dot(b.prior,row[j].pending)};
+            if((i*7+j)%137==0){
+                double other=b.copy*row[j+1].fresh+(1-b.copy)*dot(b.prior,row[j].pending);
+                assert(cur>0 && isfinite(cur) && abs(other-cur)<1.e-10*cur);
+            }
+        }
+        row.swap(below);
+    }
+    auto first=prefix(A,col,lim),last=prefix(B,top,lim);
+    for(int d=-lim;d<=lim;d++)cout<<" "<<(d>=0?first[d]:last[-d]);
+    cout<<"\n";
+}
+int main(){
+    ios::sync_with_stdio(false);cin.tie(nullptr);cout<<setprecision(15);
+    for(auto& p:priors){
+        double total=0.;
+        for(double& v:p){cin>>v;total+=v;}
+        assert(abs(total-1.)<1.e-9);
+    }
+    int id,n,lim,copy;double q;
+    while(cin>>id>>n>>lim>>copy>>q){
+        vector<Text> rows;
+        assert(q>=0&&q<1);
+        while(rows.size()<n){
+            int m;cin>>m;rows.push_back(readrow(m,q,copy));
+        }
+        for(int i=0;i<n;i++)for(int j=i+1;j<n;j++)for(int s:{1,-1}){
+            cout<<id<<" "<<i<<" "<<j<<" "<<s;
+            compare(rows[i],rows[j],s,lim);
+        }
+        cout.flush();
+    }
+}
+'''
+cert=r'''
+// Dual decomposition of an eight-variable max-sum problem over triangles.
+// Pair score Eij[d] applies if start[j]-start[i]=d. On any triple,
+// d(i,k) = d(i,j) + d(j,k). Move scores among the six triangles containing
+// an edge without changing their pointwise sum. The independently best
+// triangles give an upper bound after each pass.
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <iomanip>
+#include <cstdint>
+using Num=long long;
+constexpr Num NEG=-1000000000000000LL;
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+constexpr int W=255,M=511,N=8;
+struct Edge {Num value[M],mean[M];};
+struct Piece {Edge *edge; Num p[M],best[M];};
+struct Face{
+    Piece x,y,z;
+    int u,v,w;
+    Num run(){
+        for(auto t:{&x,&y,&z})fill(t->best,t->best+M,NEG);
+        Num best=NEG;
+        for(int i=0;i<M;i++){
+            Num a=x.p[i],b=NEG;
+            int off=W-i;
+            int end=min(M,M-off);
+            for(int j=max(0,-off);j<end;j++){
+                int k=j+off;
+                Num s=a+y.p[j]+z.p[k];
+                b=max(b,s);
+                y.best[j]=max(y.best[j],s);
+                z.best[k]=max(z.best[k],s);
+            }
+            x.best[i]=b;best=max(best,b);
+        }
+        for(auto t:{&x,&y,&z})for(int i=0;i<M;i++)t->edge->mean[i]+=t->best[i];
+        return best;
+    }
+    void step(){
+        for(auto t:{&x,&y,&z})for(int i=0;i<M;i++)
+            t->p[i]+=(t->edge->mean[i]-(N-2)*t->best[i])/(3*(N-2));
+    }
+};
+int main(int argc,char**argv){
+    int steps=stoi(argv[1]);string id;
+    cout<<setprecision(13);
+    while(cin>>id){
+        Edge E[N][N]{};
+        for(int i=0;i<N;i++)for(int j=i+1;j<N;j++)for(Num& v:E[i][j].value)cin>>v;
+        assert(cin);
+        vector<Face> a;
+        for(int i=0;i<N;i++)for(int j=i+1;j<N;j++)for(int k=j+1;k<N;k++){
+            Face f{};f.u=i;f.v=j;f.w=k;
+            f.x.edge=&E[i][j];f.y.edge=&E[i][k];f.z.edge=&E[j][k];
+            for(auto t:{&f.x,&f.y,&f.z})for(int u=0;u<M;u++)t->p[u]=t->edge->value[u];
+            a.push_back(f);
+        }
+        Num prev=-NEG;
+        for(int t=0;t<=steps;t++){
+            for(auto& row:E)for(auto& e:row)fill(e.mean,e.mean+M,0.);
+            Num total=0;for(auto& f:a)total+=f.run();
+            assert(total<=prev+100000);prev=total;
+            if(t<4||!(t%10)||t==steps)cout<<id<<" "<<t<<" "<<total<<endl;
+            if(t==steps){
+                // Check every pair's contribution, for every possible offset.
+                for(int i=0;i<N;i++)for(int j=i+1;j<N;j++){
+                    auto& e=E[i][j];
+                    for(int u=0;u<M;u++){
+                        Num sum=0;
+                        for(auto& f:a)for(auto piece:{&f.x,&f.y,&f.z})
+                            if(piece->edge==&e)sum+=piece->p[u];
+                        assert(sum==(N-2)*e.value[u]);
+                    }
+                }
+                break;
+            }
+            for(auto& f:a)f.step();
+            // Each edge gets the original score six times, including
+            // rounding errors from integer division in the update.
+            for(int i=0;i<N;i++)for(int j=i+1;j<N;j++){
+                auto& e=E[i][j];
+                vector<Piece*> incident;
+                for(auto& f:a)for(auto p:{&f.x,&f.y,&f.z})if(p->edge==&e)incident.push_back(p);
+                assert(incident.size()==N-2);
+                for(int v=0;v<M;v++){
+                    Num sum=0;
+                    for(auto p:incident)sum+=p->p[v];
+                    incident.back()->p[v]+=(N-2)*e.value[v]-sum;
+                }
+            }
+        }
+        if(argc==3){
+            cout<<setprecision(17);
+            for(auto&f:a){
+                cout<<id<<" face "<<f.u<<" "<<f.v<<" "<<f.w;
+                for(auto t:{&f.x,&f.y,&f.z})for(Num v:t->p)cout<<" "<<v;
+                cout<<"\n";
+            }
+        }
+    }
+}
+'''
+if __name__=='__main__':main()
