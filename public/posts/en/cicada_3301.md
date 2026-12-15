@@ -382,6 +382,29 @@ So a repeating key shared by those six words needs **at least 31 positions**. Ev
 
 A different spelling, a break inside a word or a change in how the shifts work could change that count. We still haven’t read a new page.
 
+### What happened to 377?
+
+For a while we had a reason to look at a key 377 letters long.
+
+Suppose every one-rune word stands for A or I. Run one repeating key through pages 0 to 55, moving one place for every rune. We tried lengths 1 to 464. Only 377 fit all 83 one-rune words.
+
+Two longer words spoil it.
+
+* Across pages 5 and 6, `ᛏᛉᚳᛏᚻᛞᛇ`
+* On page 7, `ᛁᚳᛖᛏᛋᚹᛖᚾᛡᚣᛄᛗ`
+
+Their first runes are 376 places apart. On a circle of 377, the seven shifts used for the first word come round again at the **second** rune of the longer word.
+
+There are four Fs between the two starts. Let any of them sit out and the repeat moves further along the second word. Even with four pauses the seven shifts still fit, right up to the last rune.
+
+![The seven shifts would have to repeat starting in column 2, 3, 4, 5 or 6. No pair of spellings fits any of the five alignments.](/images/cicada-3301/period-377.svg)
+
+Subtract the printed numbers where the rows line up. The shifts cancel out. We tried 69,415 spellings of seven runes and 48,500 of twelve. No pair had the right differences. We can drop the assumption about A and I and still rule out 377.
+
+We took that test to all 514 words with at least seven non-F runes. If two stretches of seven shifts can’t match, we know which pause counts between them are impossible. The counts have to add up. If we need at least two pauses before a particular word and three more after it, four Fs won’t do.
+
+With one continuous additive key, the printed word breaks, optional F pauses and that word list, **every length from 1 through 935 fails**. We checked through 940. The test left 936 to 939 open and ruled out 940. We haven’t found a working key at any of those lengths.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -420,4 +443,11 @@ Use the same two input files with the [missing shift checker](/downloads/cicada-
 
 ```sh
 python3 -B missing-shift-check.txt
+```
+
+The [period checker](/downloads/cicada-3301/period-check.txt) uses those same two inputs. The first command checks the one-rune words and all five alignments for 377. The second also compiles a C++17 program with `c++` in a temporary folder. It checks the known periods of 8 and 13 before testing lengths 1 to 940.
+
+```sh
+python3 -B period-check.txt
+python3 -B period-check.txt --full
 ```
