@@ -1,0 +1,220 @@
+"""Does CIRCUMFERENCE suggest a key we can walk around?
+Run python3 -B circumference-check.txt with assertions enabled.
+Python 3.10+, offline. Save the following two files alongside this one.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All sums use zero-based alphabet indices, not Gematria primes.
+"""
+import hashlib, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in range(18)}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+
+def show(word):
+    return ''.join(names[i] for i in word)
+
+def keys(book):
+    # These sections can be read directly, without either repeating key.
+    direct={w for i in (2,4,6,17) for w in book[i]}
+    closed={w for w in direct if sum(w)%29==0}
+    pairs=sorted((w[:-1],w[-1]) for w in direct if w[:-1] in direct)
+    print('Direct spellings',len(direct),'closed',sorted(map(show,closed)))
+    print('One rune longer',[(show(w),names[r]) for w,r in pairs])
+    assert len(direct)==129 and len(pairs)==6
+    assert sorted(map(show,closed))==['CIRCUMFERENCE','YOURSELF']
+    [(base,extra)]=[(w,r) for w,r in pairs if w in closed]
+    tail=bytes([extra])
+    assert show(base)=='CIRCUMFERENCE' and extra==15 and sum(base)==116
+    # One uniform change, replacing every instance of one stem rune.
+    # Require exact equality, not just equality modulo the alphabet size.
+    candidates={}
+    for old in sorted(set(base)):
+        for new in range(29):
+            key=base.replace(bytes([old]),bytes([new]))
+            if sum(key)+extra==sum(base):
+                candidates[names[old]+'->'+names[new]]=key
+    assert list(candidates)==['C->F','E->P','M->R']
+    title=b''.join(book[5][:2])
+    ring=set(direct)
+    for label,key in candidates.items():
+        plain=bytes((c-k)%29 for c,k in zip(title,key))
+        print(label,show(key),sum(key),show(key+tail),sum(key+tail),show(plain))
+        assert show(plain)==('ACOAN' if label=='C->F' else 'MCOMN')
+        ring.update([key,key+tail])
+    assert len(ring)==135
+    return sorted(ring),candidates['C->F']
+
+def turn(word,cipher,key,sp,sk):
+    # C = sp*P + sk*K (mod 29). Every key position is a valid start.
+    # Pick one stride. Each step may go either way or stand still.
+    # When both runes are F, also allow copying without any key test.
+    n=len(key)
+    for stride in range(0,n//2+1):
+        current=set(range(n))
+        for p,c in zip(word,cipher):
+            if p==c==0:continue
+            match={i for i in current if (sp*p+sk*key[i])%29==c}
+            if not match:break
+            current={(i+d)%n for i in match for d in (-stride,0,stride)}
+        else:return True
+    return False
+
+def search(pool,ring,cipher):
+    # Fast necessary test. Each required shift has to occur somewhere
+    # on the chosen ring. Each set bit identifies one whole key.
+    mask=[0]*29
+    for j,key in enumerate(ring):
+        for r in key:mask[r]|=1<<j
+    passed=set();free=set()
+    for sp in (1,-1):
+        for sk in (1,-1):
+            for word in pool[len(cipher)]:
+                options=(1<<len(ring))-1
+                for p,c in zip(word,cipher):
+                    if p==c==0:continue
+                    options&=mask[(sk*(c-sp*p))%29]
+                    if not options:break
+                while options:
+                    bit=options & -options
+                    options-=bit
+                    key=ring[bit.bit_length()-1]
+                    free.add((show(key),sp,sk))
+                    if turn(word,cipher,key,sp,sk):
+                        passed.add((show(key),show(word),sp,sk))
+    return sorted(passed),free
+
+
+# For the broader check we also include every distinct solved word.
+# Reproduce each documented reading and check it in the forward direction.
+def primes():
+    limit = 160000
+    marked = bytearray(limit)
+    for x in range(2, 401):
+        if not marked[x]:
+            for m in range(x*x, limit, x):
+                marked[m] = 1
+    return [i for i in range(2, limit) if not marked[i]]
+
+P = primes()
+K = {1: [23,10,1,10,9,10,16,26], 5: [0,10,4,0,1,19,0,18,4,18,9,0,18],
+     16: [(x-1) % 29 for x in P]}
+pause = {1: {48,74,84,132,159,160,250,421,443,465,514}, 5: {49,58}, 16: {56}}
+
+def invert(book,i):
+    source = list(b"".join(book[i]))
+    result = []
+    key_index = 0
+    for j, c in enumerate(source):
+        if i in (0, 3):
+            v = ((28 if i == 0 else 31) - c) % 29
+        elif i in K and j not in pause[i]:
+            v = (c - K[i][key_index % len(K[i])]) % 29
+            assert v != 0
+            key_index += 1
+        else:
+            v = c
+            if i in K:
+                assert c == 0
+        result.append(v)
+    # Re-encrypt using the plaintext F rule without consulting the pause list.
+    back = []
+    k = 0
+    for p in result:
+        if i in (0,3):
+            p = ((28 if i == 0 else 31) - p) % 29
+        elif i in K and p != 0:
+            p = (p + K[i][k % len(K[i])]) % 29
+            k += 1
+        back.append(p)
+    assert back == source
+    return result
+
+
+def cutoff(c,key,initial=0):
+    # Try ALL plaintexts for C=P+K modulo 29 with mandatory F copies.
+    # The advancing option is legal precisely when C differs from K.
+    n=len(key)
+    st=set(range(n)) if initial is None else {initial}
+    for index,t in enumerate(c):
+        st={(p+1)%n for p in st if key[p]!=t}|(st if t==0 else set())
+        if not st:return index
+    return len(c)
+
+def run():
+    if not __debug__:raise RuntimeError('Enable assertions')
+    book=load()
+    rings,koan=keys(book)
+    assert list(koan)==K[5]
+    for key,lengths in [(koan,(319,319)),(koan+bytes([15]),(24,152))]:
+        c=b''.join(book[5])
+        valid=cutoff(c,key),cutoff(c,key,None)
+        assert valid==lengths
+        print(show(key),'possible prefix from first, any start',valid)
+    solved=set()
+    total=0
+    for i in (0,1,2,3,4,5,6,16,17):
+        p=iter(invert(book,i))
+        for w in book[i]:
+            solved.add(bytes(next(p) for _ in w))
+            total+=len(w)
+        assert next(p,None) is None
+    assert total==2977 and len(solved)==271
+    rings=sorted(solved.union(rings))
+    assert len(rings)==277
+    print('Re-encrypted',total,'known runes.',len(rings),'keys')
+    pool=dictionary()
+    # The caption in section 10 has only four and five runes per word.
+    assert list(map(len,book[10]))==[4,5]
+    for i in (1,5,7,8,9,11,12,13,14,15):
+        order=sorted(enumerate(book[i]),key=lambda pair:-len(pair[1]))
+        current=None
+        for trial,(index,c) in enumerate(order[:3],1):
+            hits,free=search(pool,rings,c)
+            current=free if current is None else current&free
+            print('Section',i,'word',index,'length',len(c),'spellings',
+                  len(pool[len(c)]),'ring fits',hits,'free survivors',sorted(current),flush=True)
+            if i in (1,5):
+                expected=('DIUINITY','INTELLIGENCE') if i==1 else ('FIRFUMFERENFE','CIRCUMFERENCE')
+                assert hits==[(*expected,1,1)]
+                break
+            assert not hits
+            if not current:break
+        if i>=7:
+            assert not current
+            assert trial=={7:2,8:2,9:1,11:3,12:1,13:2,14:1,15:1}[i]
+if __name__=='__main__':run()

@@ -554,6 +554,75 @@ And *circumference*? Take the singular spelling printed in the book and walk aro
 
 The spelling that actually decrypts the second koan, `FIRFUMFERENFE`, adds up to 101. I’d put more weight on the twelve shifts we can read.
 
+## December 15, 2026, the F that had to move
+
+Earlier we let two passages skip a chunk of text and pick up the same key on the other side. They had to skip at least 1,697 runes between them to share 3,301 shifts.
+
+What if they could skip a single F here and there instead?
+
+In *Welcome* an F in the original message goes straight onto the page. The key waits. You can’t just skip every F you see on the page, though. Other letters can turn into F when you encrypt them.
+
+I let the computer cheat a little. Every time it came to an original F, it could choose whether to copy it or encrypt it. I let it pick any two stretches of the unsolved book that didn’t overlap and add the same 3,301 shifts to both. Each word of seven runes or more that either stretch touched had to fit the word list. Shorter words could be gibberish.
+
+It took **at least 13 copies** between them. With 12, even an upper bound that ignores some conflicts stops at 3,296 shifts.
+
+Four copies on one side and nine on the other worked. The two stretches started on pages 17 and 36. All 6,615 printed runes checked out.
+
+Here’s a taste of what passed for English. Six shifts shared by the start of one word and the end of another forced the pair *potestative* and *noncalumniating*.
+
+Three steps later we hit a problem. The ninth rune of *potestative* is I. The book has O. That takes a shift of 22.
+
+![The shift that turns I into O would turn F into OE. Copying the F leaves the wrong rune on the page.](/images/cicada-3301/copied-f.svg)
+
+We’re counting runes from zero on page 0, leaving out everything except runes. At 9,685, the only way to get OE with that shift is to start with F. The rule in *Welcome* would have left that F alone.
+
+Could we put the 13 copies somewhere else? The checker keeps track of all possible placements as it works through the book. Once every original F has to sit out, the upper bound is 3,300 shifts. That leaves us one short. We don’t know how many more copies it would take or whether the result would make any sense.
+
+## December 15, 2026, the last S
+
+The earlier passage says *circumference*. The last page says *circumferences*. What does the plural do to those four trips around the alphabet?
+
+![Adding S adds 15. Changing three Cs to Fs takes 15 away. The altered plural sums to 116.](/images/cicada-3301/circumference.svg)
+
+That’s the same change from C to F used in the [key for the second koan](https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/MASTER_TRACKER.md). Could we have found it from the arithmetic alone?
+
+We used the four sections you can read straight off the page. They give us 129 distinct spellings. Only `CIRCUMFERENCE` and `YOURSELF` add up to a whole number of turns. Of those two, only `CIRCUMFERENCE` appears again with one more rune at the end.
+
+Suppose we want to cancel the extra 15 exactly by changing every occurrence of one letter in the original word. There are three ways.
+
+| Change | How much we lose | First five runes of the koan |
+|---|---|---|
+| All three Cs to Fs | 3 × 5 | A COAN |
+| All three Es to Ps | 3 × 5 | M COMN |
+| M to R | 1 × 15 | M COMN |
+
+C and K share a rune. Starting each key at its first letter gives us one readable title, *A Koan*. The title can’t tell us whether to keep the S. We haven’t got that far into the key yet.
+
+For that we can forget English altogether. If the key and the printed rune are the same, subtracting gives zero. That’s F. An original F would have stayed F on the page and the key would have waited. So if the page and key agree on any letter other than F, we’re stuck.
+
+I tried both ways of getting a printed F wherever the rules allowed it. Keep the S on the end of the key and **rune 25 is impossible**. Start anywhere on the key and the best we can do is 152 runes. Drop the S and the [known reading](https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/pages/page_14/README.md) checks out for all 319.
+
+I knew the answer going in. The coincidence gave me a way to guess the key. I can’t tell whether Cicada meant us to notice it.
+
+### Can we change direction halfway around?
+
+We put each of the 271 distinct spellings in the solved text around a circle. We added the three altered spellings above, each with and without the S. That gave us 277 possible keys.
+
+Pick a starting letter and a step size. After each letter you can go that far clockwise or counterclockwise, or stay put. We tried all four ways of giving the message and the key a plus or minus sign. An F could also pass through unchanged.
+
+We tested the longest word in each passage, taking the first one in a tie. Using the same 370,105-word list, we got exactly one match in each of two solved passages.
+
+| Passage | Key | Word we got back |
+|---|---|---|
+| Welcome | DIUINITY | INTELLIGENCE |
+| Second koan | FIRFUMFERENFE | CIRCUMFERENCE |
+
+None of the eight long unsolved sections gave us a match.
+
+Then we let the key jump to **any** of its letters at each step. Four sections failed on the longest word. Three more failed on the second. In the last section still standing, `BEHAUIARS` worked twice. It’s how the book spells *behaviors*. It failed on the third word.
+
+That rules out using one of those 277 keys throughout a section with fixed signs, provided those long words are in our list and we’ve allowed the right spellings. The nine-rune caption has two short words. This test tells us nothing about it.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -630,4 +699,13 @@ The [instar checker](/downloads/cicada-3301/instar-check.txt) uses just the tran
 
 ```sh
 python3 -B instar-check.txt
+```
+
+The [copied F checker](/downloads/cicada-3301/copied-f-check.txt) needs Python 3.10 or later, a C++17 compiler called `c++`, the transcription and the word list. It reconstructs the 13-copy example, checks every conflict it uses and computes the upper bounds.
+
+The [circumference checker](/downloads/cicada-3301/circumference-check.txt) uses the same two inputs and Python 3.10 or later. It checks the spellings, tries every starting letter of both keys and runs both ways of moving around a word.
+
+```sh
+python3 -B copied-f-check.txt
+python3 -B circumference-check.txt
 ```
