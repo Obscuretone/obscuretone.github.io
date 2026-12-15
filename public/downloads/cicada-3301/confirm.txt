@@ -1,0 +1,379 @@
+//! Independent forward scan of the middle stretch on relikd's input.
+//! Usage: confirm N LEN p40-53.txt p54-55.txt [plant]
+//! Every called group is checked against all earlier assignments from scratch.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type List = Vec<usize>;
+fn runes(s: &str) -> List {
+    s.chars()
+        .filter_map(|c| ABC.chars().position(|v| v == c))
+        .collect()
+}
+fn indices(count: usize) -> List {
+    let mut p = vec![2];
+    let mut x = 3;
+    while p.len() < count {
+        if p.iter().take_while(|&&d| d * d <= x).all(|d| x % d != 0) {
+            p.push(x)
+        }
+        x += 2;
+    }
+    p.into_iter().map(|p| p % 29).collect()
+}
+
+struct Chain {
+    items: Vec<(usize, usize)>,
+    values: List,
+}
+fn graph(a: &[usize], b: &[usize], p: &[usize], q: &[usize], omit: bool) -> Option<Vec<Chain>> {
+    let mut adj: [Vec<(usize, usize)>; 29] = std::array::from_fn(|_| vec![]);
+    let mut ban = [0u32; 29];
+    let mut k = 0;
+    for j in 0..a.len() {
+        if omit && j == 18 {
+            continue;
+        }
+        let s = p[k];
+        let t = q[k];
+        k += 1;
+        let d = (b[j] + 29 - a[j]) % 29;
+        adj[s].push((t, d));
+        adj[t].push((s, (29 - d) % 29));
+        ban[s] |= 1 << a[j];
+        ban[t] |= 1 << b[j]
+    }
+    let mut groups = vec![];
+    let mut seen = [99; 29];
+    for start in (0..29).rev() {
+        if seen[start] != 99 {
+            continue;
+        }
+        let mut items = vec![(start, 0)];
+        seen[start] = 0;
+        let mut current = 0;
+        while current < items.len() {
+            let (s, v) = items[current];
+            current += 1;
+            for &(t, d) in &adj[s] {
+                let target = (v + d) % 29;
+                if seen[t] == 99 {
+                    items.push((t, target));
+                    seen[t] = target
+                } else if seen[t] != target {
+                    return None;
+                }
+            }
+        }
+        let values = (0..29)
+            .filter(|&rotation| {
+                items
+                    .iter()
+                    .all(|&(j, v)| ban[j] >> ((v + rotation) % 29) & 1 == 0)
+            })
+            .collect();
+        groups.push(Chain { items, values });
+    }
+    groups.sort_by_key(|g| {
+        (
+            std::cmp::Reverse(g.items.len()),
+            g.items
+                .iter()
+                .map(|&(x, _)| if x == 0 { 29 } else { x })
+                .min()
+                .unwrap(),
+        )
+    });
+    Some(groups)
+}
+
+const ALL: u32 = (1 << 29) - 1;
+#[derive(Clone)]
+struct Test {
+    bad: [u32; 29],
+    f: usize,
+    impossible: bool,
+}
+struct Section {
+    segments: Vec<List>, // F-free strips in reading order
+    table: Vec<Vec<Test>>,
+    anchor: usize,
+}
+impl Section {
+    fn new(s: List) -> Self {
+        let segments: Vec<_> = s.split(|x| *x == 0).map(|r| r.to_vec()).collect();
+        let table = (1..=segments.len())
+            .map(|w| {
+                vec![
+                    Test {
+                        bad: [0; 29],
+                        f: 29,
+                        impossible: true
+                    };
+                    w
+                ]
+            })
+            .collect();
+        Self {
+            segments,
+            table,
+            anchor: usize::MAX,
+        }
+    }
+    fn set(&mut self, primes: &List, start: usize, rev: bool) {
+        if start == self.anchor {
+            return;
+        }
+        self.anchor = start;
+        let mut ordinary = 0;
+        for (row, run) in self.table.iter_mut().zip(&self.segments) {
+            for (used, cell) in row.iter_mut().enumerate() {
+                // used counts encrypted Fs, not copies. All intervening non-F
+                // positions consume a prime, even when the table is incomplete.
+                let done = ordinary + used;
+                cell.impossible = rev && start < done + run.len();
+                if cell.impossible {
+                    continue;
+                }
+                cell.bad.fill(0);
+                for (j, &letter) in run.iter().enumerate() {
+                    let i = if rev {
+                        start - (done + j + 1)
+                    } else {
+                        start + (done + j)
+                    };
+                    let slot = primes[i];
+                    cell.bad[slot] |= if letter < 29 {
+                        1 << letter
+                    } else {
+                        let mut ban = ALL;
+                        for allowed in [10, 24] {
+                            ban ^= 1 << ((letter - allowed) % 29)
+                        }
+                        ban
+                    };
+                }
+                let c = done + run.len();
+                cell.f = if rev {
+                    if start == c {
+                        29
+                    } else {
+                        primes[start - (c + 1)]
+                    }
+                } else {
+                    primes[start + c]
+                };
+            }
+            ordinary += run.len()
+        }
+    }
+    fn test(
+        &self,
+        min: usize,
+        max: usize,
+        mask: u32,
+        chosen: &[u32; 29],
+        shift: &[u32; 30],
+        g: &Chain,
+    ) -> u32 {
+        let mut live = 1u128;
+        let mut sets = [[0u32; 128]; 2];
+        sets[0][0] = mask;
+        let mut valid = 0;
+        let n = self.table.len() - 1;
+        for (i, row) in self.table.iter().enumerate() {
+            if live == 0 {
+                return 0;
+            }
+            let now = i % 2;
+            let after = 1 - now;
+            let mut updated = 0u128;
+            while live != 0 {
+                let u = live.trailing_zeros() as usize;
+                live &= live - 1;
+                let mut viable = sets[now][u];
+                sets[now][u] = 0;
+                let w = &row[u];
+                if w.impossible {
+                    continue;
+                }
+                let mut fail = 0;
+                for j in 0..29 {
+                    fail |= chosen[j] & w.bad[j]
+                }
+                if fail != 0 {
+                    continue;
+                }
+                for &(r, d) in &g.items {
+                    // A rotation t chooses shift t+d. Test bit t against this slot.
+                    let m = w.bad[r] as u64;
+                    viable &= !(((m | (m << 29)) >> d) as u32);
+                }
+                if viable == 0 {
+                    continue;
+                }
+                let copied = i - u;
+                if i == n {
+                    if copied >= min && copied <= max {
+                        valid |= viable
+                    }
+                    continue;
+                }
+                if copied < max {
+                    sets[after][u] |= viable;
+                    updated |= 1u128 << u
+                }
+                let active = viable & !shift[w.f];
+                if active != 0 && n - u - 1 >= min {
+                    sets[after][u + 1] |= active;
+                    updated |= 1u128 << (u + 1)
+                }
+            }
+            live = updated;
+        }
+        valid
+    }
+}
+struct Setting<'a> {
+    pre: &'a Section,
+    mid: &'a Section,
+    tail: &'a Section,
+    x: usize,
+    y: usize,
+    need: usize,
+    n: usize,
+    len: usize,
+}
+fn visit(
+    cfg: &Setting,
+    groups: &[Chain],
+    chosen: &mut [u32; 29],
+    depth: usize,
+    counts: &mut [usize; 30],
+) {
+    counts[depth] += 1;
+    let Some((g, rest)) = groups.split_first() else {
+        let z = chosen.map(|m| m.trailing_zeros());
+        if z[0] == 0 || cfg.x < 181 {
+            println!("hit h={} k={} advance={} key {z:?}", cfg.x, cfg.y, cfg.len)
+        }
+        return;
+    };
+    let mut shift = [0u32; 30];
+    shift[29] = ALL;
+    for j in 0..29 {
+        if chosen[j] == 1 {
+            shift[j] = ALL
+        }
+    }
+    for &(r, d) in &g.items {
+        shift[r] = 1 << ((29 - d) % 29)
+    }
+    let mut v = g.values.iter().fold(0u32, |m, &z| m | (1 << z));
+    for (sec, mi, ma) in [
+        (
+            cfg.pre,
+            171usize.saturating_sub(cfg.x),
+            4.min(cfg.n + 170 - cfg.x),
+        ),
+        (cfg.tail, 0, cfg.tail.segments.len() - 1),
+        (cfg.mid, cfg.need, cfg.need),
+    ] {
+        v = sec.test(mi, ma, v, chosen, &shift, g);
+        if v == 0 {
+            return;
+        }
+    }
+    while v != 0 {
+        let z = v.trailing_zeros() as usize;
+        v &= v - 1;
+        for &(j, d) in &g.items {
+            chosen[j] = 1 << ((z + d) % 29)
+        }
+        visit(cfg, rest, chosen, depth + 1, counts);
+    }
+    for &(j, _) in &g.items {
+        chosen[j] = 0
+    }
+}
+fn main() {
+    let mut args = std::env::args().skip(1).collect::<Vec<_>>();
+    let n: usize = args[0].parse().unwrap();
+    let len: usize = args[1].parse().unwrap();
+    let plant = args.last().unwrap() == "plant";
+    if plant {
+        args.pop();
+    }
+    assert_eq!(args.len(), 4);
+    let mut t = args[2..]
+        .iter()
+        .flat_map(|s| runes(&fs::read_to_string(s).unwrap()))
+        .collect::<List>();
+    assert_eq!(t.len(), 3316);
+    let p = indices(n + 5000);
+    let (first, second) = (171, 2882);
+    assert!((12..=16).contains(&len));
+    if plant {
+        assert!(len <= 14)
+    }
+    let sites = [
+        136, 306, 1211, 1332, 1355, 1446, 1886, 2007, 2162, 2311, 2525, 2593, 2614, 3008, 3130,
+    ];
+    let planted = [16, 2, 22, 3, 22, 10, 7, 17, 2, 1, 5, 28, 24, 24, 25];
+    for (i, &pos) in sites.iter().enumerate() {
+        if plant {
+            // Starting from the original witness's letters at the 15 sites,
+            // add the difference between the desired and old plaintext.
+            let z = (t[pos] + 29 - planted[i]) % 29;
+            let mut want = if i % 2 == 0 { 24 } else { 10 };
+            if (z + want) % 29 == 0 {
+                want = 34 - want
+            }
+            t[pos] = (z + want) % 29;
+        }
+        assert_ne!(t[pos], 0);
+        t[pos] += 29
+    }
+    let a = &t[first..first + len];
+    let b = &t[second..second + len];
+
+    for i in 0..len {
+        assert!(a[i] != 0 || b[i] != 0)
+    }
+    let mut pre = Section::new(t[..first].iter().rev().copied().collect());
+    let mut mid = Section::new(t[first + len..second].to_vec());
+    let width = mid.segments.len();
+    assert_eq!(width, 116);
+    let mut tails: Vec<_> = (0..width)
+        .map(|_| Section::new(t[second + len..].to_vec()))
+        .collect();
+    let mut counts = [0usize; 30];
+    let mut layouts = 0;
+    for x in first - 4..first + n {
+        pre.set(&p, x, true);
+        mid.set(&p, x + len, false);
+        if x % 512 == 0 {
+            println!("progress x={x} layouts={layouts} graphs={}", counts[0])
+        }
+        for need in (0..width).rev() {
+            let y = x + second - first - need;
+            layouts += 1;
+            let Some(g) = graph(a, b, &p[x..], &p[y..], false) else {
+                continue;
+            };
+            let tail = &mut tails[y % width];
+            tail.set(&p, y + len, false);
+            let cfg = Setting {
+                pre: &pre,
+                mid: &mid,
+                tail,
+                x,
+                y,
+                need,
+                n,
+                len,
+            };
+            visit(&cfg, &g, &mut [0; 29], 0, &mut counts);
+        }
+    }
+    println!("n={n} len={len} layouts={layouts} counts={counts:?}");
+}

@@ -1,0 +1,487 @@
+//! Equal opening runes on pages 40 and 53. Allow copies only of plain F.
+//! Require A or I at the 15 one-rune words. Run beside liber_primus_master.txt.
+//! Usage: between LOWER UPPER LENGTH [plant]   (inclusive prime indices)
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const ALL: u32 = (1 << 29) - 1;
+type Key = [u8; 29];
+const FREE: u8 = 255;
+#[derive(Clone)]
+struct Graph {
+    group: Key,
+    delta: Key,
+    allow: [u32; 29],
+    order: Vec<u8>,
+}
+// At an active pair, L+z[a] = R+z[b]. Translate the group containing b
+// to merge it into a. Reject a nonzero translation within one group.
+fn combine(l: &[u8], r: &[u8], left: &[u8], right: &[u8], pause: bool) -> Option<Graph> {
+    let mut g: [u8; 29] = std::array::from_fn(|i| i as u8);
+    let mut delta = [0u8; 29];
+    let mut j = 0;
+    for i in 0..l.len() {
+        if i == 18 && pause {
+            continue;
+        }
+        let (a, b) = (left[j] as usize, right[j] as usize);
+        j += 1;
+        let (ga, gb) = (g[a], g[b]);
+        let shift = (l[i] + delta[a] + 58 - r[i] - delta[b]) % 29;
+        if ga == gb {
+            if shift != 0 {
+                return None;
+            }
+        } else {
+            for k in 0..29 {
+                if g[k] == gb {
+                    g[k] = ga;
+                    delta[k] = (delta[k] + shift) % 29
+                }
+            }
+        }
+    }
+
+    let mut size = [0; 29];
+    let mut allow = [ALL; 29];
+    for r in 1..29 {
+        size[g[r] as usize] += 1
+    }
+    j = 0;
+    for i in 0..l.len() {
+        if i == 18 && pause {
+            continue;
+        }
+        let a = left[j] as usize;
+        j += 1;
+        // T is subtracted from C+delta. Plain F would require T=C+delta.
+        allow[g[a] as usize] &= !(1 << ((l[i] + delta[a]) % 29));
+    }
+    let mut order: W = (0..29u8).filter(|&v| size[v as usize] > 0).collect();
+    order.sort_by_key(|&v| {
+        (
+            std::cmp::Reverse(size[v as usize]),
+            (1..29).find(|&i| g[i] == v).unwrap(),
+        )
+    });
+    order.push(0);
+    Some(Graph {
+        group: g,
+        delta,
+        allow,
+        order,
+    })
+}
+
+#[derive(Clone)]
+struct Cell {
+    // A mask of allowed shifts per prime remainder for this run without F.
+    ok: [u32; 29],
+    // Slot at the following printed F. 29 means no prime remains.
+    next: usize,
+}
+struct Grid {
+    anchor: usize,
+    rows: Vec<Vec<Cell>>,
+}
+impl Grid {
+    fn new(v: &[u8]) -> Self {
+        let n = v.iter().filter(|&&c| c == 0).count();
+        let rows = (0..=n)
+            .map(|i| {
+                vec![
+                    Cell {
+                        ok: [ALL; 29],
+                        next: 29
+                    };
+                    i + 1
+                ]
+            })
+            .collect();
+        Self {
+            anchor: usize::MAX,
+            rows,
+        }
+    }
+    fn fill(&mut self, x: &[u8], ps: &[u8], anchor: usize, reverse: bool) {
+        if self.anchor == anchor {
+            return;
+        }
+        self.anchor = anchor;
+        let mut offset = 0;
+        for (b, run) in x.split(|&c| c == 0).enumerate() {
+            // The run begins at offset after b earlier printed Fs.
+            // Every j in 0..=b represents j copies among those Fs.
+            for (j, row) in self.rows[b].iter_mut().enumerate() {
+                let consumed = offset - j;
+                row.ok = [ALL; 29];
+                if reverse && anchor < consumed + run.len() {
+                    row.ok.fill(0);
+                    row.next = 29;
+                    continue;
+                }
+                let base = if reverse {
+                    anchor - consumed
+                } else {
+                    anchor + consumed
+                };
+                for (i, &c) in run.iter().enumerate() {
+                    let r = ps[if reverse { base - 1 - i } else { base + i }] as usize;
+                    if c < 29 {
+                        row.ok[r] &= !(1 << c)
+                    } else {
+                        row.ok[r] &= (1 << ((c - 24) % 29)) | (1 << ((c - 10) % 29))
+                    }
+                }
+                row.next = if reverse {
+                    if base == run.len() {
+                        29
+                    } else {
+                        ps[base - 1 - run.len()] as usize
+                    }
+                } else {
+                    ps[base + run.len()] as usize
+                };
+            }
+            offset += run.len() + 1
+        }
+    }
+    fn size(&self) -> usize {
+        self.rows.len() * (self.rows.len() + 1) / 2
+    }
+}
+struct Group {
+    slots: Vec<(usize, u32)>,
+    options: u32,
+}
+fn groups(g: &Graph) -> Vec<Group> {
+    g.order
+        .iter()
+        .map(|&id| Group {
+            slots: (0..29)
+                .filter(|&i| g.group[i] == id)
+                .map(|i| (i, g.delta[i] as u32))
+                .collect(),
+            options: g.allow[id as usize],
+        })
+        .collect()
+}
+struct Span<'a> {
+    grid: &'a Grid,
+    min: usize,
+    max: usize,
+    offset: usize,
+}
+impl Span<'_> {
+    fn check(
+        &self,
+        seed: u32,
+        group: &Group,
+        active: &[u32; 30],
+        prior: &[u32],
+        bit: u32,
+        save: &mut [u32],
+    ) -> u32 {
+        if seed == 0 {
+            return 0;
+        }
+        let mut row = [0u32; 128];
+        row[0] = seed;
+        let (mut lo, mut hi) = (0, 0);
+        let mut start = self.offset;
+        let n = self.grid.rows.len() - 1;
+        for (b, cells) in self.grid.rows.iter().enumerate() {
+            let mut carry = 0;
+            for j in lo..=hi {
+                let id = start + j;
+                let cell = &cells[j];
+                let mut mask = row[j];
+                // For a reachable child state the parent must have reached
+                // this same cell. Its bit certifies all preceding groups on
+                // the whole run. Older records at unreachable cells are inert.
+                if mask != 0 && (bit == 0 || prior[id] & bit != 0) {
+                    for &(r, d) in &group.slots {
+                        let z = cell.ok[r];
+                        mask &= (z << d) | (z >> (29 - d));
+                    }
+                } else {
+                    mask = 0
+                }
+                save[id] = mask;
+                if b == n {
+                    row[j] = mask
+                } else {
+                    row[j] = carry | (mask & active[cell.next]);
+                    carry = mask
+                }
+            }
+            if b == n {
+                return row[lo..=hi].iter().fold(0, |v, &x| v | x);
+            }
+            if hi < self.max {
+                hi += 1;
+                row[hi] = carry
+            }
+            lo = lo.max(self.min.saturating_sub(n - 1 - b));
+            while lo <= hi && row[lo] == 0 {
+                lo += 1
+            }
+            if lo > hi {
+                return 0;
+            }
+            while row[hi] == 0 {
+                hi -= 1
+            }
+            start += cells.len()
+        }
+        unreachable!()
+    }
+}
+struct Problem<'a> {
+    spans: [Span<'a>; 3],
+    h: usize,
+    k: usize,
+    len: usize,
+    groups: Vec<Group>,
+}
+#[derive(Default)]
+struct Stats {
+    graphs: usize,
+    calls: [u64; 30],
+    hits: u64,
+}
+fn search(
+    problem: &Problem,
+    depth: usize,
+    fixed: &mut Key,
+    stats: &mut Stats,
+    prior: &[u32],
+    bit: u32,
+    cache: &mut [Vec<u32>],
+) {
+    stats.calls[depth] += 1;
+    if depth == problem.groups.len() {
+        stats.hits += 1;
+        if fixed[0] == 0 || problem.h < 181 {
+            println!(
+                "hit h={} k={} advance={} key {fixed:?}",
+                problem.h, problem.k, problem.len
+            )
+        }
+        return;
+    }
+    let g = &problem.groups[depth];
+    let mut active = [0u32; 30];
+    for i in 0..29 {
+        if fixed[i] != 0 {
+            active[i] = ALL
+        }
+    }
+    for &(i, d) in &g.slots {
+        active[i] &= !(1 << d)
+    }
+    let (save, rest) = cache.split_first_mut().unwrap();
+    let mut v = g.options;
+    for span in &problem.spans {
+        v = span.check(v, g, &active, prior, bit, save);
+        if v == 0 {
+            return;
+        }
+    }
+    while v != 0 {
+        let t = v.trailing_zeros();
+        v &= v - 1;
+        for &(i, d) in &g.slots {
+            fixed[i] = ((t + 29 - d) % 29) as u8
+        }
+        search(problem, depth + 1, fixed, stats, save, 1 << t, rest);
+    }
+    for &(i, _) in &g.slots {
+        fixed[i] = FREE
+    }
+}
+
+fn main() {
+    let args: Vec<_> = std::env::args().collect();
+    let lower: usize = args[1].parse().unwrap();
+    let upper: usize = args[2].parse().unwrap();
+    let len: usize = args[3].parse().unwrap();
+    assert!(lower <= upper && (12..=17).contains(&len));
+    let n = upper + 1;
+    let ps: W = primes(n + 5000).iter().map(|p| (p % 29) as u8).collect();
+    let all = parts();
+    let mut flat: W = all[15].iter().flatten().copied().collect();
+    let (a, b) = (171, 2882);
+    assert_eq!(flat.len(), 3316);
+    let plant = std::env::args().nth(4).as_deref() == Some("plant");
+    let mut pos = 0;
+    let mut count = 0;
+    for word in &all[15] {
+        if word.len() == 1 {
+            assert_ne!(flat[pos], 0);
+            assert!(!(a..a + len).contains(&pos) && !(b..b + len).contains(&pos));
+            if plant {
+                // The earlier 14-rune example at prime 11. Change only singletons
+                // to encrypt A or I. Keep the original F positions and copy choices.
+                const Z: [u8; 29] = [
+                    0, 0, 0, 24, 4, 1, 17, 6, 2, 6, 13, 21, 13, 1, 25, 6, 22, 0, 26, 28, 0, 4, 26,
+                    0, 7, 10, 4, 16, 20,
+                ];
+
+                let copied = [
+                    44, 257, 286, 412, 428, 461, 472, 568, 659, 666, 692, 711, 716, 755, 799, 802,
+                    805, 871, 948, 1018, 1025, 1163, 1176, 1204, 1296, 1338, 1498, 1559, 1601,
+                    1687, 1721, 1805, 1921, 1927, 1984, 2000, 2065, 2130, 2153, 2185, 2285, 2330,
+                    2349, 2401, 2407, 2411, 2441, 2477, 2531, 2662, 2819, 2995, 3049, 3073, 3203,
+                    3265, 3281,
+                ];
+                let j = 4 + pos - copied.partition_point(|&x| x < pos);
+                let shift = Z[ps[j] as usize];
+                let mut letters = [24, 10];
+                if count % 2 == 1 {
+                    letters.reverse()
+                }
+                flat[pos] = letters
+                    .into_iter()
+                    .map(|x| (x + shift) % 29)
+                    .find(|&x| x != 0)
+                    .unwrap();
+            }
+            count += 1;
+            flat[pos] += 29;
+        }
+        pos += word.len()
+    }
+    assert_eq!(count, 15);
+    println!("A/I words={count} planted={plant}");
+    let l = &flat[a..a + len];
+    let r = &flat[b..b + len];
+    for i in 0..len {
+        assert_eq!(l[i] == 0 && r[i] == 0, i == 18)
+    }
+    let pre: W = flat[..a].iter().rev().copied().collect();
+    let middle = &flat[a + len..b];
+    let post = &flat[b + len..];
+    assert_eq!(pre.iter().filter(|&&x| x == 0).count(), 4);
+    let mid_f = middle.iter().filter(|&&x| x == 0).count();
+    let tail_f = post.iter().filter(|&&x| x == 0).count();
+    println!("len={len} middle={mid_f} post={tail_f}");
+
+    let backwards: W = middle.iter().rev().copied().collect();
+    let mut pre_cache: Vec<_> = (0..=mid_f).map(|_| Grid::new(&pre)).collect();
+    let mut end = Grid::new(post);
+    let mut mid = Grid::new(&backwards);
+    let o1 = pre_cache[0].size();
+    let o2 = o1 + end.size();
+    let mut scratch = vec![vec![0u32; o2 + mid.size()]; 29];
+    let mut stats = Stats::default();
+    let mut layouts = 0usize;
+    for k in lower + b - 4 - mid_f..n + b {
+        if k % 512 == 0 {
+            println!(
+                "progress k={k} layouts={layouts} graphs={} hits={}",
+                stats.graphs, stats.hits
+            )
+        }
+        end.fill(post, &ps, k + len, false);
+        mid.fill(&backwards, &ps, k, true);
+        for need in 0..=mid_f {
+            if k + need < lower + b - 4 || k + need >= n + b {
+                continue;
+            }
+            let h = k + need + a - b;
+            layouts += 1;
+            let Some(gr) = combine(l, r, &ps[h..], &ps[k..], false) else {
+                continue;
+            };
+            stats.graphs += 1;
+            let head = &mut pre_cache[h % (mid_f + 1)];
+            head.fill(&pre, &ps, h, true);
+            let problem = Problem {
+                h,
+                k,
+                len,
+                groups: groups(&gr),
+                spans: [
+                    Span {
+                        grid: head,
+                        min: (lower + a).saturating_sub(h),
+                        max: 4.min(upper + a - h),
+                        offset: 0,
+                    },
+                    Span {
+                        grid: &end,
+                        min: 0,
+                        max: tail_f,
+                        offset: o1,
+                    },
+                    Span {
+                        grid: &mid,
+                        min: need,
+                        max: need,
+                        offset: o2,
+                    },
+                ],
+            };
+            search(
+                &problem,
+                0,
+                &mut [FREE; 29],
+                &mut stats,
+                &[],
+                0,
+                &mut scratch,
+            )
+        }
+    }
+    assert_eq!(layouts, (upper - lower + 5) * (mid_f + 1));
+    println!(
+        "range={lower}..={upper} layouts={layouts} graphs={} counts={:?} hits={}",
+        stats.graphs, stats.calls, stats.hits
+    )
+}

@@ -1,0 +1,103 @@
+//! EVERY PILGRIM TO, anchored at index 3561. Run beside liber_primus_master.txt.
+//! Unknown shifts may independently vary at each occurrence.
+//! Reports the last possible step on each side for each value of slot 15.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type List = Vec<usize>;
+fn runes(s: &str) -> List {
+    s.chars()
+        .filter_map(|c| ABC.chars().position(|v| v == c))
+        .collect()
+}
+fn indices(count: usize) -> List {
+    let mut p = vec![2];
+    let mut x = 3;
+    while p.len() < count {
+        if p.iter().take_while(|&&d| d * d <= x).all(|d| x % d != 0) {
+            p.push(x)
+        }
+        x += 2;
+    }
+    p.into_iter().map(|p| p % 29).collect()
+}
+type Forbidden = [usize; 29];
+
+fn scan(c: &List, ps: &List, z: &Forbidden, start: usize, dir: isize, left: bool) -> usize {
+    let mut live = vec![start];
+    for (i, &x) in c.iter().enumerate() {
+        let mut next = vec![];
+        let mut blocks = vec![];
+        for &j in &live {
+            if x == 0 {
+                next.push(j)
+            }
+            let idx = if dir < 0 { j - 1 } else { j };
+            let slot = ps[idx];
+            if x != z[slot] {
+                next.push((j as isize + dir) as usize)
+            } else {
+                blocks.push((idx, slot, z[slot]))
+            }
+        }
+        next.sort();
+        next.dedup();
+        if next.is_empty() {
+            if left && z[15] == 23 {
+                println!(
+                    "prefix stops at position {} printed={x} (prime index,slot,shift)={blocks:?}",
+                    170 - i
+                )
+            }
+            return i;
+        }
+        live = next;
+    }
+    c.len()
+}
+fn main() {
+    let raw = fs::read_to_string("liber_primus_master.txt").unwrap();
+    let c = runes(
+        raw.split_once("\n\n")
+            .unwrap()
+            .1
+            .split('$')
+            .nth(15)
+            .unwrap(),
+    );
+    assert_eq!(c.len(), 3316);
+    let p = indices(7500);
+    let mut z = [99; 29];
+    let word = [18, 1, 18, 4, 26, 13, 10, 20, 6, 4, 10, 19, 16, 3];
+    for j in 0..14 {
+        let slot = p[3561 + j];
+        let v = (c[171 + j] + 29 - word[j]) % 29;
+        assert!(z[slot] == 99 || z[slot] == v);
+        println!(
+            "column={} letter={} printed={} prime_index={} slot={slot} shift={v}",
+            j + 1,
+            word[j],
+            c[171 + j],
+            3561 + j
+        );
+        z[slot] = v
+    }
+    assert_eq!(z[15], 99);
+    let before = c[..171].iter().rev().copied().collect();
+    let after = c[185..].to_vec();
+    let mut a = vec![];
+    let mut b = vec![];
+    for t in 0..29 {
+        z[15] = t;
+        let x = scan(&before, &p, &z, 3561, -1, true);
+        let y = scan(&after, &p, &z, 3575, 1, false);
+        println!("shift={t} before={x}/171 after={y}/3131");
+        if x == 171 {
+            a.push(t)
+        }
+        if y == 3131 {
+            b.push(t)
+        }
+    }
+    println!("before={a:?} after={b:?}");
+    assert!(a.iter().all(|v| !b.contains(v)))
+}
