@@ -1,0 +1,178 @@
+"""Can arbitrary rearrangements inside printed lines pass all 83 tests?
+Python 3.10+, standard library only. Use normal mode with assertions enabled.
+Place liber_primus_master.txt beside this file, then run
+    python3 -B line-permutation-check.txt
+Input https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+
+This constructs counterexamples, not a proposed reading. No external calls.
+All three keys begin at their first shift and run continuously through
+pages 0-55. Retain printed slots, including word breaks. Permute runes
+only within one printed line, then subtract shifts modulo 29. If using
+the copy rule, every plaintext F must copy as F and consume no shift.
+A ciphertext F can also be the encryption of a different rune.
+"""
+import hashlib
+import re
+from collections import Counter
+from math import isqrt
+from pathlib import Path
+
+assert __debug__, "Run without -O"
+abc = 'ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+data = Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+assert hashlib.sha256(data).hexdigest() == 'df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+text = '$'.join(data.decode().split('\n\n',1)[1].split('$')[7:16])
+words = re.findall('['+abc+']+', re.sub(r'[%/\s]', '', text))
+runes = []
+singles = set()
+for word in words:
+    if len(word) == 1:
+        singles.add(len(runes))
+    runes.extend(map(abc.index, word))
+lines = []
+a = 0
+for line in re.split('[/%$]',text):
+    v = [abc.index(c) for c in line if c in abc]
+    if v:
+        b = a + len(v)
+        assert runes[a:b] == v
+        lines.append(range(a,b))
+        a = b
+assert (a,len(words),len(lines),len(singles)) == (12956,2896,594,83)
+assert (abc[0],abc[10],abc[24]) == ('ᚠ','ᛁ','ᚪ')
+
+def prime_key(n):
+    primes = []
+    for v in range(2,160001):
+        if all(v%p for p in range(2,isqrt(v)+1)):
+            primes.append(v)
+            if len(primes) == n:
+                return [(p-1)%29 for p in primes]
+    raise AssertionError("Insufficient prime range")
+
+def lower_bound(key):
+    # At slot i, a total of d earlier copies requires a source equal
+    # to (10 or 24) + K[i-d]. Ignore all competing demands on the line,
+    # including where copies could actually go. This can only help.
+    # The total d cannot decrease. By induction any legal reading has
+    # at least the greedy total at every successive one-rune slot.
+    d = 0
+    for line in lines:
+        available = {runes[i] for i in line}
+        for i in line:
+            if i in singles:
+                while not any((v+key[(i-d)%len(key)])%29 in available for v in (10,24)):
+                    d += 1
+                    assert d <= i
+    return d
+
+def find_order(line, previous, pause, key):
+    # A certificate specifies which lines have one copied F. Try each
+    # possible location on that line. Match each output to one source.
+    choices = [j for j in line if j not in singles] if pause else [None]
+    for copied in choices:
+        candidates = {}
+        for i in line:
+            if i == copied:
+                options = [j for j in line if runes[j] == 0]
+            else:
+                skipped = previous + int(pause and i > copied)
+                k = key[(i-skipped)%len(key)]
+                allowed = (10,24) if i in singles else range(1,29)
+                options = [j for j in line if (runes[j]-k)%29 in allowed]
+            if not options:
+                break
+            candidates[i] = sorted(options, key=lambda j:abs(i-j))
+        if len(candidates) != len(line):
+            continue
+        assigned = {i:i for i in line if i in candidates[i]}
+        def place(i, seen):
+            for j in candidates[i]:
+                if j not in assigned:
+                    assigned[j] = i
+                    return True
+            for j in candidates[i]:
+                if j not in seen:
+                    seen.add(j)
+                    if place(assigned[j],seen):
+                        assigned[j] = i
+                        return True
+            return False
+        todo = sorted(set(line)-set(assigned),key=lambda i:(len(candidates[i]),i))
+        if all(place(i,set()) for i in todo):
+            order = {i:j for j,i in assigned.items()}
+            if sorted(order.values()) == list(line):
+                return [order[i] for i in line], copied
+    raise AssertionError(line)
+
+def verify(label,key,certificate):
+    # Zero-based starts of lines that each contain exactly one pause
+    # in this construction. Other ways to reach the bound can exist.
+    assert certificate <= {row.start for row in lines}
+    assert len(certificate) == lower_bound(key)
+    route = []
+    copies = set()
+    for line in lines:
+        order,pos = find_order(line,len(copies),line.start in certificate,key)
+        assert sorted(order) == list(line)
+        route.extend(order)
+        if pos is not None:
+            copies.add(pos)
+    assert len(copies) == len(certificate)
+    plain = []
+    k = 0
+    for i,j in enumerate(route):
+        if i in copies:
+            assert runes[j] == 0
+            plain.append(0)
+        else:
+            v = (runes[j]-key[k%len(key)])%29
+            assert v != 0
+            plain.append(v)
+            k += 1
+    assert all(plain[i] in (10,24) for i in singles)
+    # Re-encrypt from the candidate alone. Do not consult the pause list.
+    back = [None]*len(runes)
+    k = 0
+    for i,p in enumerate(plain):
+        if p == 0:
+            back[route[i]] = 0
+        else:
+            back[route[i]] = (p+key[k%len(key)])%29
+            k += 1
+    assert back == runes
+    assert sum(v==0 for v in plain)==lower_bound(key)
+    print(label, 'minimum copies',len(copies),'one-rune slots',len(singles),
+          'restored',len(back),'runes')
+    print('  A and I counts', Counter(abc[plain[i]] for i in sorted(singles)))
+    print('  First 32 runes', ''.join(abc[v] for v in plain[:32]))
+    letters = 'F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+    head = []
+    offset = 0
+    for word in words[:4]:
+        head.append(''.join(letters[v] for v in plain[offset:offset+len(word)]))
+        offset += len(word)
+    print('  First four words', ' '.join(head))
+    print('  Positions retaining the same rune', sum(runes[i]==runes[j] for i,j in enumerate(route)))
+    if label == 'DIVINITY':
+        print('  Line starting at 173', *runes[173:196])
+        print('  Reordered', *(runes[j] for j in route[173:196]))
+        assert list(sorted(i for i in copies if i<=176)) == [173]
+        assert route[173] == 177 and route[176] == 185
+        assert (runes[177],runes[185],plain[176]) == (0,7,10)
+    print('  Permuted stream SHA-256',hashlib.sha256(bytes(runes[k] for k in route)).hexdigest())
+    return route,plain
+
+examples = [
+    ('DIVINITY', [23,10,1,10,9,10,16,26],
+     {173,1230,1686,2105,2374,3218,3695,4120,4347,5698,6547,6923,6948,
+      7100,7261,8070,8458,8525,9380,9445,9538,10985,11053,12556,12622,12705}),
+    ('FIRFUMFERENFE', [0,10,4,0,1,19,0,18,4,18,9,0,18],
+     {1010,1230,2105,3650,3672,3695,3740,3984,7459,12705}),
+    ('Prime minus one', prime_key(len(runes)),
+     {643,1272,3218,3853,5698,6923,6948,8525,9229,9538,9941,
+      11503,11622,11799,11914,12206,12229,12556,12622,12705})
+]
+if __name__ == '__main__':
+    for label, key, certificate in examples:
+        verify(label,key,certificate)

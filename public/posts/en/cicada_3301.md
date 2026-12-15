@@ -63,17 +63,48 @@ None of the 932,832 settings made all 83 one-rune words A or I. The same program
 
 That still leaves room for a different key, a rule that starts over on each page, or a completely different interpretation of the parable. I’ll add dated updates here as we get results worth checking.
 
+## December 15, 2026, later that morning
+
+We got all 83 one-rune words to read as A or I. Here are the first four words of the result.
+
+```text
+SIAXOETIAJ JHNINGT THUTHAE EAINGOE
+```
+
+To try reading the book from the outside in, Codex took the first and last runes of each word or line, then the next pair, and so on. That worked on examples scrambled that way. Nothing readable came out of the book.
+
+Then we let the program rearrange each of the 594 lines however it liked. Every rune had to stay on its own line. The spaces stayed put. Each key started at the beginning and ran straight through pages 0 to 55. We used the F rule from the solved passages. A plaintext F gets copied unchanged and the key stays where it was. Call that a pause.
+
+With `FIRFUMFERENFE`, the program needed just **10 pauses** to produce the nonsense above. It left 12,097 of the 12,956 rune positions unchanged. All 83 one-rune words passed, and reversing the procedure restored the source exactly.
+
+The minimum was **26 pauses** with `DIVINITY` and **20** with the prime-minus-one rule. Each key got its own rearrangement.
+
+### Why even one pause matters
+
+Take `DIVINITY`. The first one-rune word is at position 176, counting from zero. With no pauses, the key has come back to D, a shift of 23. To get A or I, we’d need a rune worth 18 or 4. Neither appears anywhere on that line.
+
+Pause once before that word and the key is still on Y, a shift of 26. Now a 7 will give us I. There’s one nine places to the right.
+
+![Two swaps in one line put F at position 173 and the rune worth 7 at position 176, which now decodes to I.](/images/cicada-3301/first-pause.svg)
+
+We can put a lower limit on the number of pauses without picking a single rearrangement. At each one-rune word, ask whether any rune on that line could work. If none can, increase the pause count until one can. The count can never go down. We’re even letting two words claim the same rune for now.
+
+The [line checker](/downloads/cicada-3301/line-permutation-check.txt) then builds an actual rearrangement for each key, using each rune exactly once. All three reach their lower limits. A separate check worked backwards from the last line using [relikd’s transcription](https://github.com/relikd/LiberPrayground/tree/main/pages) and got the same numbers.
+
+The program picked the swaps after seeing where the one-rune words were. The test I care about now is whether a rule picked on one part of the book can predict a passage we held back.
+
 ## Run the checks
 
-Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt) and [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
+Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt) and [line checker](/downloads/cicada-3301/line-permutation-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
 
 ```sh
 python3 -B parable-check.txt
 python3 -B gap-period-verifier.txt
 python3 -B circle-verifier.txt
+python3 -B line-permutation-check.txt
 ```
 
-Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The last one checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
+Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The third checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
 
 ```sh
 python3 -B circle-verifier.txt --full
