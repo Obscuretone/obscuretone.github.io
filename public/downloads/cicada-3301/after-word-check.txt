@@ -1,0 +1,132 @@
+"""Two keys after one-rune words? Python 3.10+ standard library. No network.
+Save the two inputs beside this program, then run python3 -B after-word-check.txt
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+This check is conditional on an explicit finite word list. A match in the
+list is not a proposed reading. Both sections and words are indexed from 0.
+"""
+import hashlib, itertools, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    w=words(11)
+    selected=[(i,a,b) for i,(a,b) in enumerate(zip(w,w[1:])) if len(a)==1 and len(b)>=7]
+    assert [j for j,_,_ in selected]==[89,125,147,239,265]
+    out=[]
+    for i,(j,a,b) in enumerate(selected):
+        print(i+1,'word',j,a,b)
+        out.append(tuple(abc.index(x) for x in b))
+    assert [len(v) for v in out]==[8,7,8,8,7]
+    # The sole extra spelling at these lengths, as printed in a solved passage.
+    extra=tuple(abc.index(x) for x in words(4)[22])
+    assert ''.join(names[x] for x in extra)=='BELEIUE'
+    return out,extra
+def dictionary(extra):
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={7:{extra},8:set()}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>24:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=8:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(t)
+    assert (len(pool[7]),len(pool[8]))==(69416,84602)
+    print('Distinct seven and eight rune spellings',len(pool[7]),len(pool[8]),flush=True)
+    return pool
+def readings(w,pool):
+    # Printed F may instead be a verbatim copy. Delete the matching
+    # plaintext F at the same position and consume no shift there.
+    yield w,pool[len(w)]
+    assert w.count(0)<=1
+    if 0 in w:
+        i=w.index(0)
+        yield w[:i]+w[i+1:],{v[:i]+v[i+1:] for v in pool[len(w)] if v[i]==0}
+def compare(left,right,complete=False):
+    # For a common multiplier d and the same arbitrary shift vector,
+    # y_right - y_left = d*(c_right - c_left) at every shared position.
+    x,p=left;y,q=right
+    k=min(len(x),len(y))
+    if len(x)>k:p={w[:k] for w in p}
+    if len(y)>k:q={w[:k] for w in q}
+    if len(p)>len(q):
+        p,q=q,p;x,y=y,x
+    hits={}
+    for d in range(1,29):
+        diff=[d*(b-a)%29 for a,b in zip(x,y)]
+        for u in p:
+            v=tuple((a+b)%29 for a,b in zip(u,diff))
+            if v in q:
+                hits.setdefault(d,[]).append((u,v))
+                if not complete:break
+    return hits
+def all_pairs(words,pool):
+    data=[list(readings(w,pool)) for w in words]
+    edges={}
+    for i,j in itertools.combinations(range(5),2):
+        possible={}
+        for a,b in itertools.product(data[i],data[j]):
+            possible.update(compare(a,b,complete=(i,j)==(2,3)))
+        if (i,j)==(2,3):
+            assert {d:len(p) for d,p in possible.items()}=={10:1,19:1}
+        edges[i,j]=set(possible)
+        print('Words',i+1,j+1,'multipliers',sorted(possible))
+    return edges
+def can_fit(group,edges):
+    allowed=set(range(1,29))
+    for ij in itertools.combinations(sorted(group),2):allowed&=edges[ij]
+    return bool(allowed)
+def main():
+    if not __debug__:raise RuntimeError('Run without -O.')
+    words,extra=load()
+    pool=dictionary(extra)
+    # Positive control with a copied F in the first word. The next
+    # seven-rune word uses the same seven shifts. Ignore all other words.
+    c=(6,5,0,8,3,12,27,21)
+    g=(19,26,1,19,15,21,22)
+    k=(2,3,5,7,11,13,17)
+    first=c[:2]+(0,)+tuple((x+t)%29 for x,t in zip(c[3:],k[2:]))
+    first=tuple((x+t)%29 for x,t in zip(c[:2],k))+first[2:]
+    second=tuple((x+t)%29 for x,t in zip(g,k))
+    control={8:{c},7:{g}}
+    assert any(1 in compare(x,y) for x in readings(first,control) for y in readings(second,control))
+    edges=all_pairs(words,pool)
+    assert not any(1 in v for v in edges.values())
+    assert not edges[0,2] and not edges[0,3] and edges[2,3]=={10,19}
+    a=(19,10,4,3,1,9,6,24);b=(10,19,24,6,18,4,27,20)
+    assert a in pool[8] and b in pool[8]
+    for d,p,q in [(10,a,b),(19,b,a)]:
+        key=[(d*x-v)%29 for x,v in zip(words[2],p)]
+        assert tuple((d*x-t)%29 for x,t in zip(words[3],key))==q
+        print('A possible shared key for words 3 and 4',d,key)
+    # Exchange the two labels to put the first word in group one.
+    # Pair compatibility is necessary, even when different pairs are
+    # permitted different shift vectors inside the same group.
+    for flags in range(16):
+        one={0}|{j+1 for j in range(4) if flags>>j&1}
+        two=set(range(5))-one
+        assert not (can_fit(one,edges) and can_fit(two,edges))
+    print('No pair shares an ordinary additive key. No split into two groups')
+    print('survives even with a separate multiplier for each group.')
+if __name__=='__main__':main()

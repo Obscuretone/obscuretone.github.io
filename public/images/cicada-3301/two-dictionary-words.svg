@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 476" width="780" height="476" role="img" aria-labelledby="title desc">
+  <title id="title">Two spellings from the same eight shifts</title>
+  <desc id="desc">Multiply each rune number by 10, subtract the same eight shifts and reduce modulo 29. One word becomes MIROUNGA. The other becomes IMAGERIAL, with IA written as one rune.</desc>
+  <rect width="780" height="476" fill="#F8F5ED"/>
+  <g font-family="Arial, sans-serif" fill="#163A43">
+    <text x="30" y="46" font-size="30" font-weight="bold">One key, two dictionary matches</text>
+    <text x="31" y="82" font-size="20" fill="#37555D">Multiply each rune number by 10, subtract the shift and take mod 29.</text>
+    <rect x="23" y="215" width="734" height="56" rx="8" fill="#DBEAE6"/>
+    <rect x="612" y="295" width="61" height="103" rx="6" fill="#F7DFCC"/>
+    <path d="M32 104H748M32 411H748" stroke="#AFC1BB" fill="none"/>
+    <g transform="translate(0,145)" font-size="22">
+      <text x="33" font-size="20">Page 17</text>
+      <g text-anchor="middle"><text x="211">23</text><text x="283">10</text><text x="355">1</text><text x="427">2</text><text x="499">8</text><text x="571">19</text><text x="643">27</text><text x="715">9</text></g>
+    </g>
+    <g transform="translate(0,194)" font-size="22">
+      <text x="33" font-size="20">Page 19</text>
+      <g text-anchor="middle"><text x="211">25</text><text x="283">8</text><text x="355">3</text><text x="427">11</text><text x="499">1</text><text x="571">4</text><text x="643">3</text><text x="715">26</text></g>
+    </g>
+    <g transform="translate(0,252)" font-size="22">
+      <text x="33" font-size="20" font-weight="bold">Shared shifts</text>
+      <g text-anchor="middle"><text x="211">8</text><text x="283">3</text><text x="355">6</text><text x="427">17</text><text x="499">21</text><text x="571">7</text><text x="643">3</text><text x="715">8</text></g>
+    </g>
+    <g transform="translate(0,333)" font-size="22">
+      <text x="33" font-size="20">Page 17 reads</text>
+      <g text-anchor="middle" font-size="28" font-weight="bold"><text x="211">M</text><text x="283">I</text><text x="355">R</text><text x="427">O</text><text x="499">U</text><text x="571">N</text><text x="643" fill="#913610">G</text><text x="715">A</text></g>
+    </g>
+    <g transform="translate(0,381)" font-size="22">
+      <text x="33" font-size="20">Page 19 reads</text>
+      <g text-anchor="middle" font-size="28" font-weight="bold"><text x="211">I</text><text x="283">M</text><text x="355">A</text><text x="427">G</text><text x="499">E</text><text x="571">R</text><text x="643" fill="#913610">IA</text><text x="715">L</text></g>
+    </g>
+    <text x="31" y="450" font-size="20">N and G use two runes here. IA uses one.</text>
+  </g>
+</svg>
