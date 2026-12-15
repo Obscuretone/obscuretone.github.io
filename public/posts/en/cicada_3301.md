@@ -405,6 +405,33 @@ We took that test to all 514 words with at least seven non-F runes. If two stret
 
 With one continuous additive key, the printed word breaks, optional F pauses and that word list, **every length from 1 through 935 fails**. We checked through 940. The test left 936 to 939 open and ruled out 940. We haven’t found a working key at any of those lengths.
 
+## December 15, 2026, what about 3,301?
+
+We left four lengths hanging. We tried them again and kept going to 3,301.
+
+At 3,301 we found a way to place 291 pauses that passed every comparison of seven shifts. There were 28 pairs to check. Each pair could work on its own.
+
+Then we tried six shifts on the same 514 words. We got 152 pairs to check, and 13 of them failed.
+
+Here’s one. Count the first rune on page 0 as position zero.
+
+* On page 0, the last six runes of `ᚾᛖᚹᛒᚪᛋᛟᛇᛁᛝᚢ` start at 28.
+* On page 13, the first six runes of `ᛒᚷᛞᛉᛗᛒᛉᚳᛝᚦᚣᛞᚫᛠ` start at 3,405.
+
+This particular arrangement puts 76 pauses between those two positions. That leaves exactly one full turn around the key. The last six runes of the first word would use the same shifts as the first six of the second. We’d missed the overlap because there’s no seventh rune left in the first word.
+
+![With 76 pauses, the two groups of six runes are 3,301 key positions apart. No pair of spellings has all six differences.](/images/cicada-3301/six-shift-overlap.svg)
+
+That rules out one arrangement of pauses. What about the rest?
+
+The earlier test kept a minimum and a maximum number of pauses between words. It could miss a hole in the middle. For instance, at length 3,301, look at the 105 Fs from the 218th through the 322nd. Any count from 28 to 56 would force at least one impossible overlap. That leaves two cases. At most 27 of those Fs sat out, or at least 57 did.
+
+We split those cases again wherever a gap mattered. Eight splits gave us nine cases to check. All nine failed.
+
+**Every key length from 1 through 3,301 failed**, including those four we’d left open. Two programs agreed. We picked the stopping point because of the name. The next length is still an open question.
+
+This assumes one repeating key that adds shifts all the way from page 0 through page 55. A printed F can still pass through without taking a step. All 514 words need a spelling in the list. The list even misses the book’s own spelling of BELEIUE. We put it back in a larger list and got the same result.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -450,4 +477,11 @@ The [period checker](/downloads/cicada-3301/period-check.txt) uses those same tw
 ```sh
 python3 -B period-check.txt
 python3 -B period-check.txt --full
+```
+
+The [continuous key checker](/downloads/cicada-3301/continuous-check.txt) uses the same transcription, word list and C++17 compiler. It checks the example on pages 0 and 13, keeps both known keys’ lengths and tries all lengths from 1 to 3,301. To test just one length, put it after the filename.
+
+```sh
+python3 -B continuous-check.txt
+python3 -B continuous-check.txt 3301
 ```
