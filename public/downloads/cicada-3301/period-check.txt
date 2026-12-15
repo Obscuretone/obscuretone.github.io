@@ -1,0 +1,249 @@
+"""A continuous key with individual F pauses. Python 3.10+ standard library.
+Use python3 -B period-check.txt for 377 or add --full for the C++17 scan.
+Save both inputs next to the program. No network access is needed.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All section and word indices are zero based. Results depend on this list,
+the spelling rules below, word boundaries, and the stated form of the key.
+"""
+import subprocess, sys, tempfile
+import hashlib, itertools, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in (1,5,*range(7,16))}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+
+def short(data,pool):
+    # How 377 came up. This first screen assumes A or I and no F pauses.
+    at=0
+    singles=[]
+    for i in range(7,16):
+        for c in data[i]:
+            if len(c)==1:singles.append((at,c[0]))
+            at+=len(c)
+    assert at==12956 and len(singles)==83
+    def compatible(m):
+        slots={}
+        for t,c in singles:
+            hits={(c-10)%29,(c-24)%29}
+            slots[t%m]=slots.get(t%m,hits)&hits
+        return all(slots.values())
+    passed=[m for m in range(1,465) if compatible(m)]
+    print('A or I with no pauses, survivors through 464',passed)
+    assert passed==[377]
+    # From here on we no longer need the assumption about A and I.
+    w=data[8]
+    a,b=161,248
+    x,y=w[a],w[b]
+    gap=b''.join(w[a:b])
+    assert (len(x),len(y),len(gap),gap.count(0))==(7,12,376,4)
+    assert 0 not in x+y
+    # If the key agrees, the plaintext difference equals the printed one.
+    print('Two words',*(''.join(abc[v] for v in c) for c in (x,y)))
+    for pauses in range(gap.count(0)+1):
+        offset=377-len(gap)+pauses
+        matches=0
+        for q in pool[len(y)]:
+            p=bytes((x[j]+q[j+offset]-y[j+offset])%29 for j in range(len(x)))
+            matches+=p in pool[len(x)]
+        print('Pauses',pauses,'start (one based)',offset+1,'matching pairs',matches,flush=True)
+        assert matches==0
+
+def write_case(out,words):
+    x=f=0
+    rows=[]
+    for w in words:
+        if len(w)-w.count(0)>=7:
+            rows.append((x,f,len(w),*w))
+        x+=len(w)
+        f+=w.count(0)
+    print(len(rows),file=out)
+    for row in rows:print(*row,file=out)
+
+def full(data,pool):
+    with tempfile.TemporaryDirectory() as d:
+        root=Path(d)
+        cpp=root/'cycle.cpp'
+        exe=root/'cycle'
+        cpp.write_text(program)
+        subprocess.run(['c++','-std=c++17','-O3',str(cpp),'-o',str(exe)],check=True)
+        with (root/'spellings').open('wb') as f:
+            for n,spellings in pool.items():
+                for v in spellings:f.write(bytes([n])+v)
+        with (root/'positions').open('w') as out:
+            write_case(out,data[1])
+            write_case(out,data[5])
+            # Include the short caption for counting steps but do not
+            # require its words to have any particular spelling.
+            words=[w for i in range(7,16) for w in data[i]]
+            assert sum(map(len,words))==12956
+            assert all(len(w)-w.count(0)<7 for w in data[10])
+            write_case(out,words)
+        subprocess.run([str(exe)],cwd=d,check=True)
+
+program=r"""
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+using U=uint64_t;
+struct Word {int first,count; string text;};
+struct Window {int x,group,owner;};
+struct Exclusion {int i,j,d;};
+vector<string> dict[15];
+vector<Word> words;
+vector<Window> windows;
+vector<int> earlier;
+bool matchOK[1200][1200];
+int upper[300][300];
+int groups;
+void read_words(ifstream& in) {
+    words.clear();windows.clear();earlier.clear();
+    int n;in>>n;
+    for(int i=0;i<n;i++){
+        int x,f,l;in>>x>>f>>l;
+        string c;
+        for(int j=0;j<l;j++){int y;in>>y;c.push_back(y);}
+        if(earlier.empty()||earlier.back()!=f)earlier.push_back(f);
+        int count=l-6-std::count(c.begin(),c.end(),0);
+        words.push_back({int(windows.size()),count,c});
+        for(int t=0;t<count;t++)windows.push_back({x+t,int(earlier.size())-1,i});
+    }
+    groups=earlier.size();
+    assert(groups<300 && windows.size()<1200);
+    for(auto &row:matchOK)fill(row,row+1200,false);
+}
+// Emit all consecutive seven-shift runs guaranteed to fit even if every
+// printed F is skipped. Store one bucket at a time to limit memory.
+void compare(int buckets) {
+    vector<U> entries;
+    for(int part=0;part<buckets;part++){
+        entries.clear();
+        for(auto &w:words){
+            const string& c=w.text;
+            for(auto &p:dict[c.size()]){
+                unsigned allowed=0;
+                for(int t=0;t<c.size();t++)if(!c[t]&&!p[t])allowed|=1u<<t;
+                for(unsigned omit=allowed;;omit=(omit-1)&allowed){
+                    U v=0;int n=0;
+                    for(int j=0;j<c.size() && n<w.count+6;j++)if(!(omit>>j&1)){
+                        v=((v<<5)|((c[j]+29-p[j])%29)) & ((1ULL<<35)-1);
+                        ++n;
+                        if(n>=7 && ((v*0xd6e8feb86659fd93ULL)>>56)%buckets==part)
+                            entries.push_back((v<<11)|(w.first+n-7));
+                    }
+                    if(!omit)break;
+                }
+            }
+        }
+        sort(entries.begin(),entries.end());
+        entries.erase(unique(entries.begin(),entries.end()),entries.end());
+        for(size_t j=1;j<entries.size();j++)
+            for(size_t i=j;i>0 && (entries[i-1]>>11)==(entries[j]>>11);i--)
+                matchOK[entries[i-1]&2047][entries[j]&2047]=true;
+    }
+}
+// Let q[i] be how many Fs were skipped before group i. upper[i][j]
+// bounds q[j]-q[i] from above. If two runs cannot agree, they must
+// not start at the same key position. Their pause difference therefore
+// cannot equal their printed distance modulo the period.
+bool possible(int period,const vector<Exclusion>& pairs){
+    vector<Exclusion> banned;
+    for(auto [i,j,d]:pairs){
+        for(int r=d%period;r<=earlier[j]-earlier[i];r+=period){
+            if(i==j)return false;
+            banned.push_back({i,j,r});
+        }
+    }
+    for(int i=0;i<groups;i++)for(int j=0;j<groups;j++)
+        upper[i][j]=max(0,earlier[j]-earlier[i]);
+    for(;;){
+        bool changed=false;
+        for(auto [i,j,r]:banned){
+            if(upper[i][j]==r){--upper[i][j];changed=true;}
+            if(upper[j][i]==-r){--upper[j][i];changed=true;}
+            if(upper[i][j]+upper[j][i]<0)return false;
+        }
+        if(!changed)return true; // inconclusive, not proof of a key
+        for(int k=0;k<groups;k++)for(int i=0;i<groups;i++){
+            int gap=upper[i][k];
+            if(gap+upper[k][i]<0)return false;
+            for(int j=0;j<groups;j++)upper[i][j]=min(upper[i][j],gap+upper[k][j]);
+        }
+    }
+}
+void check(ifstream& in,int control){
+    read_words(in);
+    compare(control?1:32);
+    vector<Exclusion> pairs;
+    for(int i=0;i<windows.size();i++)for(int j=i+1;j<windows.size();j++){
+        Window a=windows[i],b=windows[j];
+        if(a.owner!=b.owner && !matchOK[i][j])pairs.push_back({a.group,b.group,b.x-a.x});
+    }
+    if(control){
+        assert(possible(control,pairs));
+        cout<<"Known period "<<control<<" retained"<<endl;
+        return;
+    }
+    cout<<words.size()<<" words, "<<windows.size()<<" starts, "<<pairs.size()<<" incompatible pairs"<<endl;
+    assert(words.size()==514 && windows.size()==1140);
+    vector<int> unresolved;
+    for(int p=1;p<=940;p++)if(possible(p,pairs))unresolved.push_back(p);
+    cout<<"Unresolved through 940";
+    for(int p:unresolved)cout<<" "<<p;
+    cout<<endl;
+    assert((unresolved==vector<int>{936,937,938,939}));
+}
+int main(){
+    ifstream file("spellings",ios::binary),in("positions");
+    char len;
+    while(file.get(len)){string w(len,' ');file.read(&w[0],len);dict[len].push_back(w);}
+    assert(dict[7].size()==69415 && dict[12].size()==48500);
+    check(in,8);check(in,13);check(in,0);
+}
+"""
+if __name__=='__main__':
+    if not __debug__:raise SystemExit('Run without -O so every check executes.')
+    data=load()
+    pool=dictionary()
+    short(data,pool)
+    if sys.argv[1:]==['--full']:full(data,pool)
+    elif sys.argv[1:]:raise SystemExit('Only --full is supported.')
