@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="399" viewBox="0 0 800 399" role="img" aria-labelledby="title desc">
+  <title id="title">The F that had to move</title>
+  <desc id="desc">Adding 22 to I yields O. Applying the same shift to F produces OE. Copying F would leave it at F, which disagrees with the page.</desc>
+  <rect width="800" height="399" fill="#F8F5ED"/>
+  <g font-family="Arial, sans-serif" fill="#163A43">
+    <text x="30" y="47" font-size="32" font-weight="bold">The F that had to move</text>
+    <text x="31" y="84" font-size="20">The same shift has to explain both printed runes.</text>
+    <g font-size="17" font-weight="bold" fill="#48616A" text-anchor="middle">
+      <text x="115" y="130">Position</text><text x="298" y="130">Original</text><text x="478" y="130">Shift</text><text x="671" y="130">Printed</text>
+    </g>
+    <rect x="31" y="145" width="735" height="59" rx="7" fill="#D9EAE6"/>
+    <rect x="31" y="215" width="735" height="59" rx="7" fill="#F5DEC9"/>
+    <g font-size="25" font-weight="bold" text-anchor="middle">
+      <text x="115" y="183">5,133</text><text x="298" y="183">I (10)</text><text x="478" y="183">+ 22</text><text x="671" y="183">O (3)</text>
+      <text x="115" y="253">9,685</text><text x="298" y="253">F (0)</text><text x="478" y="253">+ 22</text><text x="671" y="253">OE (22)</text>
+    </g>
+    <text x="31" y="319" font-size="21">Ten plus 22 is 32. Wrap around the alphabet and you get 3.</text>
+    <text x="31" y="357" font-size="21">Copying the F would leave an F at 9,685. The book has OE.</text>
+  </g>
+</svg>

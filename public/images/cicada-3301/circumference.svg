@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="444" viewBox="0 0 800 444" role="img" aria-labelledby="title desc">
+  <title id="title">The last S is worth three Cs</title>
+  <desc id="desc">CIRCUMFERENCE totals 116. Add an S worth 15 and the sum is 131. Changing the three Cs to Fs subtracts 15. The plural returns to 116. The working key omits the S.</desc>
+  <rect width="800" height="444" fill="#F8F5ED"/>
+  <g font-family="Arial, sans-serif" fill="#163A43">
+    <text x="30" y="46" font-size="33" font-weight="bold">The last S is worth three Cs</text>
+    <text x="31" y="81" font-size="21">Number the 29 runes from zero. F is 0, C is 5 and S is 15.</text>
+    <g font-size="17" font-weight="bold" fill="#48616A">
+      <text x="32" y="124">Spelling</text><text x="683" y="124">Sum</text>
+    </g>
+    <g font-weight="bold" font-size="24" text-anchor="middle">
+      <rect x="31" y="138" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="50.5" y="168">C</text>
+      <rect x="74" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="93.5" y="168">I</text>
+      <rect x="117" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="136.5" y="168">R</text>
+      <rect x="160" y="138" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="179.5" y="168">C</text>
+      <rect x="203" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="222.5" y="168">U</text>
+      <rect x="246" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="265.5" y="168">M</text>
+      <rect x="289" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="308.5" y="168">F</text>
+      <rect x="332" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="351.5" y="168">E</text>
+      <rect x="375" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="394.5" y="168">R</text>
+      <rect x="418" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="437.5" y="168">E</text>
+      <rect x="461" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="480.5" y="168">N</text>
+      <rect x="504" y="138" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="523.5" y="168">C</text>
+      <rect x="547" y="138" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="566.5" y="168">E</text>
+      <text x="702" y="168">116</text>
+    </g>
+    <g font-weight="bold" font-size="24" text-anchor="middle">
+      <rect x="31" y="191" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="50.5" y="221">C</text>
+      <rect x="74" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="93.5" y="221">I</text>
+      <rect x="117" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="136.5" y="221">R</text>
+      <rect x="160" y="191" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="179.5" y="221">C</text>
+      <rect x="203" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="222.5" y="221">U</text>
+      <rect x="246" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="265.5" y="221">M</text>
+      <rect x="289" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="308.5" y="221">F</text>
+      <rect x="332" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="351.5" y="221">E</text>
+      <rect x="375" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="394.5" y="221">R</text>
+      <rect x="418" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="437.5" y="221">E</text>
+      <rect x="461" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="480.5" y="221">N</text>
+      <rect x="504" y="191" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="523.5" y="221">C</text>
+      <rect x="547" y="191" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="566.5" y="221">E</text>
+      <rect x="590" y="191" width="39" height="43" rx="6" fill="#F5D4AE"/><text x="609.5" y="221">S</text>
+      <text x="702" y="221">131</text>
+    </g>
+    <g font-weight="bold" font-size="24" text-anchor="middle">
+      <rect x="31" y="244" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="50.5" y="274">F</text>
+      <rect x="74" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="93.5" y="274">I</text>
+      <rect x="117" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="136.5" y="274">R</text>
+      <rect x="160" y="244" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="179.5" y="274">F</text>
+      <rect x="203" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="222.5" y="274">U</text>
+      <rect x="246" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="265.5" y="274">M</text>
+      <rect x="289" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="308.5" y="274">F</text>
+      <rect x="332" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="351.5" y="274">E</text>
+      <rect x="375" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="394.5" y="274">R</text>
+      <rect x="418" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="437.5" y="274">E</text>
+      <rect x="461" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="480.5" y="274">N</text>
+      <rect x="504" y="244" width="39" height="43" rx="6" fill="#B9DFD4"/><text x="523.5" y="274">F</text>
+      <rect x="547" y="244" width="39" height="43" rx="6" fill="#EAE7DE"/><text x="566.5" y="274">E</text>
+      <rect x="590" y="244" width="39" height="43" rx="6" fill="#F5D4AE"/><text x="609.5" y="274">S</text>
+      <text x="702" y="274">116</text>
+    </g>
+    <path stroke="#B5B5A9" d="M32 309 H766"/>
+    <text x="31" y="348" font-size="24" font-weight="bold">116 is four full turns around the alphabet.</text>
+    <text x="31" y="391" font-size="21">The key that reads the koan drops the S. Its thirteen runes total 101.</text>
+  </g>
+</svg>

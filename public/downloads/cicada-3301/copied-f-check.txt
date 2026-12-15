@@ -1,0 +1,959 @@
+"""Can two disjoint passages use the same 3,301 shifts with F copies?
+Python 3.10+ and a C++17 compiler named c++. Run python3 -B copied-f-check.txt
+with assertions on. Save both inputs next to this file. No network required.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All section and word indices are zero based. Results depend on this list,
+the spelling rules below, word boundaries, and the stated form of the key.
+"""
+import subprocess, sys, tempfile
+import hashlib, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in (1,5,*range(7,16))}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+
+# The two lists in each fit are absolute positions of the copied Fs.
+# In a conflict, a and d mean start at (a,a+d). M uses a common shift,
+# L copies the left F and R copies the right F. Check each location
+# independently before using it. No plaintext or key is supplied.
+cases=[
+(1,(4283,8834),[5143, 5186, 6034, 6043],[9382, 10658, 10718, 10723, 10726, 10743, 10803, 10816, 10829],[
+(570,6167,'MMMMRM'),
+(584,6167,'MMMMMMM'),
+(595,4583,'MMMMMMMMMMM'),
+(602,4583,'MMMMMMMMMMR'),
+(603,4583,'RMMMMM'),
+(720,5991,'MMMMMMMMM'),
+(733,5323,'MMMMMMMMM'),
+(882,3506,'MMMMMMMMMM'),
+(887,3507,'MMMML'),
+(948,3494,'MMMMMMMMMMMM'),
+(1210,3512,'MMMMML'),
+(1348,3495,'MMMMMMMM'),
+(1348,3496,'MMMMMMMMM'),
+(1410,5308,'MMMMMMMMM'),
+(1410,9048,'RMMMMM'),
+(1411,5307,'MMMMMMMMM'),
+(1412,5306,'MMMMMMMMM'),
+(1414,5305,'MMMMMMMM'),
+(1414,7110,'MMMMMMMMMMMM'),
+(1722,8327,'MMMRMMM'),
+(1724,8326,'MMRMMM'),
+(1761,4280,'MMRMMM'),
+(1762,4279,'MMRMM'),
+(1883,4152,'MMMMMMMMMMMMMMMMMMM'),
+(1892,4151,'RMMMMMMMMMM'),
+(1894,4150,'MMMMMMMMM'),
+(1894,4151,'MMMMMMMMM'),
+(2001,3421,'MMMMRMM'),
+(2060,4791,'MMMMMMMMM'),
+(2060,4794,'MMMMMMMMM'),
+(2062,4795,'MLMMMM'),
+(2062,4795,'MMMMLMM'),
+(2086,7235,'MMMMMMMMMMMMM'),
+(2087,7691,'MMMMMMMMM'),
+(2089,4794,'MMMMMMMMM'),
+(2089,5472,'MMMMMMMMM'),
+(2089,5473,'MMMMMMMMMMMMM'),
+(2108,3938,'MMMMMMMM'),
+(2108,3939,'MMMMMMMM'),
+(2167,4281,'LMMMMM'),
+(2347,7704,'MMMMMMMMMMMM'),
+(2347,7705,'MMMMMMMLMMMM'),
+(2347,7705,'MMMMMMMMMMMMMMMMMMM'),
+(2348,7706,'MMMMMMMMMMM'),
+(2349,5472,'MMMMMMMMMMMMMMM'),
+(2351,6239,'MMMLMM'),
+(2352,7690,'RMMMMM'),
+(2353,6238,'MLMMMM'),
+(2353,7692,'MLMMM'),
+(2353,7706,'MLMMMM'),
+(2354,4255,'LMMMMMMM'),
+(2354,4626,'MMMMMMMMMM'),
+(2354,4627,'LMMMMMMM'),
+(2355,4627,'MMMMMMMM'),
+(2356,4253,'MMMMMMMMM'),
+(2357,5471,'MMMMMMMM'),
+(2358,4352,'MMMMMMMMM'),
+(2381,8769,'MMMMMMMMMMM'),
+(2382,4152,'MLMMMMMMM'),
+(2382,9089,'MMMMMMMMMMMMMMM'),
+(2383,4151,'LMMMMMMMMMMMMMM'),
+(2384,8768,'MMMMMMMMM'),
+(2387,6722,'MMMMMMMMMMM'),
+(2387,7545,'MMMMMMMM'),
+(2422,3621,'RMMMMM'),
+(2423,3620,'RMMMMM'),
+(2592,6723,'MMMMMMMMMMMMMMMMMM'),
+(2622,6475,'MMMMMMMMMMMMMMMMMMMMMMMMMM'),
+(2628,4446,'MMMMMMMMMMMMMMMMMMMMM'),
+(2640,4078,'MMMMMMMMM'),
+(2641,4067,'MMMMMMMMMMMM'),
+(2641,4434,'MMMMMMMMMM'),
+(2642,3422,'MMMMMMMMM'),
+(2644,3419,'MMMMMMMMM'),
+(2745,4797,'MLMMMMMMMM'),
+(2745,4797,'MMMMMMMMMM'),
+(2746,4794,'LMMMMMM'),
+(2746,4795,'LMMMMMMMM'),
+(2746,4796,'LMMMMMMM'),
+(2780,4068,'MMMMMMMMMMMMM'),
+(2782,4067,'MMMMMMMMMMM'),
+(2784,8717,'MMMMMMMMM'),
+(2787,7168,'MMMMMMMMMM'),
+(2788,8712,'MRMMMM'),
+(2795,4477,'MMMMMMMMMMMMMMMMMMMMMM'),
+(2796,4476,'MMMMR'),
+(2806,5405,'MMMMMMMMMMMM'),
+(2808,6332,'MMMMMMMMM'),
+(2809,5163,'MMMMMMMMM'),
+(2813,7236,'MMMRMMM'),
+(2868,4576,'MMMMMMMMMMMM'),
+(2872,6092,'MMMMMMMMMMMMMMMMMMM'),
+(2872,6238,'MRMMMMMMMMMMMMM'),
+(2875,6093,'MMMMMMMMMMMMMMM'),
+(2875,7185,'MMMMMMMMMMMMMM'),
+(2876,4792,'MMMMMMR'),
+(2876,4793,'MMMMMR'),
+(2877,7166,'MMMMMMMMMMMM'),
+(2879,7165,'MMMMMMMMMMMM'),
+(2880,6082,'MMMMMMMMM'),
+(2881,5404,'MMMMMMMMMMMMMMMMMM'),
+(2883,6081,'MMMMMMMM'),
+(2885,6080,'MMMMMMMMMMMMMM'),
+(2885,6091,'MMMMMMM'),
+(2886,6081,'MMMMMMMMMMMMM'),
+(2886,6082,'MMMMMMMMMMMMM'),
+(2887,6080,'MMMMMMMMML'),
+(2887,7164,'MMMMMMMMMMMM'),
+(2887,7165,'MMMMMMMMMMMM'),
+(2888,7164,'RMMMMMMMMMMM'),
+(2892,5405,'MMMMLM'),
+(2893,5415,'MMMLMM'),
+(2893,5416,'MMMLMM'),
+(2893,5417,'MMMLM'),
+(2893,6248,'MMMLMM'),
+(2893,6249,'MMMLMM'),
+(2893,6423,'MMMLMM'),
+(2893,7166,'MMMLMM'),
+(3074,3506,'MMMLMM'),
+(3074,3506,'MMMMMML'),
+(3399,4235,'MMMMMMMMMMMM'),
+(3405,4232,'MMMMMMMMM'),
+(3405,4514,'MMMMMMMMMMMMM'),
+(3405,7508,'MMMMMMMMMMMMM'),
+(3408,7509,'MMMMMMMMMMM'),
+(3569,4069,'MMMMMMM'),
+(3655,7111,'MMMMMMMMM'),
+(3655,7112,'MMMMMMMMMMMM'),
+(3655,7113,'MMMMMMMMMMM'),
+(3656,7114,'MMMMMMMMMMMMMMM'),
+(3660,4255,'MMMMMMMMM'),
+(3665,7114,'MMMMLM'),
+(3679,5646,'MMMMMMMM'),
+(3768,6166,'MMMMMMMMMMMM'),
+(3772,6994,'MMMMMMMMMMM'),
+(3890,7448,'MMMMMMMMMMMMMM'),
+(3893,4550,'MMMMMMMMM'),
+(3893,6320,'MMMMMMMMMMMMM'),
+(3947,4579,'MMMMMMMMMMMMMMM'),
+(3952,4578,'MMMMMMMMMMM'),
+(3960,4255,'MMMRMM'),
+(4364,4540,'MMMMMMMMMMMM'),
+(4364,5680,'MMMMMMMMMMMM'),
+(4364,7164,'MMMMMMMMM'),
+(4365,5677,'RMMMMMM'),
+(4365,5679,'MMMMMMMMRMMM'),
+(4373,3834,'MMMMMMMMMMMMMMLMM'),
+(4384,6952,'MMMMMMMMMMMM'),
+(4385,6846,'MMMMMMMMM'),
+(4385,6953,'MMMMMMMMMMMMMMM'),
+(4387,6953,'LMMMMMMMMMMMM'),
+(4387,7166,'MMMMMMMMMM'),
+(4392,6954,'MMMMMMMM'),
+(4392,7165,'MMMMRM'),
+(4438,4707,'MMMMMMMMM'),
+(4443,4455,'MMMMMMMMMM'),
+(4443,4455,'MMMMMMRM'),
+(4443,4456,'MMMMMMMMMMM'),
+(4445,4453,'MMMMMMMM'),
+(4447,4454,'MMMRMMM'),
+(4449,4452,'MMMRMM'),
+(4449,4453,'MMRMMM'),
+(4651,4248,'MMMMMRM'),
+(4651,4252,'MMMMMMMMMMMMM'),
+(4651,4560,'MMMMMMMM'),
+(4651,4672,'MMMMMMMMMMMM'),
+(4652,4251,'MRMMMMMMMMMMM'),
+(4654,4246,'MMMMMMMM'),
+(4654,6845,'MMRMMMMMMMM'),
+(4657,4246,'MRMMMMM'),
+(4687,4276,'MMMMMMMMM'),
+(4687,4453,'MMMMMMMMMMMM'),
+(4688,4452,'MMMMMMMMMMM'),
+(4691,4069,'MMMMMMMM'),
+(4848,5680,'MMMMMMMM'),
+(4851,5679,'MMMMMR'),
+(5182,3589,'MMMMMMMMMMMMMMMMM'),
+(5185,3589,'MMRMMMMMMM'),
+(5185,3590,'MMMMMMMMMMM'),
+(5186,3589,'LMMMMMMMMM'),
+(5186,3589,'RMMMMMMMMMM'),
+(5186,4747,'LMMMMM'),
+(5186,5319,'LMMMMMM'),
+(5187,4747,'MMMMMMMMM'),
+(5189,3588,'MMMMMMLMMMMM'),
+(5190,4748,'MMMMMMMM'),
+(5190,5643,'MMMMMMMMM'),
+(5191,4748,'MMMMLMM'),
+(5191,5642,'MMMMMMMM'),
+(5192,3589,'MMMLMMM'),
+(5192,4747,'MMMLMMMM'),
+(5193,6722,'MMMMMMMM'),
+(5196,4184,'MMMMMMMMMMMMMMM'),
+(5197,4183,'MMRMMMMMMMMMMMM'),
+(5197,4184,'MRMMMMMMMMMMMM'),
+(5203,4185,'MMMMLMMM'),
+(5206,4184,'MLMMMM'),
+(5257,3646,'MMMMMMMM'),
+(5258,3647,'MMMMMMMMM'),
+(5260,3649,'MMLMMMM'),
+(5260,3650,'MMLMMMM'),
+(5261,3648,'MLMMMM'),
+(5307,4069,'MMMMMMMMMM'),
+(5307,4069,'MMMMMMR'),
+(5307,4070,'MMMMMMMMM'),
+(5308,4070,'MMMMRMM'),
+(5309,3831,'MMMMMMMMM'),
+(5417,4885,'MMMMMMMMMMMM'),
+(5418,4885,'MMMRMMMMMMMMMM'),
+(5423,4621,'MMMMMMMMMMMM'),
+(5424,4354,'MMMMMMLMMM'),
+(5425,4353,'MMMMMMMMM'),
+(5425,4354,'MLMMMMMMM'),
+(5425,4354,'MMMMMMMMMMMMMMM'),
+(5425,4355,'MLMMMMMMMMMMMM'),
+(5429,4355,'MMMMMMMMMMM'),
+(5429,4621,'MMMMMMMMMMM'),
+(5430,4352,'LMMMM'),
+(5430,4353,'LMMMM'),
+(5448,5380,'MMMMMMMMMM'),
+(5776,4554,'MMMMMMMMM'),
+(5780,4747,'MMMMMMMMM'),
+(5784,4746,'MMMMMR'),
+(5795,4972,'MMMMMMMMMM'),
+(5795,4973,'MMMMMMMMM'),
+(5915,4558,'MMMMMMMMMM'),
+(5916,4557,'MMMMMMMMM'),
+(5917,4556,'MMMMMMMMMM'),
+(5917,4557,'MMMMMMMMM'),
+(5919,4555,'MMMMMMMMM'),
+(5919,4556,'MMMMMMLMM'),
+(5922,4555,'MMMLMM'),
+(5922,4907,'MMMMMMMMMMMMM'),
+(5923,5380,'MMLMMM'),
+(5924,4534,'RMMMMMM'),
+(5924,4536,'MLMMMM'),
+(5924,4537,'MLMMMM'),
+(5924,4552,'MLMMMM'),
+(5926,4533,'MMMMMMMM'),
+(5927,3392,'MMMMMMMMMMMM'),
+(5982,4551,'MMMMMMMMM'),
+(5984,4550,'MRMMMMMM'),
+(6030,4031,'MMMMLMMMMMMMMMM'),
+(6043,4069,'LMMMM'),
+(6064,4556,'MRMMMMMMMMMMMMMM'),
+(6068,4233,'MMMMMMMMMMMMM'),
+(6068,4551,'MMRMMM'),
+(6068,4552,'MRMMMM'),
+(6069,4233,'MMMMRMMMMMMM'),
+(6233,4533,'MMMMMMMMMMMMMMMM'),
+(6233,4534,'MMMMMMMMMMMMMMMM'),
+(6233,4536,'MMMMMMMMM'),
+(6233,5380,'MMMMMMMMMMMM'),
+(6234,4535,'MMMMMMMMMMMMMMM'),
+(6234,5379,'MMMMMMMMMMMMM'),
+(6237,4536,'MMMMMMLMMMMM'),
+(6237,5381,'MMMMMMLMM'),
+(6238,4534,'MMMMMLMMMM'),
+(6239,5380,'MMMMLMMM'),
+(6696,4529,'LMMMMMMMMMMMM'),
+(6696,4530,'LMMMMM'),
+(6707,3336,'MMMMMMMMMMMMMMMMMM'),
+(6708,3337,'MMMMMMMMMMM'),
+(6710,3336,'MMMMMMRMMMMMMMMMM'),
+(6711,3338,'MMMMMMMMMMMMMMM'),
+(6712,3337,'MMMRMM'),
+(6847,4675,'MMMMMMMMMMMMMMMMM'),
+(6851,3360,'MMMMMMMMMMMMM'),
+(6851,4676,'MMMMMMMMMMMMM'),
+(7449,4086,'MMLMMMM'),
+(7526,4085,'MRMMMMM'),
+(7526,4086,'RMMMMM'),
+(7815,4085,'MMMMMMMMMMMMMMMMMMMMM'),
+(7816,4086,'MMMMMMMMMMMMMMMMMMM'),
+])
+]
+
+extra=[
+[3771,3500,"MMMMMMMMMMMM"],
+[4370,6157,"MMMMMMMMM"],
+[685,6166,"MMMMMMMMMMMMM"],
+[3400,6156,"MMMMMMMMMMMMMMMMMMM"],
+[3148,6169,"MMMMMMMMMM"],
+[5259,4049,"MMMMMMMMMMMMMMMMMMM"],
+[2877,6093,"LMMMMMMMMMMMMM"],
+[4374,7238,"MMMMMMMMMMMMMLM"],
+[2806,7236,"MMMMMMMMMMMMM"],
+[2807,7235,"RMMMMMMMMMMMM"],
+[2809,7235,"MMMMMMMMRMM"],
+[2877,8472,"LMMMMMM"],
+[3175,4274,"MMRMMMM"],
+[4846,5681,"MMMMMMMMMMMMM"],
+[4851,5680,"MMMMRMMMM"],
+[4853,5678,"MMMMR"],
+[2351,6554,"MMMMMMMMMMM"],
+[2352,6552,"RMMMMMMMMMM"],
+[2063,4793,"LMMLM"],
+[2060,4793,"MMMLMMMMM"],
+[2060,4793,"MMMMMMLMM"],
+[2063,4794,"LMMLMM"],
+[2053,4794,"MMMMLMMMMMMMMMMM"],
+[2053,4794,"MMMMMMMMMMLMMMM"],
+[2054,4795,"MMMLMMMMMLMMMM"],
+[2063,4794,"MMMLMM"],
+[2062,4795,"MLMMLM"],
+[2746,4798,"LMMMMMMMM"],
+[5187,5319,"MMMMMMMML"],
+[3997,5318,"MMMMMMMMMMMMMMMMMM"],
+[5185,5320,"MLMMMM"],
+[5186,5320,"MMMMMMMMML"],
+[5183,5320,"MMMMMMMM"],
+[5923,4554,"MMLMMMM"],
+[5923,4553,"MMLMMMM"],
+[5795,4972,"MMMMMMML"],
+[2781,8718,"MMMMMMMMMMMM"],
+[2784,8717,"RMMMMMMM"],
+[1417,9351,"MMMMMMMMM"],
+[1417,9352,"MMMMMMMMM"],
+[6057,4548,"MMMMMMMMMMMMMMMMRMMMM"],
+[5924,4549,"MMMMMMMMM"],
+[5925,4550,"LMMMMMMMM"],
+[5982,4549,"MMMMMMMM"],
+[5419,6738,"MMMMMMMLM"],
+[5411,6738,"MMMMMMMMMMMMMMMM"],
+[2354,4364,"MMMMMMMMM"],
+[6040,4031,"MMMLMM"],
+[6040,4030,"MMMLMMM"],
+[2360,7689,"MMMRMMM"],
+[2355,7688,"MMMMMMMMMMMM"],
+[3895,6317,"MMMMMMMMMM"],
+[3894,6317,"MMMMMMMMM"],
+[757,6320,"LMMMMMMMM"],
+[3763,4773,"MMMMMMMMMMMMMMMM"],
+[2775,4789,"MMMMMMMM"],
+[2775,4790,"MMMMLMMMMMMMMM"],
+[2775,4790,"MMMMMMMMMMMM"],
+[2061,4792,"MMLMMMMM"],
+[2054,4792,"MMMMMMMMMMMMLM"],
+[2877,4793,"LMMMMR"],
+[2876,4793,"MLMMMMM"],
+[2878,4791,"MMMMMR"],
+[2877,4792,"LMMMMM"],
+[2784,6352,"MMMMMMMMMMMMM"],
+[2781,6353,"MMMMMMMMMMMM"],
+[2894,8625,"MMLMM"],
+[2893,8624,"MMMLMM"],
+[3950,7550,"MRMMMM"],
+[5431,4789,"MMMMMMMM"],
+[3949,6257,"MMMMMMMMMMMMMM"],
+[2805,5403,"MMMMMMMMMMMMMM"],
+[2882,5403,"MMMMMMMMMMMMMMMMM"],
+[2893,5404,"MMMLMM"],
+[2888,5413,"MMMMMMMMLMM"],
+[2886,5413,"MMMMMMMMMMMMM"],
+[2893,5414,"MMMLMM"],
+[5981,4233,"MMMMMMMMM"],
+[5927,4906,"MMMMMMMMM"],
+[2870,6239,"MMRMMM"],
+[2871,6238,"MMMMMMMMRMMMMMMM"],
+[2966,7807,"MMMMMMMMMMM"],
+[757,6884,"LMMMMM"],
+[2018,6885,"MRMMM"],
+[6714,4051,"MMMMMMMMMMMM"],
+[2965,7246,"MMMMMMMMM"],
+[2965,7248,"MMMMMMMMMMMM"],
+[2964,7247,"MMMMMMMMM"],
+[2965,7246,"RMMMMMMMM"],
+[2778,4749,"MLMMMM"],
+[2971,7487,"RMMMMM"],
+[2971,7487,"MLMMMM"],
+[2641,3416,"MMMMMMMMMMMM"],
+[4448,4451,"MMMMMRM"],
+[1590,4456,"MMMMLMMM"],
+[1588,4455,"RMMMMMMMMM"],
+[954,6332,"MMMMMMMM"],
+[4045,4055,"MMMMMMMMMMMMMR"],
+[3766,4056,"MMMMMMMMMMMMMM"],
+[2805,8935,"MMMMMMMMMMMMMM"],
+[2392,5058,"MRMMMM"],
+[2391,5059,"MRMMMM"],
+[4725,5054,"MMMMMMMM"],
+[4387,7167,"LMMMMMMMMM"],
+[4393,7164,"MMMMRM"],
+[4392,7166,"MMMRMMMMM"],
+[2778,4074,"MMMMMMMMMMMM"],
+[3890,6876,"MMMMMMMM"],
+[3950,6877,"MMRMMMMMMMMMMM"],
+[3948,6878,"MMMRMMM"],
+[3891,6879,"MMMMMMMMMMMMMMM"],
+[3892,6878,"MMMMMMMMMMMMMM"],
+[3948,6880,"MRMMMMMMM"],
+[3948,6881,"RMMMMMMMM"],
+[3890,6883,"MMMMMMMMMMMMMM"],
+[3948,6883,"MMMMMMMM"],
+[2893,7176,"MMMLMM"],
+[2886,7176,"MMMMMMMMMMMMM"],
+[2893,7177,"MMMLM"],
+[2894,7178,"MMLMM"],
+[2893,7179,"MMMLM"],
+[687,6165,"MMMMMMMMMMMM"],
+[2876,6916,"MLMMMM"],
+[2350,6918,"MMMMLM"],
+[2388,6920,"MMMMMMMMM"],
+[580,7519,"MMMMMMMMM"],
+[580,7521,"MMMMMMMMMMMMLMMM"],
+[579,7521,"MMMMMMMMMMMM"],
+[2086,9248,"MMMMMMMMMMMMMM"],
+[1350,3497,"MMMMMLMM"],
+[1348,3497,"MMMMMMMM"],
+[1350,3496,"MMMMML"],
+[1348,3498,"MMMMMMMMMM"],
+[1352,3499,"MMMLMM"],
+[1184,3500,"MMMMMMMMM"],
+[5425,5127,"MLMMMLMM"],
+[5423,5127,"MMMLMMMM"],
+[5430,4351,"LMMMM"],
+[2887,8030,"MMMMMMMMMMMM"],
+[2883,8029,"MMMMMMMMMMMMMMMM"],
+[2893,8673,"MMMLMM"],
+[2891,8673,"MMMRMM"],
+[1761,4281,"MRMMMM"],
+[4387,6954,"LMMMMMMMMMMM"],
+[4384,6951,"MMMMMMMMMMMMM"],
+[4384,6952,"MMMLMM"],
+[2893,6434,"MMMLMM"],
+[2890,6434,"MMMMMMMM"],
+[6242,4912,"MLMMMMM"],
+[2383,8770,"LMMMMMMMM"],
+[2962,4913,"MMMMMMMM"],
+[5784,4915,"MMMMMMMMMMMMMM"],
+[6233,4916,"MMMMMMMMM"],
+[2391,9174,"MMRMMM"],
+[2392,9173,"MMRMMM"],
+[2876,5542,"MLMMMM"],
+[2347,5546,"MMMMMMMMMMMMMMMMMM"],
+[2349,5547,"MMMMMLMMMMMMMMMM"],
+[2873,5542,"MMMMMMMM"],
+[5190,6725,"MMMMMMMM"],
+[5188,6724,"MMMMMMMMMM"],
+[2354,4256,"LMMMM"],
+[2354,4257,"LMMMMMM"],
+[2886,8031,"MMMMMMMMMMMMM"],
+[2167,6596,"LMMMMM"],
+[5207,3474,"LMMMMM"],
+[3405,4473,"MMMRM"],
+[2808,4472,"MMMMMMMMMMM"],
+[7447,4084,"MMMMMMMMM"],
+[7449,4085,"MMLMMMM"],
+[7528,4084,"RMMMMM"],
+[5430,4356,"LMMMMMMMMM"],
+[5429,4355,"MLMMMMMMMMM"],
+[5425,4355,"MLMMMLMMM"],
+[720,5992,"MMMMMMMMM"],
+[2622,6476,"MMMMMMMMMMMMMMMLMMMMMMMMMMMMM"],
+[2622,6475,"MMMMMMMMMMMMMMR"],
+[2622,6475,"MMMMMMMMMMMMMMMLMMMMMRMMM"],
+[4437,6468,"MMMMMMMMMM"],
+[4438,6469,"MMMMMMMMM"],
+[4438,6470,"MMMMMMMMM"],
+[4441,7073,"RMMMMM"],
+[4442,7073,"MMMMMMMMM"],
+[5930,5816,"MMMMMMMMM"],
+[6050,6664,"MMMMMMMMMMMM"],
+[6439,4091,"MMMMMMMMMMMMM"],
+[7529,4090,"MMMMMR"],
+[4392,4380,"MMMRRM"],
+[4393,4380,"MMRMMM"],
+[4393,4380,"MMMRMM"],
+[4390,4380,"MMMMMMMMM"],
+[2354,4629,"LMMMMMMM"],
+[2887,7645,"MMMRMMMMM"],
+[5192,3474,"MMMMMMMMM"],
+[6045,4503,"MMMMMMMMM"],
+[6238,4912,"MMMMMMMMMMM"],
+[6042,6424,"MLMMMM"],
+]
+strict=[[5125,4552,"MMMMMMMMM"]]
+
+program=r"""
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+#include <unordered_set>
+#include <numeric>
+using namespace std;
+using Part = uint32_t;
+using Row = uint64_t;
+const int N=12956, R=29;
+struct Table { vector<Part> bin[R][R]; };
+struct Site { int pos; string text; Table* dict; };
+int mod(int x){return (x+58)%R;}
+vector<Site> sites;
+int owner[N],width[N];
+vector<int> printed;
+vector<string> stock[15];
+map<pair<int,int>,Table> tables;
+void build(){
+
+    string line;
+    while(getline(cin,line) && !line.empty()){
+        assert(7<=line.size() && line.size()<=14);
+        for(char &c:line)c-='A';
+        stock[line.size()].push_back(line);
+    }
+    int position=0;
+    while(getline(cin,line) && !line.empty()){
+        for(char &c:line)c-='A';
+        int n=line.size();
+        width[position]=n;
+        for(int j=0;j<n;j++){
+            owner[position+j]=position;
+            printed.push_back(line[j]);
+        }
+        if(n>=7)for(int off=0;off+6<=n;off++){
+            auto [it,created]=tables.try_emplace(make_pair(n,off));
+            int width=min(7,n-off);
+            if(created){
+                // Bucket on plaintext at offsets 0 and 5. Retain the
+                // four middle symbols and the optional seventh.
+                for(const auto& w:stock[n]){
+                    Part m=width==7?w[off+6]:31;
+                    for(int k=4;k>=1;k--)m=m*32+w[off+k];
+                    it->second.bin[int(w[off])][int(w[off+5])].push_back(m);
+                }
+            }
+            sites.push_back({position+off,line.substr(off,width),&it->second});
+        }
+        position+=n;
+    }
+    assert(position==N && sites.size()==1849);
+}
+vector<vector<int>> compare_sites(int s){
+    // All pairs of sites agreeing on six or seven successive shifts.
+    // Process one choice of first and sixth shift at a time. Each record
+    // packs the remaining four, a seventh (or 31), and an 11-bit site ID.
+    vector<vector<int>> possible(sites.size(),vector<int>(sites.size(),0));
+    vector<Row> rows;
+    for(int first=0;first<R;first++)for(int sixth=0;sixth<R;sixth++){
+        rows.clear();
+        for(int i=0;i<sites.size();i++){
+            const Site& x=sites[i];const string& c=x.text;
+            int a=mod(s*(c[0]-first)),b=mod(s*(c[5]-sixth));
+            for(Part m:x.dict->bin[a][b]){
+                Row mid=0;
+                for(int k=1;k<=4;k++){
+                    mid=mid*R+mod(c[k]-s*int(m%32));
+                    m/=32;
+                }
+                int last=c.size()==7?mod(c[6]-s*int(m)):31;
+                rows.push_back((mid*32+last)*2048+i);
+            }
+        }
+        sort(rows.begin(),rows.end());
+        rows.erase(unique(rows.begin(),rows.end()),rows.end());
+        for(size_t i=0;i<rows.size();i++){
+            for(size_t j=i+1;j<rows.size() && rows[i]/65536==rows[j]/65536;j++){
+                int a=rows[i]%2048,b=rows[j]%2048;
+                if(a>b)swap(a,b);
+                bool seven=rows[i]/2048==rows[j]/2048 && rows[i]/2048%32!=31;
+                possible[a][b]=max(possible[a][b],seven?7:6);
+            }
+        }
+    }
+    return possible;
+}
+
+// For each printed long word touched, retain a set of entire spellings.
+// Mark the positions where a copy requires plaintext F. A shared shift
+// between two long words gives one difference on their plaintext runes.
+// Each column has an independent shift. In the strict test even a free
+// short word must avoid F on both sides of each advancing column.
+struct Eq { int first,second,delta; };
+struct Side {
+    int length;
+    vector<int> pins,allowed;
+    vector<pair<int,int>> exclude;
+    map<int,vector<Eq>> edges;
+    bool visited=false;
+};
+using Forest=map<int,Side>;
+string projection(const string& word,const vector<Eq>& eq,bool from){
+    string z;
+    for(auto e:eq)z.push_back(from?mod(word[e.first]+e.delta):word[e.second]);
+    return z;
+}
+bool reduce_tree(Forest& g,int x,int par){
+    auto& u=g.at(x);assert(!u.visited);
+    u.visited=true;
+    auto& words=stock[u.length];
+    if(u.edges.empty() && u.pins.empty() && u.exclude.empty()){
+        assert(!words.empty());u.allowed.push_back(0);return true;
+    }
+    for(int i=0;i<words.size();i++){
+        bool good=true;
+        for(int j:u.pins)if(words[i][j]!=0){good=false;break;}
+        for(auto [j,v]:u.exclude)if(words[i][j]==v){good=false;break;}
+        if(good)u.allowed.push_back(i);
+    }
+    if(u.allowed.empty())return false;
+    for(const auto& [y,eq]:u.edges)if(y!=par){
+        if(!reduce_tree(g,y,x))return false;
+        auto& child=g.at(y);
+        unordered_set<string> options;
+        options.reserve(min(90000,int(child.allowed.size())));
+        for(int k:child.allowed)options.insert(projection(stock[child.length][k],eq,false));
+        int r=0;
+        for(int k:u.allowed)
+            if(options.count(projection(words[k],eq,true)))u.allowed[r++]=k;
+        u.allowed.resize(r);
+        if(!r)return false;
+    }
+    return true;
+}
+void assign_tree(Forest& g,int x,int parent,int index,vector<int>& p){
+    auto& u=g.at(x);const string& w=stock[u.length][index];
+    for(int i=0;i<u.length;i++)p[x+i]=w[i];
+    for(auto& [y,eq]:u.edges)if(y!=parent){
+        auto key=projection(w,eq,true);auto& v=g.at(y);int choice=-1;
+        for(int z:v.allowed)if(projection(stock[v.length][z],eq,false)==key){
+            choice=z;break;
+        }
+        assert(choice>=0);assign_tree(g,y,x,choice,p);
+    }
+}
+bool possible(int a,int d,const string& path,int sign,bool show=false,bool strict=false){
+    assert(!show||!strict);
+    int i=a,j=a+d;
+    Forest g;
+    for(char c:path){
+        assert(c=='M'||c=='L'||c=='R');
+        assert(i<N && j<N);
+        int x=owner[i],y=owner[j];
+        if(c!='R'&&width[x]>=7)g[x].length=width[x];
+        if(c!='L'&&width[y]>=7)g[y].length=width[y];
+        if(c=='M'){
+            if(strict){
+                int diff=sign*(printed[j]-printed[i]);
+                if(width[x]>=7){g[x].exclude.emplace_back(i-x,0);g[x].exclude.emplace_back(i-x,mod(-diff));}
+                if(width[y]>=7){g[y].exclude.emplace_back(j-y,0);g[y].exclude.emplace_back(j-y,mod(diff));}
+            }
+            if(width[x]>=7&&width[y]>=7){
+                int diff=sign*(printed[j]-printed[i]);
+                g[x].edges[y].push_back({i-x,j-y,diff});
+                g[y].edges[x].push_back({j-y,i-x,-diff});
+            }
+        }else{
+            int pos=c=='L'?i:j;
+            assert(printed[pos]==0);
+            int z=owner[pos];
+            if(width[z]>=7)g[z].pins.push_back(pos-z);
+        }
+        i+=c!='R';j+=c!='L';
+    }
+    assert(i+14<a+d && j<=N);
+    vector<int> p(N,-1);vector<int> roots;
+    for(auto& [x,u]:g)if(!u.visited){
+        roots.push_back(x);if(!reduce_tree(g,x,-1))return false;
+    }
+    if(!show)return true;
+    for(int root:roots)assign_tree(g,root,-1,g.at(root).allowed.front(),p);
+    // Pick a key when a column is unconstrained. Complete all free
+    // short-word positions, then check both encryptions rune by rune.
+    int copied=0,shared=0;
+    i=a;j=a+d;
+    for(char c:path){
+        if(c=='M'){
+            int k=p[i]>=0?mod(printed[i]-sign*p[i]):
+                  p[j]>=0?mod(printed[j]-sign*p[j]):0;
+            for(int pos:{i,j}){
+                if(p[pos]<0)p[pos]=mod(sign*(printed[pos]-k));
+                assert(mod(k+sign*p[pos])==printed[pos]);
+            }
+            shared++;i++;j++;
+        }else{
+            int pos=c=='L'?i++:j++;
+            if(p[pos]<0)p[pos]=0;
+            assert(p[pos]==0&&printed[pos]==0);copied++;
+        }
+    }
+    for(auto& [x,u]:g){
+        string w(p.begin()+x,p.begin()+x+u.length);
+        auto& dict=stock[u.length];
+        assert(find(dict.begin(),dict.end(),w)!=dict.end());
+    }
+    cout<<"Sign "<<sign<<", starts "<<a<<" and "<<a+d<<", shifts "<<shared
+        <<", copies "<<copied<<", words "<<g.size()
+        <<", re-encrypted "<<shared*2+copied<<endl;
+    return true;
+}
+struct Ban{int a,d;string path;};
+const int Cap=21;
+struct Event{uint16_t y;uint8_t lane,flags;};
+struct Mask{uint64_t start=0,inside=0,end=0;};
+struct Path{uint64_t state;int16_t steps[Cap+1];};
+using Cell=vector<Path>;
+struct Walk {
+    int n,t;
+    vector<vector<Event>> row;
+    map<pair<int,int>,uint64_t> used;
+    Walk(int n,int t):n(n),t(t),row(n+1){}
+    void ban(int x,int d,const string& pattern,bool ordinary=false){
+        int y=x+d;
+        assert(x>=0 && d>=t && d<=n-t);
+        // A six- or seven-step diagonal starting at x uses bit x mod 8.
+        // At most seven consecutive such starts can meet at one vertex.
+        // The other paths get separate bits where their vertices intersect.
+        vector<pair<int,int>> nodes{{x,y}};
+        uint64_t live=255;
+        for(char c:pattern){
+            assert(c=='M'||c=='L'||c=='R');
+            x+=c!='R';y+=c!='L';
+            assert(x<=n&&y<=n);
+            nodes.emplace_back(x,y);
+        }
+        int lane=nodes[0].first%8;
+        if(!ordinary){
+            for(auto v:nodes)live|=used[v];
+            lane=8;
+            while(lane<64 && ((live>>lane)&1))lane++;
+            assert(lane<64);
+            for(auto v:nodes)used[v]|=uint64_t(1)<<lane;
+        }
+        for(int j=0;j<pattern.size();j++){
+            auto [a,b]=nodes[j+1];
+            int dir=pattern[j]=='M'?0:pattern[j]=='L'?1:2;
+            int flags=dir+(j==0?4:0)+(j+1==pattern.size()?8:0);
+            row[a].push_back({uint16_t(b),uint8_t(lane),uint8_t(flags)});
+        }
+    }
+    void solve(const vector<int>& s,int Q,int report){
+        assert(n==s.size() && 0<=Q && Q<=Cap);
+        vector<Cell> previous(n+1),current(n+1);
+        vector<vector<int>> peaks(n+1,vector<int>(Q+1,-1));
+        for(int x=0;x<=n-t;x++){
+            auto& events=row[x];
+            sort(events.begin(),events.end(),[](Event a,Event b){return a.y<b.y;});
+            size_t pos=0;
+            for(int y=x+t;y<=min(n,x+n-t);y++){
+                int d=y-x;
+                Mask mask[3];
+                while(pos<events.size() && events[pos].y<=y){
+                    const auto& ev=events[pos++];
+                    if(ev.y<y)continue;
+                    Mask& m=mask[ev.flags&3];
+                    uint64_t bit=uint64_t(1)<<ev.lane;
+                    if(ev.flags&4)m.start|=bit;
+                    else m.inside|=bit;
+                    if(ev.flags&8)m.end|=bit;
+                }
+                auto& dst=current[y];dst.clear();
+                // An alignment may start at any grid point.
+                dst.emplace_back();dst[0].state=0;
+                fill(dst[0].steps,dst[0].steps+Q+1,int16_t(-30000));
+                dst[0].steps[0]=0;
+                auto propagate=[&](const Cell& src,int kind){
+                    const auto& m=mask[kind];
+                    for(auto& p:src){
+                        uint64_t next=m.start|(m.inside&p.state);
+                        if(next&m.end)continue;
+                        int i=0;
+                        while(i<dst.size()&&dst[i].state!=next)i++;
+                        if(i==dst.size()){
+                            dst.emplace_back();dst[i].state=next;
+                            fill(dst[i].steps,dst[i].steps+Q+1,int16_t(-30000));
+                        }
+                        auto* u=dst[i].steps;
+                        if(kind==0)for(int k=0;k<=Q;k++)u[k]=max<int>(u[k],p.steps[k]+1);
+                        else for(int k=1;k<=Q;k++)u[k]=max(u[k],p.steps[k-1]);
+                    }
+                };
+                if(x>0)propagate(previous[y-1],0);
+                if(x>0&&s[x-1]==0&&d<n-t)propagate(previous[y],1);
+                if(d>t&&s[y-1]==0)propagate(current[y-1],2);
+                auto& b=peaks[d];
+                for(const auto& p:dst)for(int q=0;q<=Q;q++)b[q]=max(b[q],int(p.steps[q]));
+            }
+            current.swap(previous);
+        }
+        for(int q=0;q<=Q;q++){
+            int best=-1,count=0;
+            for(int d=t;d<=n-t;d++){
+                if(peaks[d][q]>=t){
+                    count++;
+                    if(report>0)cout<<"candidate "<<q<<" "<<d<<" "<<peaks[d][q]<<'\n';
+                }
+                best=max(best,peaks[d][q]);
+            }
+            cout<<"upper "<<q<<" "<<best<<" "<<count<<endl;
+            if(!report)assert(best<t);
+        }
+    }
+};
+
+void verify(int sign,int bound,const vector<Ban>& cert){
+    const int T=3301;
+    Walk grid(N,T);
+    auto local=compare_sites(sign);
+    int n6=0,n7=0;
+    for(int i=0;i<sites.size();i++)for(int j=i+1;j<sites.size();j++){
+        int a=sites[i].pos,d=sites[j].pos-a;
+        if(d<T||d>N-T)continue;
+        if(local[i][j]<6){grid.ban(a,d,"MMMMMM",true);n6++;}
+        else if(local[i][j]<7&&min(sites[i].text.size(),sites[j].text.size())==7){
+            grid.ban(a,d,"MMMMMMM",true);n7++;
+        }
+    }
+    cout<<"Local conflicts, sign "<<sign<<": "<<n6<<" six, "<<n7<<" seven"<<endl;
+    for(auto& z:cert){
+        if(possible(z.a,z.d,z.path,sign)){
+            cerr<<"Invalid conflict "<<z.a<<" "<<z.d<<" "<<z.path<<endl;exit(1);
+        }
+        grid.ban(z.a,z.d,z.path);
+    }
+    cout<<"Checked "<<cert.size()<<" additional conflicts"<<endl;
+    grid.solve(printed,bound,0);
+    int m,k;cin>>m>>k;assert(cin&&m>0&&k==1);
+    for(int t=0;t<m+k;t++){
+        int a,d;string p;cin>>a>>d>>p;assert(cin);
+        if(t>=m)assert(possible(a,d,p,sign));
+        assert(!possible(a,d,p,sign,false,t>=m));
+        grid.ban(a,d,p);
+    }
+    cout<<"Checked "<<m<<" further conflicts and "<<k<<" mandatory-F conflict"<<endl;
+    grid.solve(printed,bound+1,0);
+}
+int main(){
+    ios::sync_with_stdio(false);build();
+    int s,q,num,start,other,lc,rc;
+    while(cin>>s>>q>>num>>start>>other>>lc>>rc){
+        assert((s==1||s==-1)&&q>0&&lc+rc==q);
+        vector<int> left(lc),right(rc);
+        for(int& i:left)cin>>i;
+        for(int& i:right)cin>>i;
+        string route;int i=start,j=other;
+        for(int t=0;t<3301;t++){
+            while(find(left.begin(),left.end(),i)!=left.end()){route+='L';i++;}
+            while(find(right.begin(),right.end(),j)!=right.end()){route+='R';j++;}
+            route+='M';i++;j++;
+        }
+        assert(route.size()==3301+q);
+        assert(possible(start,other-start,route,s,true));
+        vector<Ban> bans(num);
+        for(auto& b:bans)cin>>b.a>>b.d>>b.path;
+        assert(cin);
+        verify(s,q-1,bans);
+    }
+}
+
+"""
+
+def run():
+    if not __debug__:raise RuntimeError('Use Python with assertions enabled')
+    data=load()
+    pool=dictionary()
+    # In this nine-column stretch we can see why mandatory F matters.
+    seq=[w for i in range(7,16) for w in data[i]]
+    printed=b''.join(seq)
+    anchors={};pos=0
+    for word in seq:anchors[pos]=len(word);pos+=len(word)
+    assert anchors[5125]==11 and anchors[9671]==12
+    delta=[(printed[9677+h]-printed[5125+h])%29 for h in range(6)]
+    assert delta==[17,16,22,9,1,5]
+    right={w[-6:] for w in pool[12]}
+    matches=[]
+    for w in pool[11]:
+        suffix=bytes((u+d)%29 for u,d in zip(w,delta))
+        if suffix in right:
+            matches.extend((w,v) for v in pool[12] if v[-6:]==suffix)
+    assert len(matches)==1
+    x,y=matches[0]
+    def show(w):return ''.join(names[i] for i in w)
+    assert (show(x),show(y))==('POTESTATIUE','NONCALUMNIATING')
+    step=(printed[5133]-x[8])%29
+    assert (x[8],printed[5133],step,printed[9685])==(10,3,22,22)
+    assert strict==[[5125,4552,'M'*9]]
+    print('Forced pair',show(x),show(y),'shift',step,'partner plaintext',names[(printed[9685]-step)%29],flush=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        cpp=root/'alignment.cpp';cpp.write_text(program)
+        exe=root/'alignment'
+        subprocess.run(['c++','-O3','-std=c++17',str(cpp),'-o',str(exe)],check=True)
+        with (root/'input').open('wb') as stream:
+            def line(*args):stream.write((' '.join(map(str,args))+'\n').encode())
+            def emit(w):stream.write(bytes(x+65 for x in w)+b'\n')
+            for batch in pool.values():
+                for w in batch:emit(w)
+            emit([])
+            for i in range(7,16):
+                for w in data[i]:emit(w)
+            emit([])
+            for sign,starts,left,right,conflicts in cases:
+                line(sign,len(left)+len(right),len(conflicts),*starts,len(left),len(right))
+                line(*left,*right)
+                for a,d,pattern in conflicts:line(a,d,pattern)
+                line(len(extra),len(strict))
+                for a,d,pattern in extra+strict:line(a,d,pattern)
+        with (root/'input').open('rb') as stream:
+            subprocess.run([str(exe)],stdin=stream,check=True,cwd=root)
+if __name__=='__main__':run()
