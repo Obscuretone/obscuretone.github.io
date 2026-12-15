@@ -1,0 +1,150 @@
+"""Shared shifts in three red headings. Python 3.10+ standard library.
+Run python3 -B heading-check.txt with the two files saved next to it.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All section and word indices are zero based. Results depend on this list,
+the spelling rules below, word boundaries, and the stated form of the key.
+"""
+import hashlib, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in (1,5,*range(7,16))}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool,eights=set(),set()
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<5:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    partial[j].add(t)
+        for t in partial[-1]:
+            v=bytes(t)
+            pool.update(v[j:j+5] for j in range(len(v)-4))
+            eights.update(v[j:j+8] for j in range(len(v)-7))
+    print("Five-rune fragments",len(pool),flush=True)
+    print("Eight-rune fragments",len(eights),flush=True)
+    return pool,eights
+
+
+def subtract(v,w):
+    return bytes((a-b)%29 for a,b in zip(v,w))
+def add(v,w):
+    return bytes((a+b)%29 for a,b in zip(v,w))
+def solve(rows,pool):
+    # For each five-column window, choose the first plaintext fragment.
+    # Adding the observed ciphertext differences gives the other two.
+    # Record which of the three checks, if any, would have to be waived.
+    groups=[]
+    for t in range(4):
+        cols=[r[t:t+5] for r in rows]
+        possible={None:set(),0:set(),1:set(),2:set()}
+        for i,j,k in [(0,1,2),(1,2,0)]:
+            u,v=subtract(cols[j],cols[i]),subtract(cols[k],cols[i])
+            for s in pool:
+                if add(s,u) not in pool:
+                    if i==0 and add(s,v) in pool:possible[j].add(subtract(cols[i],s))
+                    continue
+                if add(s,v) not in pool:possible[k].add(subtract(cols[i],s))
+                elif i==0:possible[None].add(subtract(cols[i],s))
+        groups.append(possible)
+    return groups
+def join(groups,skip=None):
+    paths={b''}
+    counts=[]
+    for t,g in enumerate(groups):
+        runs=g[None]
+        if skip and t==skip[1]:runs=runs|g[skip[0]]
+        if t==0:paths=runs
+        else:
+            # Each step reuses four shifts and adds one.
+            paths={p+bytes([i]) for p in paths for i in range(29)
+                   if p[-4:]+bytes([i]) in runs}
+        counts.append(len(paths))
+    return counts,paths
+def headings(data):
+    rows=[]
+    for i,page,n,m in [(8,3,2,11),(9,8,4,8),(13,27,3,12)]:
+        a,b=data[i][:2]
+        assert len(a)==n and len(b)==m and 0 not in a+b
+        v=(a+b)[4:12]
+        assert v==b[4-n:12-n] and len(v)==8
+        print('Page',page,''.join(abc[x] for x in v),list(v))
+        rows.append(v)
+    return rows
+def body(data,pool):
+    # Start the shifts on the first black rune after the red title.
+    # On 33 the red title comes partway down the page. Count runes
+    # across line breaks. We use a different set of pages here.
+    rows=[]
+    for i,page,red,size in [(12,23,4,8),(13,27,3,7),(14,33,2,6),(15,40,2,5)]:
+        word=data[i][red]
+        assert len(word)==size and 0 not in word
+        rows.append(word[:5])
+        print('Page',page,''.join(abc[x] for x in word[:5]))
+    keys={subtract(rows[0],s) for s in pool}
+    counts=[len(keys)]
+    for v in rows[1:]:
+        keys={k for k in keys if subtract(v,k) in pool}
+        counts.append(len(keys))
+    print('After the headings',counts)
+    assert not keys
+def main():
+    data=load()
+    rows=headings(data)
+    pool,eights=dictionary()
+    # Positive control. Plant a shared key in three ordinary words.
+    plain=[bytes(names.index(c) for c in word) for word in ('ABSOLUTE','ELEPHANT','BASEMENT')]
+    assert all(len(v)==8 for v in plain)
+    assert all(v[i:i+5] in pool for v in plain for i in range(4))
+    key=bytes([17,4,11,24,9,0,26,6])
+    test=[add(x,key) for x in plain]
+    assert key in join(solve(test,pool))[1]
+    print('Planted key recovered')
+    groups=solve(rows,pool)
+    print('Local counts',[len(g[None]) for g in groups])
+    counts,keys=join(groups)
+    print('Compatible prefixes',counts)
+    assert not keys and counts==[75,6,2,0]
+    total=set()
+    for r,page in enumerate([3,8,27]):
+        sizes=[]
+        for t in range(4):
+            _,survivors=join(groups,(r,t))
+            sizes.append(len(survivors))
+            for k in survivors:
+                p=[subtract(s,k) for s in rows]
+                missing=[(i,j) for i,s in enumerate(p) for j in range(4) if s[j:j+5] not in pool]
+                assert missing==[(r,t)]
+                assert all(add(s,k)==row for s,row in zip(p,rows))
+            total.update(survivors)
+        print('One gap on page',page,sizes)
+    print('Distinct eight-shift runs with one gap',len(total))
+    hits=sum(subtract(v,k) in eights for k in total for v in rows)
+    print('Recognized eight-rune fragments',hits,'of',len(total)*3)
+    assert len(total)==19 and hits==0
+    body(data,pool)
+if __name__=='__main__':
+    if not __debug__:raise SystemExit('Run without -O to keep the checks enabled.')
+    main()
