@@ -1,0 +1,278 @@
+//! Walk an independent quotation graph and test a single candidate at a time.
+//! Expects relikd's raw p40-53.txt, p54-55.txt, or the local list of words.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type List = Vec<usize>;
+fn runes(s: &str) -> List {
+    s.chars()
+        .filter_map(|c| ABC.chars().position(|v| v == c))
+        .collect()
+}
+fn indices(count: usize) -> List {
+    let mut p = vec![2];
+    let mut x = 3;
+    while p.len() < count {
+        if p.iter().take_while(|&&d| d * d <= x).all(|d| x % d != 0) {
+            p.push(x)
+        }
+        x += 2;
+    }
+    p.into_iter().map(|p| p % 29).collect()
+}
+type Forbidden = [usize; 29];
+struct Chain {
+    items: Vec<(usize, usize)>,
+    values: List,
+}
+fn graph(a: &[usize], b: &[usize], p: &[usize], q: &[usize], omit: bool) -> Option<Vec<Chain>> {
+    let mut adj: [Vec<(usize, usize)>; 29] = std::array::from_fn(|_| vec![]);
+    let mut ban = [0u32; 29];
+    let mut k = 0;
+    for j in 0..a.len() {
+        if omit && j == 18 {
+            continue;
+        }
+        let s = p[k];
+        let t = q[k];
+        k += 1;
+        let d = (b[j] + 29 - a[j]) % 29;
+        adj[s].push((t, d));
+        adj[t].push((s, (29 - d) % 29));
+        ban[s] |= 1 << a[j];
+        ban[t] |= 1 << b[j]
+    }
+    let mut groups = vec![];
+    let mut seen = [99; 29];
+    for start in (0..29).rev() {
+        if seen[start] != 99 {
+            continue;
+        }
+        let mut items = vec![(start, 0)];
+        seen[start] = 0;
+        let mut current = 0;
+        while current < items.len() {
+            let (s, v) = items[current];
+            current += 1;
+            for &(t, d) in &adj[s] {
+                let target = (v + d) % 29;
+                if seen[t] == 99 {
+                    items.push((t, target));
+                    seen[t] = target
+                } else if seen[t] != target {
+                    return None;
+                }
+            }
+        }
+        let values = (0..29)
+            .filter(|&rotation| {
+                items
+                    .iter()
+                    .all(|&(j, v)| ban[j] >> ((v + rotation) % 29) & 1 == 0)
+            })
+            .collect();
+        groups.push(Chain { items, values });
+    }
+    groups.sort_by_key(|g| {
+        (
+            std::cmp::Reverse(g.items.len()),
+            g.items
+                .iter()
+                .map(|&(x, _)| if x == 0 { 29 } else { x })
+                .min()
+                .unwrap(),
+        )
+    });
+    Some(groups)
+}
+struct Block {
+    start: usize,
+    stop: usize,
+    zero: bool,
+}
+struct Segment {
+    v: List,
+    blocks: Vec<Block>,
+    copies: usize,
+}
+impl Segment {
+    fn new(v: List) -> Self {
+        let mut blocks = vec![];
+        let mut left = 0;
+        for (j, &x) in v.iter().enumerate() {
+            if x == 0 {
+                blocks.push(Block {
+                    start: left,
+                    stop: j,
+                    zero: true,
+                });
+                left = j + 1;
+            }
+        }
+        let copies = blocks.len();
+        blocks.push(Block {
+            start: left,
+            stop: v.len(),
+            zero: false,
+        });
+        Self { v, blocks, copies }
+    }
+    // Each bit is a number of consumed F steps (not a shift value).
+    fn valid(
+        &self,
+        p: &List,
+        tab: &Forbidden,
+        start: usize,
+        rev: bool,
+        min: usize,
+        max: usize,
+    ) -> bool {
+        let mut states = 1u128;
+        for (k, w) in self.blocks.iter().enumerate() {
+            let mut output = 0u128;
+            'choice: while states != 0 {
+                let active = states.trailing_zeros() as usize;
+                states &= states - 1;
+                let paused = k - active;
+                let consumed = w.start - paused;
+                if rev && start < consumed + w.stop - w.start {
+                    continue;
+                }
+                let base = if rev {
+                    start - consumed
+                } else {
+                    start + consumed
+                };
+                for j in 0..w.stop - w.start {
+                    let next = if rev { base - 1 - j } else { base + j };
+                    if self.v[w.start + j] == tab[p[next]] {
+                        continue 'choice;
+                    }
+                }
+                if !w.zero {
+                    return paused >= min && paused <= max;
+                }
+                if paused < max {
+                    output |= 1u128 << active
+                }
+                let pos = if rev {
+                    base - (w.stop - w.start)
+                } else {
+                    base + (w.stop - w.start)
+                };
+                if paused + self.copies - k - 1 >= min
+                    && (!rev || pos != 0)
+                    && tab[p[pos - usize::from(rev)]] != 0
+                {
+                    output |= 1u128 << (active + 1)
+                }
+            }
+            if output == 0 {
+                return false;
+            }
+            states = output
+        }
+        false
+    }
+}
+struct Candidate<'a> {
+    p: &'a List,
+    segments: &'a [Segment; 3],
+    a: usize,
+    b: usize,
+    n: usize,
+    len: usize,
+    gap_pause: usize,
+}
+fn search(
+    c: &Candidate,
+    groups: &[Chain],
+    tab: &mut Forbidden,
+    counts: &mut [usize; 30],
+    depth: usize,
+) {
+    counts[depth] += 1;
+    let Some((g, rest)) = groups.split_first() else {
+        println!("solution {} {} {tab:?}", c.a, c.b);
+        return;
+    };
+    for &z in &g.values {
+        for &(slot, d) in &g.items {
+            tab[slot] = (d + z) % 29
+        }
+        if c.segments[0].valid(
+            c.p,
+            tab,
+            c.a,
+            true,
+            171usize.saturating_sub(c.a),
+            4.min(c.n + 170 - c.a),
+        ) && c.segments[2].valid(c.p, tab, c.b + c.len, false, 0, c.segments[2].copies)
+            && c.segments[1].valid(c.p, tab, c.b, true, c.gap_pause, c.gap_pause)
+        {
+            search(c, rest, tab, counts, depth + 1)
+        }
+    }
+    for &(slot, _) in &g.items {
+        tab[slot] = 99
+    }
+}
+fn main() {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let n: usize = args[0].parse().unwrap();
+    let len: usize = args[1].parse().unwrap();
+    let t = if args.len() > 2 {
+        args[2..]
+            .iter()
+            .flat_map(|path| runes(&fs::read_to_string(path).unwrap()))
+            .collect::<List>()
+    } else {
+        runes(&fs::read_to_string("search-rs/joins-alt.tmp").unwrap())[9640..].to_vec()
+    };
+    assert_eq!(t.len(), 3316);
+    let p = indices(n + 5000);
+    let (first, second) = (171, 2882);
+    let a = &t[first..first + len];
+    let b = &t[second..second + len];
+    let parts = [
+        Segment::new(t[..first].iter().rev().copied().collect()),
+        Segment::new(t[first + len..second].iter().rev().copied().collect()),
+        Segment::new(t[second + len..].to_vec()),
+    ];
+    assert_eq!(parts[0].copies, 4);
+    assert_eq!(
+        parts[1].copies,
+        if len == 21 {
+            113
+        } else if len == 17 {
+            114
+        } else {
+            115
+        }
+    );
+    for omit in [false, true] {
+        if omit && len < 19 {
+            continue;
+        }
+        let mut counts = [0usize; 30];
+        let mut layouts = 0usize;
+        for delta in 0..=parts[1].copies {
+            for x in (first - parts[0].copies..first + n).rev() {
+                let y = x + second - first - delta - usize::from(omit);
+                layouts += 1;
+                if let Some(g) = graph(a, b, &p[x..], &p[y..], omit) {
+                    let c = Candidate {
+                        p: &p,
+                        segments: &parts,
+                        a: x,
+                        b: y,
+                        n,
+                        len: len - usize::from(omit),
+                        gap_pause: delta,
+                    };
+                    search(&c, &g, &mut [99; 29], &mut counts, 0);
+                }
+            }
+        }
+        println!("omit={omit} n={n} len={len} layouts={layouts} counts={counts:?}")
+    }
+}

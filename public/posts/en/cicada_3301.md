@@ -1050,6 +1050,57 @@ We kept the settings and tried the next word with at least ten runes and no prin
 
 We went looking for a cycle and got a word about repetition. It lasted eleven runes.
 
+## December 15, 2026, three Fs
+
+Here’s a way a theory about this book can fail without translating a single word.
+
+Look at the two 14-word quotations on [page 40](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/40.jpg) and [page 53](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/53.jpg). Both start with words of five, seven, two, three and four runes. Suppose the first four words are identical in the original, right down to the spelling.
+
+![The F on page 53 is in position 16. The two on page 40 are in positions 1 and 17. None line up.](/images/cicada-3301/four-openings.svg)
+
+On page 56 an F in the original goes straight onto the page. It doesn’t use a prime. A different letter can also turn into F when it uses a prime.
+
+If there were an original F in those four words, it would show up in the same column in both rows. That never happens. So if the openings match, all 17 runes in each row have to use primes.
+
+### What we let the key do
+
+We gave the last section, pages 40 through 55, its own key. It could start at any of the first 12,956 primes. That’s the number of unsolved runes in the book, a limit we chose for the search.
+
+Divide the next prime by 29 and use the remainder to pick a shift. Write anything from 0 to 28 in each of the 29 slots. Use the same value as often as you like. Keep the table for the whole section. Spaces, punctuation and the number grid don’t advance the primes.
+
+Take the first column in the picture. The two printed numbers are 0 and 28. If they came from the same letter, the shift on page 53 has to be one less than the shift on page 40, wrapping around at 29. Each of the other columns gives another relationship. When two columns use the same slot, we can join the relationships together.
+
+There are four printed Fs before the first quotation and 114 between the end of those four words and the second quotation. That gives 12,960 possible prime positions for the first opening and 115 possible distances to the next one.
+
+Of 1,490,400 alignments, 519,849 got through the arithmetic.
+
+### The part that breaks
+
+The other 3,282 runes still have to work. Suppose a printed 9 uses a shift of 9. Subtract and you get zero, F. That can’t work. An original F would have been copied and we’d be looking at a zero on the page.
+
+Every time we reached a printed F we kept both possibilities if they worked. Copy it and save the prime, or spend the prime on another letter that turned into F. However we counted, we had to arrive at the second quotation on the prime we’d chosen for it.
+
+One partial key survived through seven groups of linked slots. It needed exactly 54 copies of F between the two openings. The next two slots to fill were 12 and 17. Choosing one fixed the other.
+
+| What we checked, in order | Choices left |
+|---|---|
+| The two openings | 28 |
+| The 171 runes before the first opening | 19 |
+| The 417 runes after the second opening | 7 |
+| The 2,694 runes between the openings | 0 |
+
+**No table worked.** Two Rust programs used different transcriptions and crossed the gap in opposite directions. They agreed on every count once we put tied groups of slots in the same order. We also gave the first checker 24 made-up passages with a matching opening and a known key. It accepted all 24.
+
+We never asked whether a letter was likely or a word existed. Under these rules, the first four words can’t be identical. We could be wrong about the words, the cipher or where to start counting.
+
+### What if we try a word list anyway?
+
+Before dropping the dictionary we tried to make all **five** opening words match. We let the computer multiply the printed numbers by any value from 1 through 28 before adding a shift. We kept only spellings from the earlier word list. In the fifth word the two rows finally have an F in the same column, so we tried both readings there.
+
+We got 7,233 fits, counting different settings separately. These are strings of dictionary spellings. For instance, one was `ECTAD RESURGE GING ROS PUDS`. None let us read the sixth word on either page with the same settings.
+
+Even if we stopped caring about words after the opening, the best fit got just 596 runes into the gap before it broke the F rule. It needed to get through 2,690.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1261,4 +1312,21 @@ The [four-remainder search](/downloads/cicada-3301/four-slots-check.txt) uses `l
 ```sh
 rustc --edition 2021 -O --crate-name four_slots four-slots-check.txt -o four-slots
 ./four-slots
+```
+
+For the four-word quotation test, save the [forward checker](/downloads/cicada-3301/four-openings-check.txt) beside `liber_primus_master.txt`. For the [reverse checker](/downloads/cicada-3301/quote-reverse-check.txt), save [pages 40–53](https://raw.githubusercontent.com/relikd/LiberPrayground/main/pages/p40-53.txt) and [pages 54–55](https://raw.githubusercontent.com/relikd/LiberPrayground/main/pages/p54-55.txt) as `p40-53.txt` and `p54-55.txt`.
+
+```sh
+rustc --edition 2021 -O --crate-name four_openings four-openings-check.txt -o four-openings
+./four-openings 12956 17 controls
+./four-openings 12956 17
+rustc --edition 2021 -O --crate-name quote_reverse quote-reverse-check.txt -o quote-reverse
+./quote-reverse 12956 17 p40-53.txt p54-55.txt
+```
+
+For the [five-word test](/downloads/cicada-3301/prime-quotes-check.txt), use the master transcription and `words_alpha.txt`. The two runs in the output treat the F in column 19 as an encrypted letter and as a copy, respectively.
+
+```sh
+rustc --edition 2021 -O --crate-name prime_quotes prime-quotes-check.txt -o prime-quotes
+./prime-quotes 12956
 ```
