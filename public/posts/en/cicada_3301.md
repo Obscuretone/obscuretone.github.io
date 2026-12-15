@@ -1152,6 +1152,36 @@ To check the program, we took the earlier example that starts at prime 11. We ch
 
 That still leaves room for two matching words, a change of alphabet or a different cipher. We haven’t translated either quotation.
 
+## December 15, 2026, every pilgrim
+
+[Page 56](https://github.com/relikd/LiberPrayground/blob/main/pages/solved_p56_an_end.txt) gives us three words that would fit the start of either quotation. EVERY has five runes, PILGRIM has seven and TO has two.
+
+We can get as far as EVERY PILGRIM T on either page if we test them separately. The O breaks it. On page 40 the reason goes all the way back to the sixth rune.
+
+### Why the O fails
+
+Keep the same prime table rules, with any of the first 12,956 primes as the starting point for the section. Let the one-rune words be anything at all. For now, each slot the phrase leaves blank can even take a different value every time it comes up.
+
+On page 53 there’s no way to fit EVERY PILGRIM TO. On page 40 there’s one place in the prime list where it still looks possible. The quotation has to start at index 3,561, counting from zero. Fourteen letters fix twelve of the shifts.
+
+Now pick a value for one of the empty slots, number 15, and keep it fixed.
+
+![Only shift 23 works after EVERY PILGRIM TO. It fails at the sixth rune on page 40.](/images/cicada-3301/slot-fifteen.svg)
+
+The 171 runes before the quotation allow 20 choices. The 3,131 after the phrase allow just one. Try that one, 23, and work backwards. By the sixth rune there’s only one prime index left, 3,396. Its prime has remainder 15 when divided by 29.
+
+The page shows D, worth 23. Take away 23 and you get zero, or F. Under the rule we borrowed from page 56, an F in the message would have gone straight onto the page as F.
+
+There’s an example in the download where the first 13 runes match and all 3,316 runes encrypt back to the page. The next rune is ING. We got EVERY PILGRIM TING.
+
+### Could they share just the first two words?
+
+We also finished the test we left open above. Put back the rule that all 15 one-rune words read A or I. Let the first two words of the quotations be anything, as long as they’re the same in both places. Two programs tried all 1,503,360 alignments. Neither found a fit.
+
+What if the openings are different? We took the solved sections one at a time and found only two adjacent pairs with lengths five and seven. One is EVERY PILGRIM. The other crosses the break between WARNING and BELIEVE. We tried each pair at each quotation, leaving the other quotation free. With the A or I rule, all four attempts failed.
+
+We still don’t know which cipher these pages use.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1417,4 +1447,33 @@ rustc --edition 2021 -O --crate-name short_reverse short-words-reverse.txt -o sh
 ./short-reverse 5 14 p40-53.txt p54-55.txt plant
 ./short-words 12956 20000000 14
 ./short-reverse 12956 14 p40-53.txt p54-55.txt
+```
+
+For the short check of EVERY PILGRIM TO, save the [slot 15 program](/downloads/cicada-3301/slot-fifteen.txt) beside `liber_primus_master.txt`. It tries all 29 shifts at the one remaining prime index for the opening. In the line for shift 23, the program gets through 165 runes going backwards and all 3,131 going forwards.
+
+```sh
+rustc --edition 2021 -O --crate-name slot15 slot-fifteen.txt -o slot15
+./slot15
+```
+
+The [phrase search](/downloads/cicada-3301/borrow.txt) recovers the 2,977 solved runes and checks each proposed opening against the whole section. The [independent replay](/downloads/cicada-3301/check-borrow.txt) uses the same two page files as the reverse checker. For a quicker run, save the [search output](/downloads/cicada-3301/borrow-log.txt) as `borrow.log` and skip the first two commands.
+
+```sh
+rustc --edition 2021 -O --crate-name borrow borrow.txt -o borrow
+./borrow > borrow.log
+rustc --edition 2021 -O --crate-name check_borrow check-borrow.txt -o check_borrow
+./check_borrow p40-53.txt p54-55.txt borrow.log
+```
+
+Look for `test a=171 n=14`. Of 12,960 possible prime indices at the quotation, 2,363 agree with the proposed letters. Six can reach the start of the section, 384 can reach the end, and just one can do both before we fix slot 15. The section labelled `n=13` checks the shorter guess. In the replay at `h=3561`, the last number in the third word is 21, the rune for ING.
+
+For the two matching words, use the [backward search](/downloads/cicada-3301/between.txt) and [forward search](/downloads/cicada-3301/confirm.txt). The first reads the master. The second reads the two page files. They cross the text between the quotations in opposite directions. The two short runs with `plant` should return the same 28 keys. In the full runs, 876,904 alignments have consistent shifts at the openings. The programs agree at each step down to zero.
+
+```sh
+rustc --edition 2021 -O --crate-name between between.txt -o between
+rustc --edition 2021 -O --crate-name confirm confirm.txt -o confirm
+./between 0 4 14 plant
+./confirm 5 14 p40-53.txt p54-55.txt plant
+./between 0 12955 12
+./confirm 12956 12 p40-53.txt p54-55.txt
 ```

@@ -1,0 +1,366 @@
+//! Test the known openings independently on relikd's pages.
+//! Run: check_borrow p40-53.txt p54-55.txt borrow.log
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type List = Vec<usize>;
+fn runes(s: &str) -> List {
+    s.chars()
+        .filter_map(|c| ABC.chars().position(|v| v == c))
+        .collect()
+}
+fn indices(count: usize) -> List {
+    let mut p = vec![2];
+    let mut x = 3;
+    while p.len() < count {
+        if p.iter().take_while(|&&d| d * d <= x).all(|d| x % d != 0) {
+            p.push(x)
+        }
+        x += 2;
+    }
+    p.into_iter().map(|p| p % 29).collect()
+}
+type Forbidden = [usize; 29];
+struct Block {
+    start: usize,
+    stop: usize,
+    zero: bool,
+}
+struct Segment {
+    v: List,
+    blocks: Vec<Block>,
+    copies: usize,
+}
+impl Segment {
+    fn new(v: List) -> Self {
+        let mut blocks = vec![];
+        let mut left = 0;
+        for (j, &x) in v.iter().enumerate() {
+            if x == 0 {
+                blocks.push(Block {
+                    start: left,
+                    stop: j,
+                    zero: true,
+                });
+                left = j + 1;
+            }
+        }
+        let copies = blocks.len();
+        blocks.push(Block {
+            start: left,
+            stop: v.len(),
+            zero: false,
+        });
+        Self { v, blocks, copies }
+    }
+    // Each bit is a number of consumed F steps (not a shift value).
+    fn valid(
+        &self,
+        p: &List,
+        tab: &Forbidden,
+        start: usize,
+        rev: bool,
+        min: usize,
+        max: usize,
+    ) -> bool {
+        let mut states = 1u128;
+        for (k, w) in self.blocks.iter().enumerate() {
+            let mut output = 0u128;
+            'choice: while states != 0 {
+                let active = states.trailing_zeros() as usize;
+                states &= states - 1;
+                let paused = k - active;
+                let consumed = w.start - paused;
+                if rev && start < consumed + w.stop - w.start {
+                    continue;
+                }
+                let base = if rev {
+                    start - consumed
+                } else {
+                    start + consumed
+                };
+                for j in 0..w.stop - w.start {
+                    let next = if rev { base - 1 - j } else { base + j };
+                    let x = self.v[w.start + j];
+                    let z = tab[p[next]];
+                    let ok = if x >= 29 {
+                        z == 99 || (z + 24) % 29 == x - 29 || (z + 10) % 29 == x - 29
+                    } else {
+                        x != z
+                    };
+                    if !ok {
+                        continue 'choice;
+                    }
+                }
+                if !w.zero {
+                    return paused >= min && paused <= max;
+                }
+                if paused < max {
+                    output |= 1u128 << active
+                }
+                let pos = if rev {
+                    base - (w.stop - w.start)
+                } else {
+                    base + (w.stop - w.start)
+                };
+                if paused + self.copies - k - 1 >= min
+                    && (!rev || pos != 0)
+                    && tab[p[pos - usize::from(rev)]] != 0
+                {
+                    output |= 1u128 << (active + 1)
+                }
+            }
+            if output == 0 {
+                return false;
+            }
+            states = output
+        }
+        false
+    }
+}
+
+fn recover(
+    c: &List,
+    pr: &List,
+    anchor: usize,
+    rev: bool,
+    z: &Forbidden,
+    lo: usize,
+    hi: usize,
+) -> List {
+    let mut used = vec![[0u8; 128]; c.len() + 1];
+    used[0][0] = 1;
+    let mut n = 0;
+    for (i, &x) in c.iter().enumerate() {
+        for j in 0..=n {
+            if used[i][j] == 0 {
+                continue;
+            }
+            if x == 0 && j < hi {
+                used[i + 1][j + 1] = 2
+            }
+            if rev && i - j >= anchor {
+                continue;
+            }
+            let pi = if rev {
+                anchor - 1 - (i - j)
+            } else {
+                anchor + i - j
+            };
+            if x != z[pr[pi]] {
+                used[i + 1][j] = 1
+            }
+        }
+        if x == 0 && n < hi {
+            n += 1
+        }
+    }
+    let mut j = (lo..=hi).find(|&j| used[c.len()][j] != 0).unwrap();
+    let mut copies = vec![];
+    for i in (0..c.len()).rev() {
+        match used[i + 1][j] {
+            2 => {
+                copies.push(i);
+                j -= 1
+            }
+            1 => (),
+            _ => panic!(),
+        }
+    }
+    assert_eq!(j, 0);
+    copies
+}
+fn inspect(
+    c: &List,
+    p: &List,
+    a: usize,
+    h: usize,
+    plain: &[usize],
+    z: &Forbidden,
+) -> (usize, List, usize) {
+    let l: List = c[..a].iter().rev().copied().collect();
+    let b = a + plain.len();
+    let r = c[b..].to_vec();
+    let pre = l.iter().filter(|&&x| x == 0).count();
+    let left = recover(
+        &l,
+        p,
+        h,
+        true,
+        z,
+        a.saturating_sub(h),
+        pre.min(a + 12955 - h),
+    );
+    let right = recover(
+        &r,
+        p,
+        h + plain.len(),
+        false,
+        z,
+        0,
+        r.iter().filter(|&&x| x == 0).count(),
+    );
+    let mut pause = vec![false; c.len()];
+    let start = h + left.len() - a;
+    for i in left {
+        pause[a - 1 - i] = true
+    }
+    for i in right {
+        pause[b + i] = true
+    }
+    assert!(start < 12956);
+    let mut j = start;
+    let mut words = vec![];
+    for (i, &x) in c.iter().enumerate() {
+        if i == a {
+            assert_eq!(j, h)
+        }
+        let y = if pause[i] {
+            assert_eq!(x, 0);
+            0
+        } else {
+            let t = (x + 29 - z[p[j]]) % 29;
+            assert_ne!(t, 0);
+            t
+        };
+        words.push(y);
+        let back = if y == 0 {
+            0
+        } else {
+            let t = (y + z[p[j]]) % 29;
+            j += 1;
+            t
+        };
+        assert_eq!(back, x);
+    }
+    assert_eq!(&words[a..b], plain);
+    (
+        start,
+        words[a..a + 21].to_vec(),
+        pause.iter().filter(|&&x| x).count(),
+    )
+}
+fn digits(s: &str) -> List {
+    s.split(|x: char| !x.is_ascii_digit())
+        .filter(|v| !v.is_empty())
+        .map(|s| s.parse().unwrap())
+        .collect()
+}
+fn main() {
+    let args: Vec<_> = std::env::args().collect();
+    let c: List = args[1..3]
+        .iter()
+        .flat_map(|p| runes(&fs::read_to_string(p).unwrap()))
+        .collect();
+    assert_eq!(c.len(), 3316);
+    let p = indices(17000);
+    let log = fs::read_to_string(&args[3]).unwrap();
+    let mut marked = c.clone();
+    for j in [
+        136, 306, 1211, 1332, 1355, 1446, 1886, 2007, 2162, 2311, 2525, 2593, 2614, 3008, 3130,
+    ] {
+        marked[j] += 29
+    }
+    let warning = [7, 24, 4, 9, 21, 17, 18, 20, 10, 18, 1, 18];
+    let pilgrim = [
+        18, 1, 18, 4, 26, 13, 10, 20, 6, 4, 10, 19, 16, 3, 15, 18, 18, 5, 3, 1, 16,
+    ];
+    for plain in [
+        &warning[..],
+        &pilgrim[..12],
+        &pilgrim[..13],
+        &pilgrim[..14],
+        &pilgrim[..],
+    ] {
+        for a in [171usize, 2882] {
+            let n = plain.len();
+            let label = if plain[0] == 7 { "WARNING" } else { "EUERY" };
+            let l = Segment::new(c[..a].iter().rev().copied().collect());
+            let r = Segment::new(c[a + n..].to_vec());
+            let al = Segment::new(marked[..a].iter().rev().copied().collect());
+            let ar = Segment::new(marked[a + n..].to_vec());
+            let mut counts = [0; 6];
+            let mut relaxed = std::collections::BTreeSet::new();
+            println!("test a={a} n={n} {label}");
+            'start: for h in (a - l.copies..a + 12956).rev() {
+                counts[0] += 1;
+                let mut tab = [99; 29];
+                for i in (0..n).rev() {
+                    let s = p[h + i];
+                    let d = (29 + c[a + i] - plain[i]) % 29;
+                    if tab[s] != 99 && tab[s] != d {
+                        continue 'start;
+                    }
+                    tab[s] = d
+                }
+                counts[1] += 1;
+                let lo = a.saturating_sub(h);
+                let hi = l.copies.min(a + 12955 - h);
+                let left = l.valid(&p, &tab, h, true, lo, hi);
+                let right = r.valid(&p, &tab, h + n, false, 0, r.copies);
+                if left {
+                    counts[2] += 1
+                }
+                if right {
+                    counts[3] += 1
+                }
+                if !(left && right) {
+                    continue;
+                }
+                counts[4] += 1;
+                relaxed.insert(h);
+                let ai = al.valid(&p, &tab, h, true, lo, hi)
+                    && ar.valid(&p, &tab, h + n, false, 0, r.copies);
+                if ai {
+                    counts[5] += 1
+                }
+                if n < 13 && !ai {
+                    continue;
+                }
+                let (u, v) = if ai { (&al, &ar) } else { (&l, &r) };
+                let mut impossible = vec![];
+                for s in 0..29 {
+                    if tab[s] != 99 {
+                        continue;
+                    }
+                    let mut lhs = vec![];
+                    let mut rhs = vec![];
+                    for z in 0..29 {
+                        tab[s] = z;
+                        if u.valid(&p, &tab, h, true, lo, hi) {
+                            lhs.push(z)
+                        }
+                        if v.valid(&p, &tab, h + n, false, 0, v.copies) {
+                            rhs.push(z)
+                        }
+                    }
+                    tab[s] = 99;
+                    if !lhs.iter().any(|x| rhs.contains(x)) {
+                        if n == 14 {
+                            println!("slot={s} left={lhs:?} right={rhs:?}")
+                        }
+                        impossible.push(s)
+                    }
+                }
+                println!("h={h} ai={ai} excluded={impossible:?}");
+            }
+            println!("counts={counts:?}");
+            let mut seen = std::collections::BTreeSet::new();
+            let prefix = format!("try a={a} n={n} {label}");
+            if let Some((_, s)) = log.split_once(&prefix) {
+                let rows = s.split("full=").next().unwrap();
+                for line in rows.lines().filter(|s| s.starts_with("complete ")) {
+                    let nums = digits(line);
+                    let h = nums[0];
+                    assert!(relaxed.contains(&h));
+                    let z: Forbidden = nums[1..].try_into().unwrap();
+                    assert!(seen.insert(h));
+                    let (start, opening, pauses) = inspect(&c, &p, a, h, plain, &z);
+                    if seen.len() == 1 || opening[12] == 16 {
+                        println!("replay h={h} start={start} copies={pauses} opening={opening:?}")
+                    }
+                }
+                println!("replayed={}", seen.len());
+            }
+        }
+    }
+}
