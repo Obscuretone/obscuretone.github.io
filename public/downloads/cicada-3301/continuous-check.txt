@@ -1,0 +1,352 @@
+"""An exact exclusion test for continuous additive cycles on Liber Primus.
+Python 3.10+, c++ with C++17 support. No network. Run in a clean folder:
+python3 -B continuous-check.txt
+To test a single period, append its number, for example 3301.
+Save both inputs next to the program. No network access is needed.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All section and word indices are zero based. Results depend on this list,
+the spelling rules below, word boundaries, and the stated form of the key.
+"""
+import subprocess, sys, tempfile
+import hashlib, re
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in (1,5,*range(7,16))}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+
+def write_case(out,words):
+    x=f=0
+    rows=[]
+    for w in words:
+        if len(w)-w.count(0)>=7:
+            rows.append((x,f,len(w),*w))
+        x+=len(w)
+        f+=w.count(0)
+    print(len(rows),file=out)
+    for row in rows:print(*row,file=out)
+
+def example(data,pool):
+    # Zero-based rune offsets in the open book. Compare plaintext differences.
+    first=data[7][5]
+    second=data[9][341]
+    a=sum(map(len,data[7][:5]))+5
+    b=sum(map(len,data[7]+data[8]+data[9][:341]))
+    assert a==28 and b==3405 and b-a-76==3301
+    assert len(first)==11 and len(second)==14 and 0 not in first+second
+    tails={p[-6:] for p in pool[11]}
+    heads={p[:6] for p in pool[14]}
+    delta=[(u-v)%29 for u,v in zip(second,first[-6:])]
+    assert not any(bytes((x+d)%29 for x,d in zip(t,delta)) in heads for t in tails)
+    print('Tail and head counts',len(tails),len(heads),'differences',delta,flush=True)
+
+def full(data,pool,period):
+    example(data,pool)
+    with tempfile.TemporaryDirectory() as d:
+        root=Path(d)
+        cpp=root/'cycle.cpp'
+        exe=root/'cycle'
+        cpp.write_text(program)
+        subprocess.run(['c++','-std=c++17','-O3',str(cpp),'-o',str(exe)],check=True)
+        with (root/'spellings').open('wb') as f:
+            for n,spellings in pool.items():
+                for v in spellings:f.write(bytes([n])+v)
+        with (root/'positions').open('w') as out:
+            write_case(out,data[1])
+            write_case(out,data[5])
+            # Include the short caption for counting steps but do not
+            # require its words to have any particular spelling.
+            words=[w for i in range(7,16) for w in data[i]]
+            assert sum(map(len,words))==12956
+            assert all(len(w)-w.count(0)<7 for w in data[10])
+            write_case(out,words)
+        subprocess.run([str(exe),str(period)],cwd=d,check=True)
+
+program=r"""
+#include <algorithm>
+#include <array>
+#include <bitset>
+#include <cassert>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <tuple>
+#include <vector>
+using namespace std;
+using U=uint64_t;
+constexpr int M=270,B=465;
+struct Word{int start,count;string c;};
+struct Run{int owner,x,g;};
+struct Pair{int i,j,d;};
+vector<string> stock[15];
+vector<Word> words;
+vector<Run> runs;
+vector<Pair> pairs;
+int n,F[M];
+bool six[1700][1700],seven[1700][1700];
+void input(ifstream& fin){
+    words.clear();runs.clear();pairs.clear();n=0;
+    for(auto& row:six)fill(begin(row),end(row),false);
+    for(auto& row:seven)fill(begin(row),end(row),false);
+    int count;fin>>count;
+    for(int i=0;i<count;i++){
+        int x,f,l;fin>>x>>f>>l;
+        assert(n<M);
+        if(!n || F[n-1]!=f)F[n++]=f;
+        string text;
+        for(int j=0;j<l;j++){int y;fin>>y;text.push_back(y);}
+        int m=l-5-std::count(text.begin(),text.end(),0);
+        assert(m>=2);
+        words.push_back({int(runs.size()),m,text});
+        for(int t=0;t<m;t++)runs.push_back({i,x+t,n-1});
+    }
+    assert(runs.size()<1700 && n>0 && F[n-1]<B);
+}
+// Enumerate possible shifts for every spelling with every allowed subset of
+// F copies. At least l shifts are used in a word with l non-F runes. Index
+// the first l-5 runs of six and the first l-6 runs of seven. For each start
+// store six shifts, a seventh shift (or sentinel 31) and an 11-bit index.
+// Each group of matching six-shift prefixes is processed in one bucket.
+void compare(int batches){
+    vector<U> block;
+    for(int part=0;part<batches;part++){
+        block.clear();
+        for(auto &w:words){
+            auto &c=w.c;
+            for(auto &p:stock[c.size()]){
+                int choices=0;
+                for(int i=0;i<c.size();i++)if(!c[i]&&!p[i])choices|=1<<i;
+                for(int mask=choices;;mask=(mask-1)&choices){
+                    int v[15];int t=0;
+                    for(int i=0;i<c.size();i++)if(!(mask>>i&1))v[t++]=(c[i]+29-p[i])%29;
+                    assert(t>=w.count+5);
+                    U m=0;
+                    for(int j=0;j<w.count+5;j++){
+                        m=((m<<5)|v[j])&((1ULL<<30)-1);
+                        if(j<5 || ((m*0xa24baed4963ee407ULL)>>56)%batches!=part)continue;
+                        int last=j+1==w.count+5?31:v[j+1];
+                        block.push_back((m<<16)|(last<<11)|(w.start+j-5));
+                    }
+                    if(!mask)break;
+                }
+            }
+        }
+        sort(block.begin(),block.end());
+        block.erase(unique(block.begin(),block.end()),block.end());
+        for(size_t i=0;i<block.size();i++){
+            for(size_t j=i+1;j<block.size() && (block[i]>>16)==(block[j]>>16);j++){
+                int a=block[i]&2047,b=block[j]&2047;
+                if(a>b)swap(a,b);
+                six[a][b]=true;
+                if((block[i]>>11)==(block[j]>>11) && ((block[i]>>11)&31)!=31)seven[a][b]=true;
+            }
+        }
+    }
+    int c6=0,c7=0;
+    for(int i=0;i<runs.size();i++)for(int j=i+1;j<runs.size();j++){
+        auto a=runs[i],b=runs[j];
+        if(a.owner==b.owner)continue;
+        bool common7=seven[i][j];
+        bool require7=(i+1<runs.size() && runs[i+1].owner==a.owner &&
+                       j+1<runs.size() && runs[j+1].owner==b.owner);
+        c6+=!six[i][j];c7+=require7 && !common7;
+        if(!six[i][j] || (require7 && !common7))pairs.push_back({a.g,b.g,b.x-a.x});
+    }
+    // Repeated exclusions of the same difference are interchangeable.
+    auto as_tuple=[](Pair a){return make_tuple(a.i,a.j,a.d);};
+    sort(pairs.begin(),pairs.end(),[&](Pair a,Pair b){return as_tuple(a)<as_tuple(b);});
+    pairs.erase(unique(pairs.begin(),pairs.end(),[&](Pair a,Pair b){return as_tuple(a)==as_tuple(b);}),pairs.end());
+    cout<<words.size()<<" words, "<<c6<<" incompatible sixes, "<<c7<<" incompatible sevens"<<endl;
+}
+// The pause count q[i] before a word is shared by every word with the
+// same number F[i] of earlier printed Fs. For two runs with printed
+// distance d, disjoint shift sets rule out q[j]-q[i] = d (mod period).
+bitset<B> excluded[M][M];
+vector<pair<int,int>> active;
+int splits,leaves;
+bool detail;
+struct Bounds{
+    short low[M][M];
+    // low[i][j] <= q[j]-q[i]. A new lower bound on one difference
+    // tightens every path through that edge. The matrix starts closed
+    // under addition. A positive closed path is impossible.
+    bool tighten(int a,int b,int value){
+        if(low[a][b]>=value)return true;
+        if(low[b][a]+value>0)return false;
+        int left[M],count=0;
+        for(int i=0;i<n;i++)if(low[i][a]+value>low[i][b])left[count++]=i;
+        for(int j=0;j<n;j++){
+            int right=value+low[b][j];
+            if(right<=low[a][j])continue;
+            for(int k=0;k<count;k++){
+                int i=left[k];
+                int sum=low[i][a]+right;
+                if(sum>low[i][j])low[i][j]=sum;
+            }
+        }
+        return true;
+    }
+    bool close(){
+        for(;;){
+            bool changed=false;
+            for(auto [i,j]:active){
+                int a=low[i][j],b=-low[j][i];
+                while(a<=b&&excluded[i][j][a])++a;
+                while(a<=b&&excluded[i][j][b])--b;
+                if(a>b)return false;
+                if(a>low[i][j] || b<-low[j][i]){
+                    changed=true;
+                    if(!tighten(i,j,a)||!tighten(j,i,-b))return false;
+                }
+            }
+            if(!changed)return true;
+        }
+    }
+    bool possible(int depth){
+        if(!close()){++leaves;return false;}
+        // Construct a candidate from the average of feasible interval
+        // endpoints. It may land inside a forbidden band. Any such band
+        // gives two exhaustive subcases, below it and above it.
+        int q[M]={};
+        for(int i=0;i<n;i++){
+            for(int j=0;j<n;j++)q[i]+=low[0][j]-low[i][j];
+            q[i]/=n;
+        }
+        int best=-1,u=0,v=0,a=0,b=0;
+        for(auto [i,j]:active){
+            int d=q[j]-q[i];
+            assert(d>=low[i][j]&&d<=-low[j][i]);
+            if(!excluded[i][j][d])continue;
+            int l=d,h=d;
+            while(excluded[i][j][l])--l;
+            while(excluded[i][j][h])++h;
+            int score=(h-l)*10000/(1-low[j][i]-low[i][j]);
+            if(score>best){best=score;u=i;v=j;a=l;b=h;}
+        }
+        if(best<0)return true; // necessary conditions only
+        ++splits;
+        if(detail)cout<<string(depth,' ')<<"F counts "<<F[u]<<" and "<<F[v]
+                      <<": at most "<<a<<" or at least "<<b<<" pauses"<<endl;
+        auto child=make_unique<Bounds>(*this);
+        if(child->tighten(v,u,-a)){
+            if(child->possible(depth+1))return true;
+        }else ++leaves;
+        if(!tighten(u,v,b)){++leaves;return false;}
+        return possible(depth+1);
+    }
+};
+bool test(int p){
+    leaves=splits=0;
+    for(auto [i,j]:active)excluded[i][j].reset();
+    active.clear();
+    for(auto [i,j,x]:pairs){
+        int d=x%p;
+        if(d>F[j]-F[i])continue;
+        if(i==j){++leaves;return false;}
+        if(excluded[i][j].none())active.push_back({i,j});
+        for(;d<=F[j]-F[i];d+=p)excluded[i][j].set(d);
+    }
+    auto root=make_unique<Bounds>();
+    for(int i=0;i<n;i++)for(int j=0;j<n;j++)root->low[i][j]=min(0,F[j]-F[i]);
+    return root->possible(0);
+}
+// A single candidate schedule, one cumulative count per group. It was
+// found using the seven-shift conditions alone and is only an example.
+// The exclusion search below starts over and never uses these counts.
+void illustration(){
+    const int q[]={
+        0,0,2,3,4,5,8,10,13,15,16,16,16,16,16,17,17,17,19,19,
+        20,20,21,21,21,21,22,23,26,28,28,29,29,29,30,31,32,34,36,37,
+        40,41,41,42,43,43,46,47,49,50,51,55,56,57,59,59,60,61,64,67,
+        68,70,73,74,76,76,77,78,79,82,83,85,86,87,90,90,92,94,95,98,
+        99,100,104,106,107,108,108,108,109,112,114,115,116,118,119,122,124,127,127,129,
+        130,132,133,134,134,136,136,137,138,139,139,139,142,144,144,145,150,151,151,152,
+        153,154,154,154,154,154,155,156,158,160,161,162,163,164,166,169,171,172,173,174,
+        175,178,179,184,187,188,191,192,193,193,197,200,201,201,204,205,205,207,207,208,
+        209,210,211,212,213,215,216,217,218,218,218,218,218,219,221,223,224,225,226,227,
+        227,227,227,227,227,227,227,227,227,227,227,227,227,227,227,228,228,228,228,228,
+        228,228,228,228,228,228,229,229,229,229,229,229,229,229,229,229,229,230,232,232,
+        235,237,238,239,240,240,241,242,244,245,246,247,248,249,251,251,251,251,255,257,
+        258,259,262,263,264,266,269,274,274,276,276,279,280,281,283,283,285,285,286,287,
+        288,289,289,290,291,
+    };
+    assert(int(sizeof(q)/sizeof(q[0]))==n && !q[0] && q[n-1]==291);
+    for(int j=1;j<n;j++)assert(0<=q[j]-q[j-1]&&q[j]-q[j-1]<=F[j]-F[j-1]);
+    int all6=0,all7=0,bad6=0,bad7=0;
+    bool example=false;
+    for(int i=0;i<runs.size();i++)for(int j=i+1;j<runs.size();j++){
+        auto a=runs[i],b=runs[j];
+        if(a.owner==b.owner || (b.x-a.x+q[a.g]-q[b.g])%3301)continue;
+        ++all6;bad6+=!six[i][j];
+        if(i+1<runs.size()&&runs[i+1].owner==a.owner&&j+1<runs.size()&&runs[j+1].owner==b.owner){
+            ++all7;bad7+=!seven[i][j];
+        }
+        if(a.x==28 && b.x==3405 && q[b.g]-q[a.g]==76 && !six[i][j])example=true;
+    }
+    cout<<"Example at 3301: incompatible pairs of sevens "<<bad7<<"/"<<all7
+        <<", sixes "<<bad6<<"/"<<all6<<endl;
+    assert(example && !bad7 && all7==28 && all6==152 && bad6>0);
+}
+int main(int argc,char**argv){
+    ifstream file("spellings",ios::binary),in("positions");
+    char l;
+    while(file.get(l)){string v(l,' ');file.read(&v[0],l);stock[l].push_back(v);}
+    for(int p:{8,13}){
+        input(in);compare(1);assert(test(p));
+        cout<<"Known period "<<p<<" retained"<<endl;
+    }
+    input(in);compare(32);
+    assert(n==265 && words.size()==514 && runs.size()==1654);
+    illustration();
+    int chosen=stoi(argv[1]),total=0,branches=0;
+    for(int p=chosen?chosen:1;p<=(chosen?chosen:3301);p++){
+        detail=chosen||p==3301;
+        if(test(p)){cerr<<"Unresolved period "<<p<<endl;return 1;}
+        assert(leaves==splits+1);
+        branches+=splits;++total;
+        if(detail || !(p%250))cout<<"Rejected through "<<p<<" (last period needed "<<splits<<" splits)"<<endl;
+    }
+    cout<<total<<" periods excluded, "<<branches<<" splits"<<endl;
+}
+"""
+if __name__=='__main__':
+    if not __debug__:raise SystemExit('Run without -O so every check executes.')
+    period=0 if len(sys.argv)==1 else int(sys.argv[1])
+    if not 0<=period<=3301:raise SystemExit('Choose a period between 1 and 3301.')
+    full(load(),dictionary(),period)
