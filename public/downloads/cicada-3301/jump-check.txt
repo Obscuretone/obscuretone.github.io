@@ -1,0 +1,106 @@
+"""Could both quoted openings encode the same 21 runes using even shifts?
+Run python3 -B jump-check.txt (3.10+, no packages or network needed).
+Save this input in the same directory under its original name:
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+
+Treat the 20 jumps inside each passage as the symbols for runes 2-21.
+Take the forward difference in the printed rune alphabet modulo 29, even
+at a space or line break. Assign the 28 nonzero jumps to slots 0-27 in
+ANY fixed order. Decode by subtracting a shift modulo 28, with the same
+one-to-one plaintext alphabet on both pages. Equal plaintext and equal
+shift parity at a position require both jumps to occupy slots of the
+same parity. We do not assume the first rune has any particular key.
+
+The matching plaintext is a hypothesis. This does not decode either page.
+"""
+import hashlib
+import math
+import re
+from pathlib import Path
+
+if not __debug__:
+    raise SystemExit("Run without -O to enable the checks.")
+data = Path(__file__).with_name("liber_primus_master.txt").read_bytes()
+assert hashlib.sha256(data).hexdigest() == "df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746"
+abc = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ"
+book = "$".join(data.decode().split("\n\n",1)[1].split("$")[7:16])
+pages = book.split("%")[1:]
+all_runes = "".join(c for c in book if c in abc)
+assert len(pages) == 56 and len(all_runes) == 12956
+assert sum(u == v for u,v in zip(all_runes,all_runes[1:])) == 86
+def opening(page, start, first_word):
+    # The master omits the quotation marks. Locate the opening on the
+    # corresponding scan using its first word, then verify its global index.
+    words = re.findall("["+abc+"]+",re.sub(r"[/\s]","",pages[page]))
+    assert words.count(first_word) == 1
+    i = words.index(first_word)
+    w = words[i:i+5]
+    assert list(map(len,w)) == [5,7,2,3,4]
+    assert sum(c in abc for p in pages[:page] for c in p) + sum(map(len,words[:i])) == start
+    assert "".join(w) == all_runes[start:start+21]
+    r = [abc.index(c) for c in "".join(w)]
+    jumps = [(b-a)%29 for a,b in zip(r,r[1:])]
+    assert 0 not in jumps and len(jumps) == 20
+    print("Page",page,*w)
+    print("Jumps",*jumps)
+    return jumps
+
+x = opening(40,9811,"ᚠᛞᚱᛠᚷ")
+y = opening(53,12522,"ᛠᛉᚣᛇᚱ")
+pairs = list(zip(x,y,strict=True))
+def groups(edges):
+    parts = [{j} for j in range(1,29)]
+    for u,v in edges:
+        a,b = (next(g for g in parts if j in g) for j in (u,v))
+        if a is not b:
+            a.update(b)
+            parts.remove(b)
+    return sorted(parts,key=len,reverse=True)
+
+def splits(edges):
+    # A side of size 14 must contain whole connected groups. ways[i]
+    # counts the ways to choose i elements after considering each group.
+    ways = [1] + [0]*14
+    for g in groups(edges):
+        for n in range(14,len(g)-1,-1):
+            ways[n] += ways[n-len(g)]
+    assert ways[14]%2 == 0
+    return ways[14]//2   # exchanging sides gives the same split
+
+assert splits([]) == math.comb(28,14)//2 == 20058300
+print("Splits through runes 1 to 21",*[splits(pairs[:n]) for n in range(21)])
+before = groups(pairs[:-1])
+after = groups(pairs)
+assert pairs[-1] == (7,26)
+assert 26 in before[0] and 7 in before[1]
+assert (len(before[0]),len(before[1]),len(after[0])) == (13,4,17)
+print("Before final jump",sorted(before[0]),sorted(before[1]))
+print("After final jump",sorted(after[0]))
+assert splits(pairs[:-1]) == 6 and splits(pairs) == 0
+
+# Drop each condition separately. Every surviving split must fail that
+# condition, because no split satisfies all 20.
+exceptions = {}
+for i in range(20):
+    edges = pairs[:i] + pairs[i+1:]
+    count = splits(edges)
+    if not count:
+        continue
+    exceptions[i+2] = count
+    # Exhibit a complete assignment. All shifts on the first page can be
+    # zero. On the second, take the difference of assigned slot numbers.
+    parts = groups(edges)
+    seen = {0:frozenset()}
+    for g in parts:
+        for n,s in list(seen.items()):
+            seen[n+len(g)] = s | g
+    evens = sorted(seen[14])
+    odds = sorted(set(range(1,29)) - seen[14])
+    slots = [v for pair in zip(evens,odds,strict=True) for v in pair]
+    assert sorted(slots) == list(range(1,29))
+    shifts = [(slots.index(b)-slots.index(a))%28 for a,b in pairs]
+    assert [j+2 for j,k in enumerate(shifts) if k%2] == [i+2]
+    assert [slots[(slots.index(a)+k)%28] for a,k in zip(x,shifts)] == y
+    print("Allow rune",i+2,"alone to differ in parity. Splits",count,"Example even slots",evens)
+assert exceptions == {13:16,21:6}
+print("All checks passed. Conditional exclusion only.")

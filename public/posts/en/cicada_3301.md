@@ -93,15 +93,44 @@ The [line checker](/downloads/cicada-3301/line-permutation-check.txt) then build
 
 The program picked the swaps after seeing where the one-rune words were. The test I care about now is whether a rule picked on one part of the book can predict a passage we held back.
 
+## December 15, 2026, the last jump
+
+The line trick didn’t hold up. When we made Codex learn a rearrangement from earlier lines and use it on later ones of the same length, the result still read like the sample above.
+
+Look at the quotation that starts on the ninth line of [page 40](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/40.jpg) and the one on the third line of [page 53](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/53.jpg). Both have 14 words. Count the runes in the first five words of each and you get 5, 7, 2, 3, 4. The sixth words are different lengths.
+
+Suppose those first five words say exactly the same thing, spelled the same way. We don’t know that they do. What would it tell us about the key?
+
+[Other solvers have counted](https://github.com/Leo-Y-Zhang/LiberPrimusAnalysis/blob/main/docs/REPORT.md) just 86 places in the unsolved text where a rune repeats immediately. That’s out of 12,955 chances. One idea is that the message is in how far you move around the alphabet from one rune to the next. A repeat would mean you stayed put. That leaves 28 different ways to move.
+
+Put those 28 jumps on a wheel in any order you like. Number the slots 0 through 27. To read a rune, find the jump on the wheel and move back by the amount the key tells you. Each slot stands for a different plaintext rune. Keep the same wheel for both pages.
+
+Now try an idea from page 56. Subtract one from an odd prime and you get an even number. On a wheel with 28 slots, an even shift takes you from even to even or odd to odd. Draw a line down a sheet of paper. Put the jumps in even slots on one side and the ones in odd slots on the other. Each side has room for 14 jumps.
+
+The first two runes in the quote on page 40 are numbered 0 and 23. That’s a jump of 23. On page 53 they’re 28 and 14. Going forward and wrapping around the 29-rune alphabet gives us a jump of 15. If the second rune decodes the same way on both pages, 23 and 15 have to go on the same side of the line. Two jumps later we get 24 paired with 15. Now all three belong together.
+
+We kept going across the spaces and line breaks. After 20 runes there were still six ways to divide up the jumps.
+
+![At rune 21, the jump of 7 on page 40 pairs with 26 on page 53. That joins groups of 4 and 13. Each side holds only 14.](/images/cicada-3301/last-jump.svg)
+
+**Rune 21 kills all six.** The last jump on page 40 is 7. It’s already tied to three other jumps. On page 53 it’s 26, tied to twelve others. That puts 17 jumps on the same side.
+
+What if the two passages differ by a single rune? We dropped one comparison at a time. The only places where that helped were rune 21, the end of the fifth word, and rune 13, the start of the third.
+
+The [checker](/downloads/cicada-3301/jump-check.txt) counts the splits by keeping linked jumps together. A second program tried all 20,058,300 splits using [relikd’s transcription](https://github.com/relikd/LiberPrayground/blob/main/pages/p40-53.txt). Both found 16 ways through if you skip rune 13 and six if you skip rune 21.
+
+That rules out an all-even key on this wheel **if the two openings match**. The actual page 56 cipher works on 29 runes, and its first shift, 2 minus 1, is odd. We still don’t know what either quotation says.
+
 ## Run the checks
 
-Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt) and [line checker](/downloads/cicada-3301/line-permutation-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
+Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt) and [jump checker](/downloads/cicada-3301/jump-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
 
 ```sh
 python3 -B parable-check.txt
 python3 -B gap-period-verifier.txt
 python3 -B circle-verifier.txt
 python3 -B line-permutation-check.txt
+python3 -B jump-check.txt
 ```
 
 Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The third checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
