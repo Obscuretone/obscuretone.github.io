@@ -456,6 +456,30 @@ We also tried starting the key on the first black rune *after* the red heading. 
 
 Both tests assume the same sequence of shifts starts in the same place each time. Different starting points could change the answer. So could a spelling we missed.
 
+## December 15, 2026, where does page 23 start?
+
+We got two answers, 167 places apart.
+
+Suppose the eight long sections use the same string of random shifts. Each section can start somewhere different on that string. Compare [page 0](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/0.jpg) with [page 8](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/8.jpg) and the best fit puts page 8 **76 places later**. Now compare page 8 with [page 23](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/23.jpg). Add another 86.
+
+That puts page 23 at +162. Compare it with page 0 directly and the best fit is **five places earlier**.
+
+![Going through page 8 puts page 23 at +162. Comparing it directly with page 0 puts it at −5.](/images/cicada-3301/page-23-start.svg)
+
+How do you compare two sections when you can’t read either one?
+
+We took the first 716 runes after each red heading. That’s all we had in the shortest section. We used six texts from the earlier puzzles to estimate how often each rune appears, say, at the end of a four-rune word. We tried adding the original rune number to the shift and subtracting it from the shift. For each pair we kept whichever version gave a shared key the better score against two independent keys.
+
+Two things can throw the count off. An F in the message passes through unchanged. An F on the page could also be an ordinary letter that landed on F after a shift. We counted both possibilities. We also borrowed [an experiment from pnotisdev](https://github.com/pnotisdev/cicada3301/blob/main/work/pad_reuse_power.py) where the writer skips a shift 82% of the time it would print the same rune twice in a row. That percentage is a guess.
+
+We made eight samples from words we can already read in *Liber Primus* and encrypted them with a shared key. We used the red headings to choose the starting positions. Given five samples, the program picked the right rule and predicted where all three others would start. On the real pages the rule it picked did worse than separate keys on all three.
+
+Maybe we’d missed the right rule. So we let each section start at **any of 256 positions**.
+
+There are 28 pairs of sections. A compromise could still work even if it gave up the best fit on a few pairs. We looked at all 56 ways to pick three sections. Within each group the first two distances have to add up to the third. Each pair appears in six groups, so we split its score among them. Then we let each group pick its own best answer, even if it disagreed with the others. That gives us an upper bound on what a single set of starts can score.
+
+Even with that advantage, the sum of the 28 scores stayed below zero. That favors separate keys under these assumptions. It leaves open a longer range of starts, a different way of advancing the key, or a language model that fits the book better.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -514,4 +538,10 @@ The [heading checker](/downloads/cicada-3301/heading-check.txt) needs the same t
 
 ```sh
 python3 -B heading-check.txt
+```
+
+The [starting position checker](/downloads/cicada-3301/offset-check.txt) needs the transcription, Python 3.10 or later and a C++17 compiler. It runs the planted test, compares the eight sections and checks the upper bound. The file includes the rune counts and instructions for checking them against the six source texts.
+
+```sh
+python3 -B offset-check.txt
 ```
