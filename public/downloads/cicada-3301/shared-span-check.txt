@@ -61,6 +61,49 @@ omissions={1:(1188,4795,[1269,2060,2744,2775,3405,3546,4323]),
           -1:(2528,4549,[2886,3151,3405,3890,3944,5125])}
 fits={1:(3155,4956,3584),-1:(3399,5181,3585)}
 
+# A single break of arbitrary length in each passage at the same key index.
+breaks={1:[(4387,4397,7166),(3655,3667,7112),(2885,2899,6080)],
+       -1:[(3656,3671,7112),(2886,2899,6080),(4390,4398,7166)]}
+
+def cut_check(path,s):
+    from bisect import bisect_left
+    from collections import defaultdict
+    T=3301
+    limit=fits[s][1]-fits[s][0]
+    # Each row lists a start, upper bound on run length and distance
+    # between the two copies. Both distances must be at least T since
+    # the entire first passage comes before the second.
+    rows=[tuple(map(int,r.split())) for r in path.read_text().splitlines()]
+    best=2*12956
+    ties=set()
+    for n in range(1,T):
+        m=T-n
+        if max(n,m)>limit:continue
+        second=defaultdict(list)
+        for x,L,h in rows:
+            if L>=m:second[h].append(x)
+        for starts in second.values():starts.sort()
+        for a,L,d in rows:
+            if L<n:continue
+            for h,X in second.items():
+                # Pieces in order on both sides. At fixed a,n,d,h the
+                # earliest legal x minimizes the sum of the two gaps.
+                j=bisect_left(X,max(a+n,a+d+n-h))
+                if j==len(X):continue
+                x=X[j]
+                if x+m>a+d:continue
+                cost=(x-a-n)+(x+h-a-d-n)
+                if cost<best:best=cost;ties.clear()
+                if cost==best:ties.add((a,n,d,x,m,h))
+    print('One break, sign',s,'least total omitted',best if ties else None,
+          'minimizing placements',len(ties),flush=True)
+    if s<0:assert not ties
+    else:
+        # Each survivor uses a suffix and a prefix of the two full
+        # constructions below. The four word ranges are disjoint.
+        expected={(1750-n,n,6671,3201,T-n,5466) for n in range(1653,1685)}
+        assert best==1697 and ties==expected
+
 def plus(fragment,delta):
     return bytes((u+v)%29 for u,v in zip(fragment,delta,strict=True))
 
@@ -151,6 +194,7 @@ program=r"""
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -306,6 +350,29 @@ void prove(int s,int T){
     cout<<"Sign "<<s<<", length "<<L<<", placements "<<total
         <<", minimum off-list words "<<lowest<<endl;
     assert(total==20196190 && lowest==target);
+
+    // Reuse with one interruption. No off-list words in either piece.
+    // Add all verified contradictions, even if they span several words.
+    for(auto& [d,items]:extra)
+        for(auto p:items)bans[d].push_back(p);
+    cin>>add;assert(cin);
+    for(int i=0;i<add;i++){
+        int a,b,d;cin>>a>>b>>d;assert(cin);
+        bans[d].emplace_back(a,b);
+    }
+    ofstream out(s==1?"add.runs":"subtract.runs");
+    for(int d=L;d<=N-L;d++){
+        auto& hits=bans[d];
+        sort(hits.begin(),hits.end());
+        int j=hits.size(),end=N-d;
+        for(int x=N-d-1;x>=0;x--){
+            while(j && hits[j-1].first>=x){
+                end=min(end,hits[--j].second-1);
+            }
+            if(end-x>=L-(T-1))out<<x<<" "<<end-x<<" "<<d<<"\n";
+        }
+    }
+    out.close();assert(out);
 }
 int main(){
     ios::sync_with_stdio(false);
@@ -337,8 +404,13 @@ def main():
             assert not solve(*bad,s,ct,owner,length,pool),bad
         assert solve(*fits[s],s,ct,owner,length,pool)
         for bad in more[s]:assert not solve(*bad,s,ct,owner,length,pool),bad
+        for bad in breaks[s]:assert not solve(*bad,s,ct,owner,length,pool),bad
         a,d,exceptions=omissions[s]
         assert solve(a,a+3301,d,s,ct,owner,length,pool,exceptions)
+    # Any of the 32 cuts uses subintervals of these two fits. Neither
+    # passage shares a touched word with any of the other three pieces.
+    assert solve(66,1750,6671,1,ct,owner,length,pool)
+    assert solve(3201,4849,5466,1,ct,owner,length,pool)
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         src=root/'check.cpp'
@@ -359,6 +431,10 @@ def main():
                 for u,v,r in conflicts[s]:out.write(f'{u} {v} {r}\n'.encode())
                 out.write(f'{len(omissions[s][2])} {len(more[s])}\n'.encode())
                 for u,v,r in more[s]:out.write(f'{u} {v} {r}\n'.encode())
-        with inp.open('rb') as f:subprocess.run([str(exe)],stdin=f,check=True)
+                out.write(f'{len(breaks[s])}\n'.encode())
+                for u,v,r in breaks[s]:out.write(f'{u} {v} {r}\n'.encode())
+        with inp.open('rb') as f:subprocess.run([str(exe)],stdin=f,check=True,cwd=root)
+        cut_check(root/'add.runs',1)
+        cut_check(root/'subtract.runs',-1)
 
 if __name__=='__main__':main()
