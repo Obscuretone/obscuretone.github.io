@@ -1,0 +1,323 @@
+//! Independent page 56 solver. Inputs from relikd, with • separators.
+//! Read the published plaintext only AFTER searching and predicting.
+//! Build spellings backwards. Add corrections to ciphertext. No propagation.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const LAT: &str = "F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA";
+type W = Vec<usize>;
+fn read(path: &str) -> Vec<W> {
+    fs::read_to_string(path)
+        .unwrap()
+        .replace(['\r', '\n'], "")
+        .split(['•', '⁜', '⁚', '⁘'])
+        .map(|s| {
+            s.chars()
+                .filter_map(|c| ABC.chars().position(|r| r == c))
+                .collect::<W>()
+        })
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+fn dictionary() -> Vec<Vec<W>> {
+    let mut tokens = LAT
+        .split_whitespace()
+        .enumerate()
+        .map(|(i, s)| (s, vec![i]))
+        .collect::<Vec<_>>();
+    for (a, b) in [
+        ("K", 5),
+        ("Q", 5),
+        ("CK", 5),
+        ("CH", 5),
+        ("V", 1),
+        ("Z", 15),
+        ("SH", 15),
+        ("PH", 0),
+        ("WH", 7),
+        ("NG", 21),
+        ("IO", 27),
+    ] {
+        tokens.push((a, vec![b]))
+    }
+    tokens.push(("QU", vec![5, 7]));
+    let mut dict = vec![vec![]; 8];
+    fn suffix(s: &str, tokens: &[(&str, W)], row: &mut W, out: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if row.len() > 1 {
+                out[row.len()].push(row.iter().rev().copied().collect())
+            }
+            return;
+        }
+        for &(key, ref seq) in tokens {
+            if let Some(head) = s.strip_suffix(key) {
+                let n = row.len();
+                if n + seq.len() > 7 {
+                    continue;
+                }
+                row.extend(seq.iter().rev());
+                suffix(head, tokens, row, out);
+                row.truncate(n)
+            }
+        }
+    }
+    for s in fs::read_to_string("words_alpha.txt")
+        .unwrap()
+        .lines()
+        .filter(|s| s.len() <= 21)
+    {
+        suffix(&s.to_uppercase(), &tokens, &mut vec![], &mut dict)
+    }
+    dict[1] = vec![vec![10], vec![24]];
+    for list in &mut dict {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        dict.iter().map(Vec::len).collect::<Vec<_>>(),
+        [0, 2, 470, 2766, 10158, 25446, 48527, 69415]
+    );
+    dict
+}
+fn primes() -> W {
+    (2usize..)
+        .filter(|n| (2..*n).take_while(|x| x * x <= *n).all(|x| n % x != 0))
+        .take(85)
+        .collect()
+}
+#[derive(Default)]
+struct State {
+    mask: u32,
+    child: [u32; 29],
+}
+type Path = [u32; 22];
+struct Item {
+    letters: W,
+    rows: Vec<[u8; 7]>,
+}
+fn expand(rows: &mut [[u8; 7]], pos: &[usize], graph: &mut Vec<State>) -> u32 {
+    let slot = graph.len();
+    graph.push(State::default());
+    let i = pos[0];
+    if pos.len() == 1 {
+        let mut flags = 0u32;
+        for row in rows {
+            flags |= 1 << row[i]
+        }
+        graph[slot].mask = flags;
+    } else {
+        let mut a = 0;
+        while a < rows.len() {
+            let v = rows[a][i];
+            let mut b = a + 1;
+            while b < rows.len() && rows[b][i] == v {
+                b += 1
+            }
+            graph[slot].mask |= 1u32 << v;
+            graph[slot].child[v as usize] = expand(&mut rows[a..b], &pos[1..], graph);
+            a = b
+        }
+    }
+    slot as u32
+}
+fn walk(
+    order: &[(usize, W)],
+    machines: &[State],
+    path: Path,
+    avail: u32,
+    z: &mut [usize; 29],
+    hits: &mut Vec<[usize; 29]>,
+) {
+    let Some(((x, items), rest)) = order.split_first() else {
+        hits.push(*z);
+        return;
+    };
+    let mut options = avail;
+    for &j in items {
+        options &= machines[path[j] as usize].mask;
+        if options == 0 {
+            return;
+        }
+    }
+    while options != 0 {
+        let b = options.trailing_zeros() as usize;
+        let mut next = path;
+        z[*x] = b;
+        for &j in items {
+            next[j] = machines[path[j] as usize].child[b]
+        }
+        walk(rest, machines, next, avail ^ (1 << b), z, hits);
+        options &= options - 1;
+    }
+}
+fn find(middle: &[W], d: &[Vec<W>], ps: &W, mask: usize) -> Vec<[usize; 29]> {
+    let mut words = vec![];
+    let mut j = 5;
+    let mut f = 0;
+    for c in middle {
+        let mut k = vec![];
+        for &x in c {
+            if x == 0 {
+                f += 1;
+                if mask >> (5 - f) & 1 != 0 {
+                    k.push(29);
+                    continue;
+                }
+            }
+            k.push(ps[j] % 29);
+            j += 1
+        }
+        let mut letters = k.clone();
+        letters.sort_unstable();
+        letters.dedup();
+        letters.retain(|&r| r < 29);
+        let mut rows = vec![];
+        'candidate: for w in &d[c.len()] {
+            let mut need = [99usize; 29];
+            let mut used = 0u32;
+            for (i, &r) in k.iter().enumerate().rev() {
+                if (r == 29) != (w[i] == 0) {
+                    continue 'candidate;
+                }
+                if r == 29 {
+                    continue;
+                }
+                let z = (w[i] + 29 - c[i]) % 29;
+                if need[r] == 99 {
+                    if used >> z & 1 != 0 {
+                        continue 'candidate;
+                    }
+                    used |= 1 << z;
+                    need[r] = z
+                } else if need[r] != z {
+                    continue 'candidate;
+                }
+            }
+            let mut row = [0; 7];
+            for (i, &r) in letters.iter().enumerate() {
+                row[i] = need[r] as u8
+            }
+            rows.push(row)
+        }
+        if rows.is_empty() {
+            return vec![];
+        }
+        words.push(Item { letters, rows })
+    }
+    assert_eq!(f, 5);
+    let mut order = vec![];
+    let mut known = [false; 29];
+    let mut done = vec![0; words.len()];
+    for _ in 0..29 {
+        let weight = |s: usize| {
+            let mut w = 0.;
+            for (i, t) in words.iter().enumerate() {
+                if !t.letters.contains(&s) {
+                    continue;
+                }
+                let size = (t.rows.len() as f64).log(29.);
+                let density = (size - done[i] as f64).clamp(0., 1.);
+                w += density
+                    - 1.0
+                    - 0.11 * (t.letters.len() as f64 - size) / (t.letters.len() - done[i]) as f64;
+            }
+            w
+        };
+        let s = (0..29)
+            .rev()
+            .filter(|&r| !known[r])
+            .min_by(|&a, &b| weight(a).total_cmp(&weight(b)))
+            .unwrap();
+        let mut links = vec![];
+        for (i, t) in words.iter().enumerate() {
+            if t.letters.contains(&s) {
+                links.push(i);
+                done[i] += 1
+            }
+        }
+        known[s] = true;
+        order.push((s, links));
+    }
+    let mut graph = vec![];
+    let mut path = [0; 22];
+    for (i, t) in words.iter_mut().enumerate() {
+        let perm: W = order
+            .iter()
+            .filter_map(|(s, _)| t.letters.iter().position(|x| x == s))
+            .collect();
+        t.rows
+            .sort_unstable_by_key(|w| perm.iter().fold(0u64, |x, &j| 32 * x + w[j] as u64));
+        path[i] = expand(&mut t.rows, &perm, &mut graph);
+    }
+    let mut hits = vec![];
+    walk(
+        &order,
+        &graph,
+        path,
+        (1 << 29) - 1,
+        &mut [99; 29],
+        &mut hits,
+    );
+    hits
+}
+fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    let path = |i: usize, default: &str| args.get(i).cloned().unwrap_or(default.to_string());
+    let page = read(&path(1, "ref56-p56_an_end.txt"));
+    let ps = primes();
+    let d = dictionary();
+    assert_eq!(page.len(), 25);
+    let mut solutions = vec![];
+    for mask in 0..32 {
+        let hits = find(&page[2..24], &d, &ps, mask);
+        println!("mask from right {mask} matches={}", hits.len());
+        for z in hits {
+            solutions.push((mask, z))
+        }
+    }
+    assert_eq!(solutions.len(), 1);
+    let (mask, z) = solutions[0];
+    let mut decoded = vec![];
+    let mut j = 0;
+    let mut f = 0;
+    for (i, &x) in page.iter().flatten().enumerate() {
+        if x == 0 {
+            f += 1;
+            if mask >> (5 - f) & 1 != 0 {
+                println!("copy at {i}");
+                decoded.push(0);
+                continue;
+            }
+        }
+        let y = (x + z[ps[j] % 29]) % 29;
+        if i < 5 || i >= 81 {
+            println!(
+                "hidden {i} prime {} shift {} cipher {x} plain {y}",
+                ps[j],
+                (29 - z[ps[j] % 29]) % 29
+            )
+        }
+        decoded.push(y);
+        j += 1
+    }
+    println!(
+        "add={z:?} runes={}",
+        decoded
+            .iter()
+            .map(|&x| ABC.chars().nth(x).unwrap())
+            .collect::<String>()
+    );
+    let answer = read(&path(2, "ref56-solved_p56_an_end.txt"));
+    assert_eq!(decoded, answer.iter().flatten().copied().collect::<W>());
+    let mut i = 0;
+    let mut encoded = vec![];
+    for &x in &decoded {
+        if x == 0 {
+            encoded.push(0)
+        } else {
+            encoded.push((x + 29 - z[ps[i] % 29]) % 29);
+            i += 1
+        }
+    }
+    assert_eq!(encoded, page.iter().flatten().copied().collect::<W>());
+    println!("one solution, {} runes matched both ways", encoded.len())
+}

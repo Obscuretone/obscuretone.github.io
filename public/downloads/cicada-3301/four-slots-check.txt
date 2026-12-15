@@ -1,0 +1,616 @@
+//! Prime-indexed tables with four classes. Run from beside the master text
+//! and words_alpha.txt. Supports full search, controls and small test cases.
+use std::{collections::BTreeMap, fs};
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+fn latin(w: &[u8]) -> String {
+    w.iter().map(|&c| SPELL[c as usize]).collect()
+}
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+const COUNT: usize = 1_000_000;
+const MAX: usize = 14;
+
+fn inverse(x: i32) -> i32 {
+    (1..29).find(|&i| i * x % 29 == 1).unwrap()
+}
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if w.len() >= 10 {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if row.len() >= 10 && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[10..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [76160, 62784, 48500, 35172, 23912]
+    );
+    d
+}
+
+const MODS: [usize; 3] = [5, 8, 12];
+type Pair = (usize, usize);
+type Sig = [Pair; 4];
+type Slots = [i32; 12];
+type Small = [u8; MAX];
+type Groups = BTreeMap<Sig, Vec<(usize, usize)>>;
+fn groups(ps: &[i32], lo: usize, hi: usize) -> Groups {
+    let mut out = Groups::new();
+    for m in MODS {
+        for h in lo..hi {
+            let mut seen = [MAX; 12];
+            let mut sig = [(0, 0); 4];
+            let mut n = 0;
+            for i in 0..8 {
+                let r = ps[h + i] as usize % m;
+                if seen[r] == MAX {
+                    seen[r] = i;
+                } else {
+                    sig[n] = (i, seen[r]);
+                    n += 1;
+                    if n == 4 {
+                        break;
+                    }
+                }
+            }
+            assert_eq!(n, 4);
+            out.entry(sig).or_default().push((m, h));
+        }
+    }
+    out
+}
+fn small(w: &[u8]) -> Small {
+    let mut a = [0; MAX];
+    a[..w.len()].copy_from_slice(w);
+    a
+}
+#[inline(always)]
+fn delta(x: &Small, (i, j): Pair) -> i32 {
+    x[i] as i32 - x[j] as i32
+}
+#[inline(always)]
+fn norm(x: i32) -> i32 {
+    x.rem_euclid(29)
+}
+const ZERO: usize = 871;
+#[inline(always)]
+fn reduce(x: &Small, s: Sig, k: [i32; 3], inv: &[i32; 29]) -> (usize, i32, i32) {
+    let d = delta(x, s[0]);
+    let a = norm(delta(x, s[1]) - k[0] * d);
+    let b = norm(delta(x, s[2]) - k[1] * d);
+    let c = norm(delta(x, s[3]) - k[2] * d);
+    let (key, scale) = if a != 0 {
+        let t = inv[a as usize];
+        (29 * (b * t % 29) + c * t % 29, a)
+    } else if b != 0 {
+        (841 + c * inv[b as usize] % 29, b)
+    } else if c != 0 {
+        (870, c)
+    } else {
+        (ZERO as i32, 0)
+    };
+    (key as usize, scale, d)
+}
+#[derive(Clone, Copy)]
+struct Entry {
+    w: Small,
+    scale: i32,
+    d: i32,
+}
+#[derive(Clone, Copy)]
+struct Eqn {
+    pair: Pair,
+    c: i32,
+    p: i32,
+}
+#[derive(Clone, Copy, Debug, Ord, PartialOrd, Eq, PartialEq)]
+struct Hit {
+    m: usize,
+    h: usize,
+    u: i32,
+    v: i32,
+    z: Slots,
+}
+fn table(c: &[u8], p: &[i32], w: &[u8], mut t: Hit) -> Option<Hit> {
+    for (i, &x) in c.iter().enumerate() {
+        let r = p[i] as usize % t.m;
+        let z = norm(w[i] as i32 - t.u * x as i32 - t.v * (p[i] % 29));
+        if t.z[r] != -1 && t.z[r] != z {
+            return None;
+        }
+        t.z[r] = z;
+    }
+    Some(t)
+}
+// Every repeated class imposes a difference equation. Four of them choose
+// a bucket and recover the two multipliers. Test ALL remaining differences.
+fn scan(c: &[u8], dict: &[Small], ps: &[i32], g: &Groups, mut visit: impl FnMut(Hit, Small)) {
+    let mut inv = [0; 29];
+    for x in 1..29 {
+        inv[x] = inverse(x as i32)
+    }
+    let a = small(c);
+    let mut bins: Vec<Vec<Entry>> = vec![vec![]; ZERO + 1];
+    for (&sig, windows) in g {
+        let mut s = sig;
+        let pivot = (0..4).find(|&j| delta(&a, s[j]) != 0);
+        if pivot.is_none() {
+            // Degenerate printed differences. This slow path is only needed for fixtures.
+            for &(m, h) in windows {
+                for w in dict {
+                    for u in 1..29 {
+                        for v in 0..29 {
+                            if let Some(t) = table(
+                                c,
+                                &ps[h..],
+                                w,
+                                Hit {
+                                    m,
+                                    h,
+                                    u,
+                                    v,
+                                    z: [-1; 12],
+                                },
+                            ) {
+                                visit(t, *w)
+                            }
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        s.swap(0, pivot.unwrap());
+        let ic = inv[norm(delta(&a, s[0])) as usize];
+        let k = [1, 2, 3].map(|i| norm(ic * delta(&a, s[i])));
+        for b in &mut bins {
+            b.clear()
+        }
+        for w in dict {
+            let (b, scale, d) = reduce(w, s, k, &inv);
+            bins[b].push(Entry { w: *w, scale, d });
+        }
+        for &(m, h) in windows {
+            let p = &ps[h..h + c.len()];
+            let mut q = [0; MAX];
+            let mut seen = [MAX; 12];
+            let mut tail = [Eqn {
+                pair: (0, 0),
+                c: 0,
+                p: 0,
+            }; MAX];
+            let mut n = 0;
+            for (i, &prime) in p.iter().enumerate() {
+                q[i] = (prime % 29) as u8;
+                let r = prime as usize % m;
+                let j = seen[r];
+                if j == MAX {
+                    seen[r] = i
+                } else if i > sig[3].0 {
+                    tail[n] = Eqn {
+                        pair: (i, j),
+                        c: delta(&a, (i, j)),
+                        p: delta(&q, (i, j)),
+                    };
+                    n += 1;
+                }
+            }
+            let (b, scale, d) = reduce(&q, s, k, &inv);
+            let mut check = |e: &Entry, v: i32| {
+                let u = norm((e.d - v * d) * ic);
+                if u == 0 {
+                    return;
+                }
+                for eq in &tail[..n] {
+                    if norm(delta(&e.w, eq.pair) - u * eq.c - v * eq.p) != 0 {
+                        return;
+                    }
+                }
+                let t = table(
+                    c,
+                    p,
+                    &e.w,
+                    Hit {
+                        m,
+                        h,
+                        u,
+                        v,
+                        z: [-1; 12],
+                    },
+                )
+                .unwrap();
+                visit(t, e.w);
+            };
+            if b != ZERO {
+                let ip = inv[scale as usize];
+                for e in &bins[b] {
+                    check(e, e.scale * ip % 29)
+                }
+                for e in &bins[ZERO] {
+                    check(e, 0)
+                }
+            } else {
+                for e in &bins[ZERO] {
+                    for v in 0..29 {
+                        check(e, v)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Only fill a previously unseen slot if a real spelling requires it.
+// Each path respects every assignment carried over from preceding words.
+fn extend(c: &[u8], ps: &[i32], rows: &[W], t: Hit, i: usize, visit: &mut impl FnMut(Hit, &W)) {
+    if rows.is_empty() {
+        return;
+    }
+    if i == c.len() {
+        assert_eq!(rows.len(), 1);
+        visit(t, &rows[0]);
+        return;
+    }
+    let p = ps[t.h + i];
+    let r = p as usize % t.m;
+    let base = t.u * c[i] as i32 + t.v * (p % 29);
+    if t.z[r] < 0 {
+        let mut left = rows;
+        while !left.is_empty() {
+            let x = left[0][i];
+            let n = left.partition_point(|w| w[i] == x);
+            let mut next = t;
+            next.z[r] = norm(x as i32 - base);
+            extend(c, ps, &left[..n], next, i + 1, visit);
+            left = &left[n..];
+        }
+    } else {
+        let x = norm(base + t.z[r]) as u8;
+        let a = rows.partition_point(|w| w[i] < x);
+        let b = rows[a..].partition_point(|w| w[i] == x);
+        extend(c, ps, &rows[a..a + b], t, i + 1, visit);
+    }
+}
+fn gap(ws: &[W]) -> (usize, usize) {
+    let n = ws.iter().flatten().count();
+    let f = ws.iter().flatten().filter(|&&x| x == 0).count();
+    (n - f, n)
+}
+fn select(ws: &[W]) -> [usize; 2] {
+    let i = (0..ws.len())
+        .filter(|&i| !ws[i].contains(&0) && gap(&ws[..i]).0 >= 3)
+        .max_by_key(|&i| (ws[i].len(), usize::MAX - i))
+        .unwrap();
+    let mut it = (i + 1..ws.len()).filter(|&k| ws[k].len() >= 10 && !ws[k].contains(&0));
+    [
+        i,
+        it.next()
+            .or_else(|| {
+                (0..i)
+                    .rev()
+                    .find(|&k| ws[k].len() >= 10 && !ws[k].contains(&0) && gap(&ws[..k]).0 >= 3)
+            })
+            .unwrap(),
+    ]
+}
+fn narrow(t: Hit) -> bool {
+    (t.u == 1 || t.u == 28) && t.u + t.v == 29 && (t.z[1] < 0 || t.z[1] == t.u)
+}
+#[derive(Default, Debug, Clone, Copy)]
+struct Counts {
+    one: usize,
+    narrow: usize,
+    partial: usize,
+    tries: usize,
+    two: usize,
+}
+fn search(id: usize, ws: &[W], d: &[Words], ps: &[i32], g: &Groups) {
+    let [i, j] = select(ws);
+    let (a, b) = gap(&ws[i.min(j)..i.max(j)]);
+    let dict = d[ws[i].len()].iter().map(|w| small(w)).collect::<Vec<_>>();
+    println!(
+        "section={id} words={:?} lengths={:?} gap={a}..{b}",
+        [i + 1, j + 1],
+        [ws[i].len(), ws[j].len()]
+    );
+    let mut counts = [Counts::default(); 13];
+    scan(&ws[i], &dict, ps, g, |t, w| {
+        let row = &mut counts[t.m];
+        row.one += 1;
+        row.narrow += usize::from(narrow(t));
+        row.partial += usize::from(t.z.iter().filter(|&&x| x >= 0).count() < 4);
+        if narrow(t) {
+            println!(
+                "direct {} prime={} {t:?}",
+                latin(&w[..ws[i].len()]),
+                ps[t.h]
+            );
+        }
+        if narrow(t) && t.z.iter().filter(|&&x| x >= 0).count() == 4 {
+            let mut pos = t.h;
+            for (index, cw) in ws.iter().enumerate().skip(i).take(5) {
+                if cw.contains(&0) {
+                    break;
+                }
+                let p = &ps[pos..pos + cw.len()];
+                let plain: W = cw
+                    .iter()
+                    .zip(p)
+                    .map(|(&x, &y)| {
+                        norm(t.u * x as i32 + t.v * (y % 29) + t.z[y as usize % t.m]) as u8
+                    })
+                    .collect();
+                assert_eq!(encrypt(&plain, ps, Hit { h: pos, ..t }), *cw);
+                println!(
+                    "  {} {cw:?} {p:?} -> {plain:?} {}",
+                    index + 1,
+                    latin(&plain)
+                );
+                pos += cw.len();
+            }
+        }
+        for step in a..=b {
+            let h = if j > i {
+                t.h + step
+            } else {
+                if t.h < step + 3 {
+                    continue;
+                }
+                t.h - step
+            };
+            row.tries += 1;
+            extend(
+                &ws[j],
+                ps,
+                &d[ws[j].len()],
+                Hit { h, ..t },
+                0,
+                &mut |next, x| {
+                    row.two += 1;
+                    println!(
+                        "pair {} {} step={step} {t:?} after={:?}",
+                        latin(&w[..ws[i].len()]),
+                        latin(x),
+                        next.z
+                    );
+                },
+            );
+        }
+    });
+    for m in MODS {
+        println!("{id} {m} {:?}", counts[m]);
+    }
+}
+fn encrypt(w: &W, p: &[i32], t: Hit) -> W {
+    w.iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let y = p[i + t.h];
+            norm(inverse(t.u) * (x as i32 - t.v * (y % 29) - t.z[y as usize % t.m])) as u8
+        })
+        .collect()
+}
+fn controls(ps: &[i32], d: &[Words]) {
+    let mut total = 0;
+    for m in MODS {
+        for (u, v) in [(1, 28), (28, 1), (18, 0), (22, 5)] {
+            let mut z = [0; 12];
+            for r in 0..m {
+                z[r] = norm(u + 2 * (r as i32 - 1))
+            }
+            let mut t = Hit { m, h: 3, u, v, z };
+            let ws = [&d[10][491], &d[11][3929], &d[12][855]];
+            let steps = [0, 17, 43];
+            let c = loop {
+                let c = [0, 1, 2].map(|i| {
+                    encrypt(
+                        ws[i],
+                        ps,
+                        Hit {
+                            h: t.h + steps[i],
+                            ..t
+                        },
+                    )
+                });
+                let n = |k: usize| {
+                    let mut seen = [false; 12];
+                    for i in 0..=k {
+                        for q in 0..c[i].len() {
+                            seen[ps[t.h + steps[i] + q] as usize % m] = true
+                        }
+                    }
+                    seen.iter().filter(|&&x| x).count()
+                };
+                if !c.iter().any(|w| w.contains(&0)) && n(0) < 4 && n(1) == 4 {
+                    break c;
+                }
+                t.h += 1;
+                assert!(t.h < 200000)
+            };
+            let g = groups(ps, t.h, t.h + 2);
+            let dict = [ws[0], &d[10][102], &d[10][3088]].map(|w| small(w));
+            let mut got = vec![];
+            let mut brute = vec![];
+            let mut recovered = 0;
+            scan(&c[0], &dict, ps, &g, |hit, w| {
+                got.push((hit, w));
+                if (hit.m, hit.h, hit.u, hit.v) != (t.m, t.h, t.u, t.v) || w != dict[0] {
+                    return;
+                }
+                for gap1 in 16..=18 {
+                    extend(
+                        &c[1],
+                        ps,
+                        &d[11],
+                        Hit {
+                            h: t.h + gap1,
+                            ..hit
+                        },
+                        0,
+                        &mut |mid, x| {
+                            if gap1 != 17 || x != ws[1] {
+                                return;
+                            }
+                            for gap2 in 25..=27 {
+                                extend(
+                                    &c[2],
+                                    ps,
+                                    &d[12],
+                                    Hit {
+                                        h: mid.h + gap2,
+                                        ..mid
+                                    },
+                                    0,
+                                    &mut |end, y| {
+                                        if gap2 == 26 && y == ws[2] {
+                                            assert_eq!(encrypt(y, ps, end), c[2]);
+                                            recovered += 1
+                                        }
+                                    },
+                                );
+                            }
+                        },
+                    );
+                }
+            });
+            for mm in MODS {
+                for h in t.h..t.h + 2 {
+                    for a in 1..29 {
+                        for b in 0..29 {
+                            for w in dict {
+                                if let Some(hit) = table(
+                                    &c[0],
+                                    &ps[h..],
+                                    &w,
+                                    Hit {
+                                        m: mm,
+                                        h,
+                                        u: a,
+                                        v: b,
+                                        z: [-1; 12],
+                                    },
+                                ) {
+                                    brute.push((hit, w))
+                                }
+                                total += 1
+                            }
+                        }
+                    }
+                }
+            }
+            brute.sort();
+            got.sort();
+            assert_eq!(got, brute);
+            assert_eq!(recovered, 1);
+        }
+    }
+    println!("controls=12 recovered=12 fourth slot withheld until word two; brute assignments checked={total}");
+}
+fn main() {
+    let d = dictionary();
+    let ps = primes(COUNT + 4096);
+    assert_eq!(ps[COUNT - 1], 15485863);
+    controls(&ps, &d);
+    if std::env::args().any(|s| s == "--controls") {
+        return;
+    }
+    let g = groups(&ps, 3, COUNT);
+    let windows = g.values().map(Vec::len).sum::<usize>();
+    assert_eq!(windows, 3 * (COUNT - 3));
+    println!("windows per section={windows} patterns={}", g.len());
+    let all = parts();
+    for id in [7, 8, 9, 11, 12, 13, 14, 15] {
+        search(id, &all[id], &d, &ps, &g)
+    }
+}
