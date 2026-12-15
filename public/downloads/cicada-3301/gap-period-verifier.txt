@@ -1,0 +1,84 @@
+"""Cyclic jump periods on LP2, pages 0-55. Python 3.10+ with assertions.
+Keep liber_primus_master.txt next to this script. Run
+    python3 -B gap-period-verifier.txt
+No network, third-party packages or external commands.
+Source https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/main/data/canonical/liber_primus_master.txt
+A separator here is ONE token between consecutive nonempty words. The test
+counts the closing jump as part of the repeating schedule.
+"""
+import hashlib, itertools, math, re
+from pathlib import Path
+from collections import Counter
+assert __debug__, 'Turn on Python assertions'
+path=Path(__file__).with_name('liber_primus_master.txt')
+raw=path.read_bytes()
+assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+w=[]
+for part in raw.decode().split('\n\n',1)[1].split('$')[7:16]:
+    w+=re.findall('['+abc+']+',re.sub(r'[%/\s]','',part))
+assert len(w)==2896 and len(''.join(w))==12956 and sum(len(v)==1 for v in w)==83
+def collision_masks(text,d):
+    n=len(text);b=[i for i,c in enumerate(text) if c==' ']
+    L=sum(1<<i for i in b)
+    sub=[sum(1<<i for i in b if i%d==r) for r in range(d)]
+    # Split the sources by residue. Look up every destination at once.
+    minima=[n]*d
+    for h in range(2,n-1):
+        overlap=L&((L>>h)|(L<<(n-h)))
+        for r,s in enumerate(sub):
+            t=(overlap&s).bit_count()
+            if t<minima[r]:minima[r]=t
+    return minima
+def differences(text,d):
+    # An independent count by ordered pairs of separator positions.
+    n=len(text);b=[j for j,c in enumerate(text) if c==' ']
+    counts=[[0]*n for _ in range(d)]
+    for u in b:
+        row=counts[u%d]
+        for v in b:row[(v-u)%n]+=1
+    return [min(a[2:-1]) for a in counts]
+def period(a):
+    n=len(a)
+    return next(d for d in range(1,n+1) if n%d==0 and all(x==a[i%d] for i,x in enumerate(a)))
+def witness(text,d,j,offset):
+    n=len(text)
+    # Shift the entire column j (mod d) cyclically among its own positions.
+    # Input at position t moves to t + offset for this column only.
+    output=['']*n;route=[None]*n
+    for t,token in enumerate(text):
+        u=(t+offset)%n if t%d==j else t
+        assert not output[u]
+        output[u]=token;route[u]=t
+    assert sorted(route)==list(range(n))
+    steps=[(route[(i+1)%n]-v)%n for i,v in enumerate(route)]
+    assert period(steps)==d and sum(steps)%n==0
+    assert set(steps)!={1} and set(steps)!={n-1}
+    assert '  ' not in ''.join(output+[output[0]])
+    if text[-1]!=' ':assert output[0]!=' ' and output[-1]!=' '
+    assert ''.join(output).split()!=w and len(''.join(output).split())==len(w)
+    gaps=sum((v==' ')!=(c==' ') for v,c in zip(output,text))
+    print('attained',d,'column',j,'forward offset',offset,'steps',dict(Counter(steps)),'changed boundary flags',gaps)
+    return gaps
+for n,prefix,lower,j,offset in [(15852,[1,2,3,4,6,12],1321,12,7926),(15851,[1,11],121,60,15004)]:
+    text=' '.join(w)+(' ' if n==15852 else '')
+    assert len(text)==n
+    possible=[k for k in range(1,lower) if n%k==0]
+    assert possible==prefix
+    print(n,'possible smaller periods',possible)
+    d=possible[-1]
+    # Every smaller period divides d, so it also defines a period-d rule.
+    # A complete cyclic permutation R with period-d jumps satisfies
+    # R(t+d) = R(t)+S mod n. Its orbit has length n/d, so gcd(S,n)=d.
+    # The d jump phases each run over a full residue class modulo d.
+    # For each class, every jump except +/-1 creates adjacent separators.
+    # A permutation using only +/-1 must keep its direction or revisit a token.
+    assert all(d%v==0 for v in possible)
+    a=collision_masks(text,d)
+    assert a==differences(text,d)
+    assert min(a)==(3 if n==15852 else 6)
+    print('smallest collision counts per source residue at modulus',d,a)
+    # Four of the 18 shifted markers land on former marker positions.
+    assert witness(text,lower,j,offset)==(0 if n==15852 else 28)
+    if n==15852:assert witness(text,lower,0,1321)>0
+print('Both lower bounds and constructions checked.')

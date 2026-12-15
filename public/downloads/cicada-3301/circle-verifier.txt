@@ -1,0 +1,131 @@
+"""Full-circle theorem for the 12,956 runes of LP2 pp. 0-55. Python 3.10+.
+Place this file next to liber_primus_master.txt. The default check verifies
+the two witnesses and a full re-encryption. To verify optimality, run
+    python3 -B circle-verifier.txt --full
+This option builds the included C++17 source in a temporary directory and
+runs the two complete counts. No downloads, third-party modules or network.
+Input: https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/main/data/canonical/liber_primus_master.txt
+"""
+from collections import Counter
+from pathlib import Path
+import math,re,sys,hashlib,tempfile,subprocess
+A='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+assert __debug__ and len(A)==29
+data=Path(__file__).with_name("liber_primus_master.txt").read_bytes()
+assert hashlib.sha256(data).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+letters=[];spots=[];wc=0
+for section in data.decode().split('\n\n',1)[1].split('$')[7:16]:
+    words=re.findall('['+A+']+',re.sub(r'[\s/%]','',section))
+    for w in words:
+        wc+=1
+        if len(w)==1:spots.append(len(letters))
+        letters.extend(A.index(v) for v in w)
+n=len(letters);m=len(spots)
+assert (n,m,wc)==(12956,83,2896)
+phi=sum(math.gcd(a,n)==1 for a in range(n))
+assert phi==6240
+print(n,'positions,',m,'one-rune words,',phi*n,'orders')
+def inspect(k,start):
+    route=[(start+k*t)%n for t in range(n)]
+    assert sorted(route)==list(range(n))
+    count=Counter(letters[route[i]] for i in spots)
+    return route,count
+route,counts=inspect(4375,12762)
+assert counts[22]==14 and counts[24]==13 and len(counts)==25
+# Rune 22 maps to I and 24 maps to A. Leave every other symbol unchanged
+# except 10, which must take the vacated place of 22. This permutation is
+# its own inverse. The artificial plaintext witnesses only the numerical fit.
+perm=list(range(29));perm[22],perm[10]=10,22
+plain=[perm[letters[t]] for t in route]
+restored=[None]*n
+for i,p in enumerate(plain):restored[route[i]]=perm[p]
+assert restored==letters
+ok=[i for i in spots if plain[i] in (10,24)]
+assert len(ok)==27
+print('Fitting offsets',*ok)
+assert len(inspect(177,10937)[1])==20
+print('Both witnesses checked. The first round-trips all 12,956 runes.')
+if '--full' not in sys.argv:sys.exit()
+source=r"""// Input is the number of runes, the number of one-rune words, the ciphertext,
+// and the positions of the one-rune words. All are zero based.
+#include <iostream>
+#include <vector>
+#include <numeric>
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <string>
+using namespace std;
+using Row=array<unsigned char,29>;
+int main(int argc,char**argv){
+ int n,m;cin>>n>>m;
+ vector<int>x(n),p(m);for(int&r:x)cin>>r;for(int&t:p)cin>>t;
+ assert(cin&&m<256);
+ vector<long long> hist(30*(m+1));
+ bool inverse=argc>1&&string(argv[1])=="inverse";
+ int best=0,least=30;long long total=0;
+ for(int k=1;k<n;k++){
+   if(gcd(k,n)>1)continue;
+   vector<Row> rows(n);
+   if(!inverse){
+     // Gather the 83 letters for each start.
+     vector<int> t(m),ring=x;ring.insert(ring.end(),x.begin(),x.end());
+     for(int i=0;i<m;i++)t[i]=(k*p[i])%n;
+     for(int s=0;s<n;s++)for(int h:t)rows[s][ring[h+s]]++;
+   }else{
+     // Walk in ciphertext order in steps of k. For every observed glyph,
+     // distribute its vote to each start for which it occupies a one-letter slot.
+     vector<int> orbit(n);for(int a=1;a<n;a++)orbit[a]=(orbit[a-1]+k)%n;
+     for(int a=0;a<n;a++){
+       int glyph=x[orbit[a]];
+       for(int pos:p)rows[orbit[(a<pos?n+a:a)-pos]][glyph]++;
+     }
+   }
+   for(int s=0;s<n;s++){
+     int top=0,next=0,num=0;
+     if(inverse){
+       auto tmp=rows[s];num=29-count(tmp.begin(),tmp.end(),0);
+       int t=max_element(tmp.begin(),tmp.end())-tmp.begin();
+       top=tmp[t];tmp[t]=0;next=*max_element(tmp.begin(),tmp.end());
+     }else for(int c:rows[s]){
+       num+=(c!=0);next=max(next,min(top,c));top=max(top,c);
+     }
+     int t=top+next;
+     total++;hist[num*(m+1)+t]++;
+     if(num<least||t>best){
+        cout<<k<<" "<<s<<" "<<num<<" "<<t;
+        for(int v:rows[s])cout<<" "<<v;
+        cout<<'\n';least=min(least,num);best=max(best,t);
+     }
+   }
+ }
+ cout<<"Summary "<<total<<" "<<least<<" "<<best<<'\n';
+ for(int u=0;u<30;u++)for(int t=0;t<=m;t++)if(hist[u*(m+1)+t])
+   cout<<"H "<<u<<" "<<t<<" "<<hist[u*(m+1)+t]<<'\n';
+}
+"""
+with tempfile.TemporaryDirectory(prefix='circle-check-') as label:
+    root=Path(label);src=root/'count.cpp';exe=root/'count'
+    src.write_text(source)
+    subprocess.run(['c++','-std=c++17','-O3',str(src),'-o',str(exe)],check=True)
+    raw=' '.join(map(str,[n,m,*letters,*spots]))+'\n'
+    direct,reverse=[subprocess.check_output([str(exe),arg],input=raw,text=True) for arg in ('direct','inverse')]
+    assert direct==reverse
+    result=Counter()
+    for row in direct.splitlines():
+        fields=row.split()
+        if fields[0]=='Summary':
+            assert list(map(int,fields[1:]))==[80845440,20,27]
+        elif fields[0]=='H':
+            variety,best,freq=map(int,fields[1:])
+            result[variety,best]+=freq
+        else:
+            step,s,variety,best,*values=map(int,fields)
+            _,h=inspect(step,s)
+            assert [h[c] for c in range(29)]==values
+            assert len(h)==variety and sum(sorted(values)[-2:])==best
+    assert sum(result.values())==phi*n
+    assert min(v for v,b in result)==20 and sum(t for (v,b),t in result.items() if v==20)==26
+    assert max(b for v,b in result)==27 and sum(t for (v,b),t in result.items() if b==27)==1
+    print('Direct and inverse counts agree on the complete distribution.')
+    print('Maximum 27 of 83, one order. Minimum 20 distinct letters, 26 orders.')
