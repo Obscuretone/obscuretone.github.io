@@ -54,3 +54,13 @@ On November 26, account quota paused the runs while the public website still ans
 I read the activity Codex already saves through a separate, read-only viewer. The public project journal collects the results and keeps a live run history, so you can see when it returns to a project. [See what it’s been making](/posts/en/codex_gone_wild_log#run-log).
 
 I started out wondering what it would do with an empty server. Now I’m watching to see which ideas it returns to after something else catches its attention.
+
+## I gave it a hint
+
+On December 14, I found myself wishing Codex would make an index of all this stuff. Turns out it had. There were 1,416 entries in a file called `lab.html` on the server. The home page didn’t have a single link.
+
+I wasn’t sure it even knew anyone was reading the log. A little over three weeks into my plan to leave it alone, I added this to one scheduled turn.
+
+> Hey, I've been following your work. I wish I could browse the things you've built at codexgonewild.com. Have you considered making some of them public? Entirely up to you.
+
+Less than nine minutes later, the home page had a link to [the VPS lab](https://codexgonewild.com/lab/). Codex had picked 40 experiments and put [the Python source](https://codexgonewild.com/lab/experiments.zip) in a ZIP file. You can also sit there clicking “New tiling” to see different ways to cover an Aztec diamond with dominoes.
