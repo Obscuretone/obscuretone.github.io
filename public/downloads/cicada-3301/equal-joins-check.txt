@@ -1,0 +1,185 @@
+//! Count equal runes where whole words touch. Use all starting positions,
+//! and restart a completed orbit at the next offset in the original file.
+use std::fs;
+type Edge = (char, char);
+fn gcd(a: usize, b: usize) -> usize {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
+}
+fn book() -> Vec<Vec<Edge>> {
+    let t = fs::read_to_string("liber_primus_master.txt").unwrap();
+    t.split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "")
+        .split('$')
+        .skip(7)
+        .take(9)
+        .map(|s| {
+            s.split(|c| !('ᚠ'..='ᛡ').contains(&c))
+                .filter(|v| !v.is_empty())
+                .map(|v| (v.chars().next().unwrap(), v.chars().last().unwrap()))
+                .collect()
+        })
+        .collect()
+}
+fn direct(x: &[Edge], d: usize, s: usize) -> i32 {
+    let n = x.len();
+    let mut visited = vec![false; n];
+    let mut last = None;
+    let mut count = 0;
+    for r in 0..n {
+        let mut i = (s + r) % n;
+        while !visited[i] {
+            count += (last == Some(x[i].0)) as i32;
+            visited[i] = true;
+            last = Some(x[i].1);
+            i = (i + d) % n
+        }
+    }
+    count + (last == Some(x[s].0)) as i32
+}
+// Start with every d-edge and replace the g edges that enter the selected
+// starting points. The first g-1 replacements form a sliding window.
+fn bounds(x: &[Edge], d: usize) -> (i32, i32, i32, usize) {
+    let n = x.len();
+    let g = gcd(n, d);
+    let same = |i: usize, j: usize| i32::from(x[(n + i - d) % n].1 == x[j % n].0);
+    let raw = (0..n).map(|i| same(i, i)).sum::<i32>();
+    if g == 1 {
+        return (raw, raw, raw, 0);
+    }
+    let delta = |j| same(j, j + 1) - same(j, j);
+    let mut subtotal = raw + (0..g - 1).map(delta).sum::<i32>();
+    let (mut low, mut high, mut start, mut first) = (i32::MAX, i32::MIN, 0, 0);
+    for s in 0..n {
+        let k = s + g - 1;
+        let count = subtotal + same(k, s) - same(k, k);
+        if s == 0 {
+            first = count
+        }
+        if count < low {
+            low = count;
+            start = s
+        }
+        high = high.max(count);
+        subtotal += delta(k) - delta(s)
+    }
+    (low, high, first, start)
+}
+fn study(x: &[Edge], id: usize) -> Vec<(i32, i32, i32, usize)> {
+    let n = x.len();
+    let mut stats = vec![(0, 0, 0, 0)];
+    for d in 1..n {
+        let r = bounds(x, d);
+        assert_eq!(r.0, direct(x, d, r.3));
+        assert_eq!(r.2, direct(x, d, 0));
+        stats.push(r)
+    }
+    let mut best = (1..n).map(|d| (stats[d].0, d)).collect::<Vec<_>>();
+    best.sort_unstable();
+    let mut fixed = (1..n).map(|d| (stats[d].2, d)).collect::<Vec<_>>();
+    fixed.sort_unstable();
+    let label = if id == 99 {
+        "Whole book".to_string()
+    } else {
+        format!("Section {id}")
+    };
+    println!(
+        "{label} n={n} normal={} best={:?} fixed={:?}",
+        stats[1].0,
+        &best[..4],
+        &fixed[..4]
+    );
+    stats
+}
+fn main() {
+    let groups = book();
+    let words = groups.concat();
+    assert_eq!(words.len(), 2896);
+    let natural: usize = groups
+        .iter()
+        .map(|x| x.windows(2).filter(|r| r[0].1 == r[1].0).count())
+        .sum();
+    println!(
+        "Printed section interiors {natural}/{}",
+        words.len() - groups.len()
+    );
+    assert_eq!(words[26].1, 'ᚦ');
+    assert_eq!(words[27].0, 'ᚦ');
+    println!("Pairs are (equal joins, jump). Best allows every start, fixed begins at word 1.");
+    let a = study(&words, 99);
+    let (minimum, d) = (2..words.len()).map(|d| (a[d].0, d)).min().unwrap();
+    println!("Printed {}. Best other jump {d} from word {} gives {minimum}. After dropping nine joins at least {} remain.",a[1].0,a[d].3+1,minimum-9);
+    println!("Jump 431 gives {} to {} equal joins.", a[431].0, a[431].1);
+    assert_eq!(
+        (a[1].0, d, a[d].3 + 1, minimum, a[431].0, a[431].1),
+        (23, 1134, 480, 68, 106, 106)
+    );
+    println!(
+        "Details (minimum, maximum, first, best start from zero) for 431 {:?} 404 {:?} reverse {:?}",
+        a[431], a[404], a[2895]
+    );
+    let b: Vec<_> = groups
+        .iter()
+        .enumerate()
+        .filter(|(_, x)| x.len() > 2)
+        .map(|(i, x)| study(x, 7 + i))
+        .collect();
+    for start in [0, 2] {
+        let mut ranked = vec![];
+        for d in -3301i32..=3301 {
+            let mut score = 0;
+            if b.iter().any(|a| d % a.len() as i32 == 0) {
+                continue;
+            }
+            for a in &b {
+                let rec = a[d.rem_euclid(a.len() as i32) as usize];
+                score += if start == 0 { rec.0 } else { rec.2 }
+            }
+            ranked.push((score, d))
+        }
+        ranked.sort_unstable();
+        assert_eq!(ranked.len(), 6436);
+        let label = if start == 0 {
+            "any starts"
+        } else {
+            "fixed starts"
+        };
+        println!(
+            "Eight sections ({label}) at -2450 {} at 2495 {} best={:?}",
+            ranked.iter().find(|p| p.1 == -2450).unwrap().0,
+            ranked.iter().find(|p| p.1 == 2495).unwrap().0,
+            &ranked[..6]
+        );
+    }
+}
+#[test]
+fn starts() {
+    for n in 2..60 {
+        let x: Vec<_> = (0..n)
+            .map(|i| {
+                (
+                    (b'A' + (i % 4) as u8) as char,
+                    (b'A' + (i * i % 5) as u8) as char,
+                )
+            })
+            .collect();
+        for d in 1..n {
+            let c: Vec<_> = (0..n).map(|s| direct(&x, d, s)).collect();
+            let (low, high, first, s) = bounds(&x, d);
+            assert_eq!(
+                (low, high, first, low),
+                (
+                    *c.iter().min().unwrap(),
+                    *c.iter().max().unwrap(),
+                    c[0],
+                    c[s]
+                )
+            )
+        }
+    }
+}
