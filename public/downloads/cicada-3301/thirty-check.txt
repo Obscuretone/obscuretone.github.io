@@ -1,14 +1,14 @@
-"""Check the 30-word bound and its extension to 83 words. Python 3.10+, no packages or network.
+"""Check both mark limits and the repeated phrase. Python 3.10+, no packages or network.
 Run python3 -B thirty-check.txt with liber_primus_master.txt next to this file.
 Add --full to repeat the exhaustive search with a C++17 compiler called c++.
-The default checks the two finalists and a whole-book example. It does not prove exhaustiveness.
+The default checks the finalists and two whole-book examples. It does not prove exhaustiveness.
 Source https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
 """
 import hashlib, math, re, subprocess, sys, tempfile
 from pathlib import Path
 abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
 N=1000000
-M=16000000
+M=17000000
 def read():
     raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
     assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
@@ -65,7 +65,7 @@ def search(rows):
         src=Path(tmp)/'search.cpp';exe=Path(tmp)/'search'
         src.write_text(CPP)
         subprocess.run(['c++','-std=c++17','-O3',str(src),'-o',str(exe)],check=True)
-        data=f'{N} 29 {M}\n'+''.join(' '.join(map(str,r))+'\n' for r in rows[:15])
+        data=f'{N} 43 {M}\n'+''.join(' '.join(map(str,r))+'\n' for r in rows[:15])
         out=subprocess.check_output([str(exe)],input=data,text=True)
     return {tuple(map(int,s.split())) for s in out.splitlines()}
 # The printed marks in the JPEGs differ from the plain transcript.
@@ -101,6 +101,10 @@ def all_words(P,fit):
     h={7:10023,8:222403,9:660634,11:647466,12:15652,13:517737,14:302227,15:744980}
     costs={'-':12,'.':11,'3':200,"'":200,'T':43,'&':6,'"':0,'#':0}
     swap={10:11,11:10,13:24,24:13}
+    if fit==(42,41,28,26,27):
+        h={7:10160,8:174148,9:918240,11:127930,12:10852,13:407245,14:43420,15:737885}
+        costs={'-':42,'.':41,'3':0,"'":0,'T':30,'&':9,'"':0,'#':0}
+        swap={10:26,26:10,24:27,27:24}
     tr='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
     totals=[0,0,0]
     for s in range(7,16):
@@ -130,7 +134,7 @@ def all_words(P,fit):
             if i in copies:
                 assert x==0;y.append(0);continue
             if i in single:assert k==js[single.index(i)]
-            value=slot(P,x,27,k)
+            value=slot(P,x,fit[2],k)
             y.append(swap.get(value,value))
             k+=1
         assert all(y[j] in (10,24) for j in single)
@@ -138,7 +142,7 @@ def all_words(P,fit):
         for i,v in enumerate(y):
             if i in copies:back.append(0);continue
             j=start+i+sum(extra[:i+1])-sum(u<i for u in copies)
-            back.append((swap.get(v,v)+P[j]-1)*pow(27,-1,29)%29)
+            back.append((swap.get(v,v)+P[j]-1)*pow(fit[2],-1,29)%29)
         assert back==c
         first=' '.join(''.join(tr[v] for v in y[a:b]) for a,b in words[:5])
         print('Section',s,'start',start,'F copies',len(copies),'singletons',len(single),'opening',first)
@@ -174,6 +178,55 @@ def word_test(P,T,v,fit,right):
     for i in range(1,4):
         k=517781+i
         print(word[i],abc.index(word[i]),k,P[k],(P[k]-1)%29,seq[i])
+def wider(P,T,u,v,full):
+    print('A common limit on ALL marks')
+    target=(42,41,28,26,27,127930,132267,139407)
+    fit=target[:5]
+    if full is not None:
+        settings={r[:5] for r in full}
+        assert (len(full),len(settings))==(276,264)
+        hits={r for r in full if advance(T,v,r[:5])}
+        assert len(hits)==9 and len({r[:5] for r in hits})==8
+        # The only two further marks before singles 16-18 are the
+        # three-dot group and the apostrophe. Relax their SUM to 0..84.
+        final={r for r in hits if any(paths(P,u,r[:5],r[5],k) for k in range(85))}
+        assert final=={target}
+        print('264 settings fit 15 words, 8 fit 27, only one fits 30 with a cap of 42.')
+    assert advance(T,v,fit)
+    assert paths(P,u,fit,target[5],0)
+    print('Cost 42 for a single dot, 41 for a group of four, multiplier 28, slots 26 and 27.')
+    all_words(P,fit)
+    # Find all starts at the first singleton on p. 27.
+    state=None
+    for row in reversed(v):
+        x,_,nf,_,_=row
+        mask=T[(28*x-26)%29]|T[(28*x-27)%29]
+        state=mask if state is None else state&mask
+        for _ in range(nf):state|=state<<1
+        state>>=dist(row,42,41)
+    assert state&((1<<N)-1)==1<<407245
+    parts=Path(__file__).with_name('liber_primus_master.txt').read_text(encoding='utf-8').split('\n\n',1)[1].split('$')
+    c1,g1,_,single1=passage(13,parts[13])
+    c2,g2,_,single2=passage(15,parts[15])
+    pair=[abc.index(q) for q in 'ᛞᛄᚢᛒᛖᛁ']
+    assert c1[28:34]==c2[3310:]==pair and 0 not in pair
+    assert g1[29:34]==g2[3311:]==['','','-','','']
+    assert single1[0]==36 and ''.join(g1[29:37])=='---' and c1[28:36].count(0)==1
+    assert single2[-1]==3130 and c2[3130]==21 and c2[3130:3310].count(0)==4
+    assert ''.join(g2[3131:3311])=='-'*38
+    # A bound even if every intervening mark costs 42 and no F pauses.
+    limit=N+3310-single2[0]+42*sum(map(len,g2[single2[0]+1:3311]))
+    assert len(P)>limit+47
+    for h in (407245-8-3*42,407245-7-3*42):
+        possible=(1<<limit)-1
+        for i in (0,1,2,45,46,47):
+            possible&=T[(P[h+i]-1)%29]>>i
+        assert possible==1<<h
+        low=h-180-38*42
+        choices=[slot(P,21,28,j) for j in range(low,low+5)]
+        print('Unique matching phrase index',h,'would give the last singleton one of',choices)
+        assert not set(choices)&{26,27}
+    print('The two copies of the phrase cannot read alike under a cap of 42.')
 def main():
     if not __debug__:raise RuntimeError('Use Python without -O.')
     left,right=read()
@@ -183,8 +236,10 @@ def main():
     assert len(P)>N+20000
     T=bitmaps(P)
     target={(12,11,27,11,13,647466,648983,651468),(18,25,19,6,27,676625,678744,682227)}
+    full=None
     if '--full' in sys.argv:
-        result=search(u)
+        full=search(u)
+        result={r for r in full if max(r[:2])<=28}
         settings={t[:5] for t in result}
         print('First 15 words:',len(result),'endpoint records in',len(settings),'settings')
         assert (len(result),len(settings))==(122,117)
@@ -218,6 +273,7 @@ def main():
     print('At 400, both passages fit. Checking the entire text next.')
     all_words(P,fit)
     word_test(P,T,v,fit,right)
+    wider(P,T,u,v,full)
 
 CPP=r'''// Full check for the first 15 singletons in the earlier passage.
 // Use 5 nearby words (#5..#9) with just one possible pause. Guess
