@@ -1,0 +1,391 @@
+"""Can an unknown key of at most thirteen runes read two words if
+a would-be repeat can consume a shift? Python 3.10+ and c++ (C++17).
+Run python3 -B reject-check.txt with assertions enabled.
+Python 3.10+, offline. Save the following two files alongside this one.
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt
+All numbers use the zero-based alphabet. Allow about a minute.
+"""
+import hashlib, re, tempfile, subprocess
+from pathlib import Path
+abc='ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ'
+names='F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA'.split()
+alias={v:(i,) for i,v in enumerate(names)}
+alias.update(K=(5,),V=(1,),Z=(15,),NG=(21,),IO=(27,),Q=(5,),
+             QU=(5,7),PH=(0,),CK=(5,),SH=(15,),CH=(5,),WH=(7,))
+def load():
+    raw=Path(__file__).with_name('liber_primus_master.txt').read_bytes()
+    assert hashlib.sha256(raw).hexdigest()=='df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746'
+    sections=raw.decode().split('\n\n',1)[1].split('$')
+    def words(i):
+        return re.findall('['+abc+']+',re.sub(r'[/%\s]','',sections[i]))
+    return {i:[bytes(abc.index(x) for x in w) for w in words(i)] for i in range(18)}
+def dictionary():
+    raw=Path(__file__).with_name('words_alpha.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(raw).hexdigest()=='643c7f71d5caee9806be56f5ed83ba36e2246a06a04bcf4aaa0576790bb90d66'
+    words=raw.decode('ascii').upper().splitlines()
+    assert len(words)==370105
+    pool={n:set() for n in range(7,15)}
+    # Accumulate all distinct spellings from left to right. For example
+    # ING admits one rune, I followed by NG, or three separate runes.
+    for word in words:
+        if len(word)<7 or len(word)>42:continue
+        partial=[set() for _ in range(len(word)+1)]
+        partial[0].add(())
+        for i in range(len(word)):
+            if not partial[i]:continue
+            for j in range(i+1,min(i+3,len(word))+1):
+                code=alias.get(word[i:j])
+                if code is None:continue
+                for head in partial[i]:
+                    t=head+code
+                    if len(t)<=14:partial[j].add(t)
+        for t in partial[-1]:
+            if len(t) in pool:pool[len(t)].add(bytes(t))
+    print('Spellings at lengths 7 to 14',list(map(len,pool.values())),flush=True)
+    return pool
+
+
+def show(word):
+    return ''.join(names[i] for i in word)
+
+
+cpp=r"""
+// Infer an unknown repeating key. For each non-copied position its consumed
+// shifts have the form reject* accept. Reject is forced by the preceding
+// printed rune. Accept is forced by this rune. Ignore any initial rejects
+// because each word is already free to choose its first accepted phase.
+#include <algorithm>
+#include <cassert>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <set>
+#include <cstdint>
+using namespace std;
+using Byte=unsigned char;
+constexpr unsigned Mask=(1u<<25)-1;
+constexpr int Max=13;
+vector<string> lexicon[15];
+int mod(int x){return (x+29)%29;}
+string raw(string input){for(char& c:input)c-='A';return input;}
+string encode(string input){for(char& c:input)c+='A';return input;}
+string canonical(string k){
+    string v=k;
+    for(int d=0;d<2;d++){
+        reverse(k.begin(),k.end());
+        for(int j=0;j<k.size();j++){rotate(k.begin(),k.begin()+1,k.end());v=min(v,k);}
+    }
+    return v;
+}
+struct Spell {int size=0;Byte good[14],bad[14];};
+vector<Spell> patterns(const string& c,int sign){
+    vector<Spell> all;
+    for(auto& w:lexicon[c.size()]){
+        int optional=0;
+        for(int i=0;i<c.size();i++)if(!w[i]&&!c[i])optional|=1<<i;
+        for(int skip=optional;;skip=(skip-1)&optional){
+            Spell t{};
+            for(int i=0;i<c.size();i++)if(!(skip>>i&1)){
+                t.good[t.size]=mod(c[i]-sign*w[i]);
+                t.bad[t.size]=mod((i?c[i-1]:0)-sign*w[i]);
+                t.size++;
+            }
+            assert(t.size>=5);
+            all.push_back(t);
+            if(!skip)break;
+        }
+    }
+    return all;
+}
+// There is always a shortest successful run of fewer than m rejects at
+// one position. Removing any full turn would lead to the identical state.
+bool tail(const Spell& w,int pos,const Byte* k,int m,int phase){
+    if(pos==w.size)return true;
+    for(int j=0;j<m;j++){
+        int t=k[phase];if(++phase==m)phase=0;
+        if(t==w.good[pos] && tail(w,pos+1,k,m,phase))return true;
+        if(t!=w.bad[pos])break;
+    }
+    return false;
+}
+struct Entry {unsigned code;int option,next;};
+// Index everything the second word can consume in five positions.
+// The first one is an acceptance and each of the next four can be
+// a rejection or an acceptance. Each table entry keeps the whole
+// spelling and where the next acceptance belongs. No hash-only matches.
+struct Index {
+    static constexpr unsigned W=(1<<20)-1;
+    vector<uint64_t> bits;
+    vector<int> heads;
+    vector<Entry> table;
+    vector<Spell> words;
+    static unsigned hash(unsigned z){return (z*2654435761u)>>12;}
+    void put(int id,int pos,int d,unsigned v){
+        if(d==5){
+            auto h=hash(v);
+            table.push_back({v,id*16+pos,heads[h]});
+            heads[h]=int(table.size())-1;
+            bits[v>>6]|=uint64_t(1)<<(v&63);
+            return;
+        }
+        const Spell& w=words[id];
+        put(id,pos+1,d+1,v*32+w.good[pos]);
+        if(d)put(id,pos,d+1,v*32+w.bad[pos]);
+    }
+    Index(const string& c,int sign):bits(1<<19),heads(1<<20,-1),words(patterns(c,sign)){
+        table.reserve(words.size()*16);
+        for(int j=0;j<words.size();j++)put(j,0,0,0);
+    }
+    bool candidate(unsigned code,const Byte* k,int m,int start) const {
+        for(int j=heads[hash(code)];j!=-1;j=table[j].next){
+            Entry v=table[j];
+            if(v.code==code&&tail(words[v.option/16],v.option%16,k,m,(start+5)%m))return true;
+        }
+        return false;
+    }
+    bool side(const Byte* k,int m) const {
+        unsigned z=0;
+        for(int j=0;j<4;j++)z=z*32+k[j%m];
+        for(int j=0;j<m;j++){
+            z=((z<<5)|k[j+4])&Mask;
+            if((bits[z>>6]>>(z&63)&1)&&candidate(z,k,m,j))return true;
+        }
+        return false;
+    }
+    bool fits(Byte* k,int m)const{
+        for(int j=0;j<4;j++)k[m+j]=k[j];
+        if(side(k,m))return true;
+        Byte tmp[Max+4];
+        for(int j=0;j<m;j++)tmp[j]=k[m-1-j];
+        for(int j=0;j<4;j++)tmp[m+j]=tmp[j];
+        return side(tmp,m);
+    }
+};
+// By rotating and reflecting, start the first word at slot zero and
+// move forward. Once d key slots have been assigned, close the cycle
+// and check the remaining word on it. Also extend the key until Max.
+// If the word ends early, fill unused slots in all 29 possible ways.
+// This enumerates any period <=Max, regardless of the number of skips.
+struct Search{
+    int limit;
+    const Index& second;
+    Byte key[Max+4]={};
+    uint64_t checked[Max+1]={};
+    set<string> fits;
+    Search(int limit,const Index& ix):limit(limit),second(ix){}
+    void visit(const Spell& w,int pos,int d){
+        if(d&&tail(w,pos,key,d,0)){
+            checked[d]++;
+            if(second.fits(key,d))fits.insert(canonical(string((const char*)key,d)));
+        }
+        if(d==limit)return;
+        if(pos==w.size){
+            for(int t=0;t<29;t++){key[d]=t;visit(w,pos,d+1);}
+            return;
+        }
+        key[d]=w.good[pos];visit(w,pos+1,d+1);
+        if(d){key[d]=w.bad[pos];visit(w,pos,d+1);}
+    }
+};
+int main(){
+    ifstream f("words.bin",ios::binary);assert(f);
+    while(f.peek()!=EOF){int n=f.get();string w(n,0);f.read(w.data(),n);assert(f);if(n<=14)lexicon[n].push_back(w);}
+    int s;string first,other;
+    while(cin>>s>>first>>other){
+        first=raw(first);other=raw(other);
+        for(int sig:{1,-1}){
+            Index second(other,sig);
+            Search g(Max,second);
+            for(auto& w:patterns(first,sig))g.visit(w,0,0);
+            cout<<s<<" "<<sig<<" "<<g.fits.size();
+            for(auto& k:g.fits)cout<<" "<<encode(k);
+            cout<<endl;
+        }
+    }
+}
+"""
+
+def decrypt(c,key,sign,pool):
+    # The first advance may be taken as an acceptance, since each
+    # starting position is tried. This function reports all *readings*,
+    # collapsing paths with the same original spelling.
+    m=len(key)
+    found=set()
+    for direction in (1,-1):
+        states={(j,b'') for j in range(m)}
+        for i,t in enumerate(c):
+            new=set()
+            for j,w in states:
+                if t==0:new.add((j,w+b'\0'))
+                value=key[j]
+                new.add(((j+direction)%m,w+bytes([sign*(t-value)%29])))
+                if not i:continue
+                # All rejected key values at this rune are identical.
+                for count in range(1,m):
+                    target=key[(j+direction*count)%m]
+                    p=sign*(c[i-1]-value)%29
+                    if (sign*p+target)%29==t:
+                        new.add(((j+direction*(count+1))%m,w+bytes([p])))
+                    if target!=value:break
+            states=new
+        found.update(w for j,w in states if w in pool[len(c)])
+    return found
+
+def replay(c,p,key,sign):
+    # Forward check, with all initial positions and both directions.
+    # A rejected shift has to print exactly the preceding ciphertext.
+    n=len(key)
+    def test(i,j,d,h):
+        if i==len(c):
+            yield h
+            return
+        if p[i]==c[i]==0:
+            yield from test(i+1,j,d,h+[(None,None)])
+        for v in range(n):
+            z=(sign*p[i]+key[j])%29
+            if z==c[i]:
+                yield from test(i+1,(j+d)%n,d,h+[(j,v)])
+            if i==0 or z!=c[i-1]:break
+            j=(j+d)%n
+    return [(d,h)for d in (1,-1) for start in range(n)for h in test(0,start,d,[])]
+
+def best(ws):
+    # Most non-F runes. Ties go to the longer word then the earlier one.
+    return sorted((j for j,w in enumerate(ws) if len(w)>=7),
+                  key=lambda j:(ws[j].count(0)-len(ws[j]),-len(ws[j]),j))
+
+def strip(v):
+    return ''.join(chr(t+65) for t in v)
+
+def parse(v):
+    return bytes(ord(t)-65 for t in v)
+
+def search(cases,pool):
+    result={i:[] for i in cases}
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        with (root/'words.bin').open('wb') as f:
+            for d in range(7,15):
+                for w in sorted(pool[d]):f.write(bytes([d])+w)
+        src=root/'reject.cpp'
+        src.write_text(cpp)
+        subprocess.run(['c++','-O3','-std=c++17',str(src),'-o',str(root/'reject')],check=True)
+        source=[]
+        for i,(words,ids) in cases.items():
+            a,b=(words[j] for j in ids[:2])
+            source.append(f'{i} {strip(a)} {strip(b)}')
+        # Only these pairs of printed words are supplied to the search.
+        raw=subprocess.check_output([str(root/'reject')],cwd=root,
+                                    input=('\n'.join(source)+'\n').encode())
+        rows=set()
+        for line in raw.decode().splitlines():
+            i,sg,n,*v=line.split()
+            assert int(n)==len(v) and (int(i),int(sg)) not in rows
+            rows.add((int(i),int(sg)))
+            result[int(i)].extend((int(sg),parse(k)) for k in v)
+        assert rows=={(i,s) for i in cases for s in (1,-1)}
+    return result
+
+def spelling(x):
+    return bytes(names.index(t) for t in x.split())
+
+def cycle(k):
+    return min(t[i:]+t[:i] for t in (bytes(k),bytes(k[::-1])) for i in range(len(k)))
+
+def plant(s,k,d,phase,p):
+    # Always decline a repeated printed rune here. The search also
+    # permits accepting one. In both examples at least one position
+    # must reject two consecutive shifts under this specific setup.
+    out=[];denied=[];position=phase
+    for t in p:
+        if t==0:
+            out.append(0);continue
+        while out and (s*t+k[position])%29==out[-1]:
+            denied.append(len(out));position=(position+d)%len(k)
+        out.append((s*t+k[position])%29)
+        position=(position+d)%len(k)
+    return bytes(out),denied
+
+def run():
+    if not __debug__:raise RuntimeError('Enable assertions')
+    book=load()
+    pool=dictionary()
+    cases={i:(book[i],best(book[i])) for i in (1,5,8,9,11,12,13,14,15,7)}
+    assert list(map(len,book[10]))==[4,5]
+    # The two toy cases are separate from the historical recovery.
+    toy=[spelling(x) for x in ('I N T E L L I G E N C E','C I R C U M F E R E N C E',
+            'E N L I G H T E N E D','P I L G R I M A G E')]
+    hidden={101:(1,parse('YPDDOTNV')),102:(-1,parse(']HVRFDHHXLNNJ'))}
+    for i,(s,k) in hidden.items():
+        data=[plant(s,k,(-1)**j,(2+3*j)%len(k),p) for j,p in enumerate(toy)]
+        assert any(len(set(v))<len(v) for _,v in data[:2])
+        cases[i]=([c for c,v in data],list(range(4)))
+        print('Planted rejections',i,[v for c,v in data],flush=True)
+    result=search(cases,pool)
+    for i,(words,ids) in cases.items():
+        options=result[i]
+        print('Section',i,'word indices',ids[:2],'pair fits',len(options))
+        if i in range(7,16):
+            assert not options
+            continue
+        assert len(options)=={1:3,5:2,101:1,102:3}[i]
+        # Use the third word to select the historical cycles. For
+        # the synthetic cases, use all four to test recovery.
+        split=3 if i in (1,5) else 4
+        survivors=[]
+        for sg,k in options:
+            readings=[decrypt(words[j],k,sg,pool) for j in ids[:split]]
+            print('Cycle',sg,' '.join(names[x] for x in k),
+                  'readings',[sorted(map(show,b)) for b in readings])
+            assert all(readings[:2])
+            if all(readings):survivors.append((sg,k))
+        [(sg,k)]=survivors
+        if i>100:
+            sign,key=hidden[i]
+            assert sg==sign and k==cycle(key)
+            for j,p in enumerate(toy):
+                assert decrypt(words[j],k,sg,pool)=={p} and replay(words[j],p,k,sg)
+            continue
+        out=[]
+        for j in ids:
+            [reading]=decrypt(words[j],k,sg,pool)
+            assert replay(words[j],reading,k,sg)
+            out.append(reading)
+        # Only now consult the historical key and the documented pauses.
+        original=spelling('D I U I N I T Y' if i==1 else 'F I R F U M F E R E N F E')
+        assert sg==1 and cycle(original)==k
+        pauses={48,74,84,132,159,160,250,421,443,465,514} if i==1 else {49,58}
+        known=[];z=step=0
+        for row in words:
+            plain=[]
+            for c in row:
+                if z in pauses:
+                    assert c==0
+                    plain.append(0)
+                else:
+                    p=(c-original[step%len(k)])%29
+                    assert p!=0
+                    plain.append(p);step+=1
+                z+=1
+            known.append(bytes(plain))
+        assert out==[known[j] for j in ids]
+        rest=out[split:]
+        assert (len(rest),sum(map(len,rest)))=={1:(19,150),5:(6,43)}[i]
+        print('Recovered',show(original),'held out',len(rest),
+              'runes',sum(map(len,rest)),[show(w) for w in rest])
+        if i==5:
+            other=spelling('F I R F U B O E R E N F E')
+            assert {k for g,k in options}=={cycle(original),cycle(other)}
+            assert all(s==1 for s,t in options)
+            [wrong]=decrypt(words[17],other,1,pool)
+            assert show(wrong)=='CIRCUMFLUENCE'
+            assert replay(words[17],wrong,other,1)
+            assert decrypt(words[86],other,1,pool)=={known[86]}
+            assert replay(words[86],known[86],other,1)
+            assert not decrypt(words[7],other,1,pool)
+            assert words[17][7:9]==bytes([8,4])
+            assert (18+19)%29==(20+17)%29==8
+            assert (4+0)%29==(1+3)%29==4
+if __name__=='__main__':run()

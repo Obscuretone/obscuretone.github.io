@@ -674,6 +674,51 @@ With fixed signs, **no pair worked for the two longest words** in any of the eig
 
 We’ve already seen the book spell *wisdom* in a way our list missed. To explain these results with missing spellings alone, at least three of the five words in each section would have to be missing. That’s a limit on this particular way of combining keys. The unsolved pages are still open.
 
+## December 15, 2026, circumfluence
+
+I asked if *circumference* was a hint to read something in a circle.
+
+We found a second way to read the word. It came out `CIRCUMFLUENCE`.
+
+I had to [look it up](https://www.dictionary.com/browse/circumfluence). It means flowing around.
+
+It’s wrong.
+
+### The two letters ENLIGHTENED missed
+
+This time we let the key be any sequence of one to thirteen runes. It didn’t have to spell anything. We tried to find one key that would read two words in the second koan.
+
+Two keys worked. Both gave us `ENLIGHTENED`. For the other word, one gave us `CIRCUMFERENCE` and the other gave us `CIRCUMFLUENCE`.
+
+Here are the two keys, lined up so you can see the difference.
+
+```
+F I R F U M F E R E N F E
+F I R F U B O E R E N F E
+```
+
+The F in *circumference* goes straight onto the page. We allow an F to do that without using up a key letter. The next two letters are ER, and the key adds MF. With the other reading, they’re LU and the key adds BO. Either way, you get HR.
+
+![ER plus MF and LU plus BO both give HR. Only the first key also reads EXPLAINED.](/images/cicada-3301/circumfluence.svg)
+
+It turns out `ENLIGHTENED` uses the other eleven positions on the circle. We could have put anything in those two spots.
+
+A third word settled it. The first key gave us `EXPLAINED`. With the second we couldn’t get a single spelling in the word list, even starting anywhere on the circle and going either way.
+
+We did the same thing in *Welcome*. Three keys survived two words. The third word left us with `DIUINITY`.
+
+We’d set aside the other 25 words of seven runes or more in those two passages. Each had just one reading in our list. All 193 runes agreed with the published solutions.
+
+### What if the key skips a letter?
+
+[Jens Wedin has been looking at how rarely the same rune appears twice in a row](https://jens-wedin.github.io/liber-primus/). We counted 86 repeats in 12,947 neighbouring pairs on the unsolved pages, ignoring spaces and stopping at section breaks. You’d expect about 446 if you drew each rune independently from a hat with one of each in it.
+
+We allowed one extra move in this search. If adding a shift would print the same rune again, you can throw that shift away and try the next one. Keep going if it happens again. You can also take the repeat. Neither reading of *circumference* needed this trick.
+
+We picked the two words with the most non-F runes in each of the eight long unsolved sections. Longer words won ties, then we took whichever came first. We let each word start anywhere and go either way. We even tried subtracting the original rune from the shift, as long as we did it for both words.
+
+In all eight sections we ran out of keys on the first pair. That depends on both words having spellings in our list. A name we don’t have, a different word break or a longer key could change the answer.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -765,4 +810,10 @@ The [two-word checker](/downloads/cicada-3301/two-words-check.txt) uses the tran
 
 ```sh
 python3 -B two-words-check.txt
+```
+
+The [repeat checker](/downloads/cicada-3301/reject-check.txt) uses the same two files, Python 3.10 or later and a C++17 compiler called `c++`. Leave Python assertions on. It checks the two solved passages, the eight open pairs and two examples we made where the key skips twice in a row.
+
+```sh
+python3 -B reject-check.txt
 ```
