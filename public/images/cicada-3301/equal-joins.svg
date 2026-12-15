@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="398" viewBox="0 0 840 398" role="img" aria-labelledby="title note">
+<title id="title">The same rune on both sides of a space</title>
+<desc id="note">Out of 2,896 joins, printed order has 23 matching pairs. The closest other jump has 68, and jumping 431 words has 106. The last rune of word 27 and the first rune of word 28 are both TH.</desc>
+<rect width="840" height="398" fill="#F8F5ED"/>
+<g font-family="Arial,sans-serif" fill="#163A43">
+<text x="30" y="44" font-size="32" font-weight="bold">The same rune on both sides of a space</text>
+<rect x="30" y="65" width="780" height="77" rx="7" fill="#DBEBE5"/>
+<path d="M73 80v46m0-39 20 16-20 14m70-37v46m0-39 20 16-20 14" stroke="#10685F" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="118" cy="103" r="3.5" fill="#163A43"/>
+<text x="202" y="98" font-size="21">On page 0, word 27 ends in TH.</text>
+<text x="202" y="124" font-size="21">Word 28 begins with it.</text>
+<g font-size="21">
+<g transform="translate(0 185)">
+<text x="31" y="7">Printed order</text><rect x="219" y="-13" width="110.39999999999999" height="26" fill="#10685F" rx="2"/>
+<text x="341" y="8" font-size="24" font-weight="bold">23</text></g>
+<g transform="translate(0 240)">
+<text x="31" y="7">Jump of 1,134</text><rect x="219" y="-13" width="326.4" height="26" fill="#AD4627" rx="2"/>
+<text x="557" y="8" font-size="24" font-weight="bold">68</text></g>
+<g transform="translate(0 295)">
+<text x="31" y="7">Jump of 431</text><rect x="219" y="-13" width="508.79999999999995" height="26" fill="#AD4627" rx="2"/>
+<text x="740" y="8" font-size="24" font-weight="bold">106</text></g>
+</g>
+<path d="M30 327H810" stroke="#B3C3B9" stroke-width="1.5"/>
+<text x="30" y="357" font-size="20">Each count includes the join from the last word back to the first.</text>
+<text x="30" y="383" font-size="20">Of 2,894 other jumps, 1,134 comes closest to the printed order.</text>
+</g></svg>

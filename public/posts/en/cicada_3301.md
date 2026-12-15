@@ -812,6 +812,22 @@ To see if we could actually find a hidden jump, we took another book Cicada had 
 
 We still don’t know whether those spaces mark the ends of words. We do know how easy it is to get a score like the one we got for 431.
 
+### What happens at the dot?
+
+Look at the sixth line of [page 0](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/0.jpg). There’s a dot between two copies of the same rune, `ᚦ · ᚦ`. That’s where word 27 ends and word 28 begins.
+
+We already knew that [identical runes rarely sit next to each other](https://jens-wedin.github.io/liber-primus/). If we move whole words around, the pairs inside each word stay put. The pairs across the dots change.
+
+So we kept the runes in each word facing the same way and tried the circle again. This time we counted how often a word ended with the rune that started the next one.
+
+![Printed order gives 23 matches across spaces. A jump of 1,134 gives at least 68 and a jump of 431 gives 106.](/images/cicada-3301/equal-joins.svg)
+
+We let every jump pick its best starting word. If we came back to it early, we moved over one place in print and started the next lap. We included the join back to the beginning.
+
+Reading straight through gave us **23 matches**. The closest we could get with any other jump was 68, starting at word 480 and advancing 1,134 places at a time. Even if we let that reading erase any nine joins, one for each section break around the circle, it would still have at least 59.
+
+The word lengths gave us very little reason to prefer the printed order. The runes on either side of the spaces did. The dots could still have gone in after encryption. We haven’t established that they mark the ends of the original words.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -934,3 +950,12 @@ rustc --edition 2021 -O --crate-name word_jumps word-jumps-check.txt -o word-jum
 ```
 
 The checker groups lengths into 1, 2, 3, 4–5, 6–8 and 9 or more. It estimates rune lengths in the two English books by taking the longest listed spelling first. It counts actual runes in *Liber Primus*. The chart uses the `style` rows. Look for `ge_at_1` for the fixed jump and `ge_best` for the search. The `MI` rows measure how much one length tells us about the next without using Emerson. On the unsolved pages 800 shuffles matched or beat the best score on one circle and 939 did on eight.
+
+For the dots, the [Rust checker for repeated runes](/downloads/cicada-3301/equal-joins-check.txt) needs only `liber_primus_master.txt`.
+
+```sh
+rustc --edition 2021 -O --crate-name equal_joins equal-joins-check.txt -o equal-joins
+./equal-joins
+```
+
+It also checks the eight separate circles. With a free start in each one, the printed order still gives 23 matches. Of the other 6,435 jumps, going back 1,755 places on each circle comes closest with 57.
