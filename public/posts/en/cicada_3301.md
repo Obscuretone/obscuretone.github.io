@@ -269,6 +269,34 @@ The checker swaps I with J and A with P. That puts J in slot 10 and gives us `GJ
 
 None of the 47 seven-rune words in the parts we can already read does that. I wouldn’t count even the A’s and I’s as deciphered.
 
+## December 15, 2026, giving every mark the same limit
+
+I let an apostrophe cost 200 primes and stopped a space at 28. What happens if they both get the same limit?
+
+**The smallest limit that works is 42.** Keep everything else the same, including the million places to start at the first one-rune word in each section.
+
+Allow up to 42 steps for any mark. The first 15 one-rune words in our test now leave 264 settings. Eight get through the next 12 words. Just one of those eight can account for all 30, and it needs the full 42 for a space. That rules out every smaller limit.
+
+Four dots cost 41. Multiply by 28. Put I and A in slots 26 and 27. To get from 30 words to all 83, we gave ten dots a cost of 30 and thirteen dots a cost of 9. The other marks can cost nothing, including that apostrophe.
+
+Page 0 now starts `THUMUINGFSW UCNDN THYWW PINGING NEP`.
+
+### Two words we can check without reading them
+
+[Cicada Notebook points out a pair of words](https://cicadanotebook.com/dec-10-repeats-evidence.html) near the top of page 27 that also close page 55.
+
+`ᛞᛄᚢ ᛒᛖᛁ`
+
+Suppose the two copies spell the same thing. The printed runes already match. The six shifts have to match too.
+
+There’s one F between the pair on page 27 and the first one-rune word. Depending on whether we pause there, the pair starts at prime index 407,111 or 407,112. We looked for those six shifts everywhere the pair on page 55 could start. Each set turns up exactly once, right back at its own index.
+
+Now count backwards from the pair on page 55 to the last one-rune word. There are 180 rune positions and 38 spaces to account for. Four of the runes are F, so we can pause anywhere from zero to four times.
+
+![The last one-rune word would have to land in slot 26 or 27. Neither starting index allows it.](/images/cicada-3301/last-pair.svg)
+
+If the two copies spell the same thing, we can throw out every key in this test with a limit of 42. The part we don’t know is whether Cicada meant those six runes to say the same thing twice.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -291,7 +319,7 @@ Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known
 python3 -B circle-verifier.txt --full
 ```
 
-The one-rune word checker starts with the two finalists and replays the example. To find the 117 settings from scratch, use the same compiler and run the full search.
+The one-rune word checker replays both examples and checks the pair on pages 27 and 55. To derive the 117 and 264 settings from scratch, use the same compiler and run the full search.
 
 ```sh
 python3 -B thirty-check.txt --full
