@@ -719,6 +719,38 @@ We picked the two words with the most non-F runes in each of the eight long unso
 
 In all eight sections we ran out of keys on the first pair. That depends on both words having spellings in our list. A name we don’t have, a different word break or a longer key could change the answer.
 
+## December 15, 2026, two laps
+
+I’d been looking at *circumference*. I’d forgotten there’s a word in the book that suggests what to do on the **second** trip around.
+
+Here’s the middle row of the [square in *Some Wisdom*](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/decoded/DECODED-PAGES.md).
+
+```
+226  OBSCURA  FORM  245  MOBIUS
+```
+
+Give the first rune in the alphabet the first prime, the second rune the second prime, and so on. Add up the six runes in MOBIUS and you get the number at the other end of the row. Turn the whole square upside down and every cell keeps its value.
+
+![A half turn exchanges MOBIUS with 226 and OBSCURA with 245. FORM stays in the middle.](/images/cicada-3301/mobius.svg)
+
+That part was known. Here’s the guess. Run a finger along the edge of a Möbius strip. One lap takes you across from your starting point. A second lap brings you back.
+
+What if a key does that? Take the thirteen shifts in `FIRFUMFERENFE`. On the way back, flip the alphabet so that 0 becomes 28, 1 becomes 27 and so on. Now we have 26 positions before the key repeats.
+
+For ordinary addition we can give the second lap any thirteen shifts we like. We still come up two places short.
+
+### Where the 28 comes from
+
+Take an eleven-rune word with no printed F. Guess a spelling and subtract it from the printed runes. You get eleven shifts. There are four places you can start reading eight of them in a row.
+
+Do this for every spelling we have. Wherever a pair of Fs lets us copy a rune and pause the key, try both ways. We only count starts that exist even if we take every possible pause. Each word can start anywhere and go either way. We’ve turned off the extra skips from the previous test.
+
+If two runs start in the same place once you turn them both clockwise, they have to agree on all eight shifts. In **each** of the eight long unsolved sections we found 28 starts that can’t share a place. The checker lists them by word and offset.
+
+We also tried subtracting the original rune from the key. For that test we required the second lap to be a reflection. Pick any number and subtract each shift from it, wrapping at 29. This changes the sign of every difference between neighbouring shifts. Nine shifts give us eight differences to compare. Even allowing a change of sign and a reversal, we found 14 starts in each section that need separate places on a single lap.
+
+Both counts are lower bounds. A fourteen-letter key might still fail. Both tests depend on the printed word breaks and the spellings we have.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -816,4 +848,10 @@ The [repeat checker](/downloads/cicada-3301/reject-check.txt) uses the same two 
 
 ```sh
 python3 -B reject-check.txt
+```
+
+The [two-lap checker](/downloads/cicada-3301/two-laps-check.txt) needs the same two files and Python 3.10 or later with assertions on. It adds up the square, checks that it catches two runs we deliberately put in the same place and verifies the lists of incompatible starts.
+
+```sh
+python3 -B two-laps-check.txt
 ```
