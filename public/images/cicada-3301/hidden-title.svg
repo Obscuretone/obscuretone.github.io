@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="508" viewBox="0 0 840 508" role="img" aria-labelledby="title desc">
+<title id="title">The missing N in AN END</title>
+<desc id="desc">The fourth rune of the heading shares a shift with the thirty-seventh rune in the body. Their primes, 7 and 181, differ by six times 29. Subtracting the shared shift of six from 15 yields nine, N.</desc>
+<rect width="840" height="508" fill="#F8F5ED"/>
+<g fill="#163A43" font-family="Arial,sans-serif">
+<text x="30" y="45" font-size="33" font-weight="bold">Where did the missing N come from?</text>
+<text x="31" y="80" font-size="21">Each pair of primes has the same remainder after division by 29.</text>
+<g font-size="24"><g transform="translate(265,0)" text-anchor="middle" fill="#185D57">
+<rect x="-48" y="104" width="96" height="312" rx="9" fill="#E5ECE4"/>
+<text y="153" font-size="42" font-weight="bold">A</text><path d="M-32 171H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="205">2</text><text y="249">31</text><text y="293" font-weight="bold">6</text>
+<path d="M-32 313H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="351">25</text><text y="394" font-weight="bold">1</text>
+</g>
+<g transform="translate(373,0)" text-anchor="middle" fill="#185D57">
+<rect x="-48" y="104" width="96" height="312" rx="9" fill="#E5ECE4"/>
+<text y="153" font-size="42" font-weight="bold">N</text><path d="M-32 171H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="205">3</text><text y="249">61</text><text y="293" font-weight="bold">13</text>
+<path d="M-32 313H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="351">11</text><text y="394" font-weight="bold">2</text>
+</g>
+<g transform="translate(511,0)" text-anchor="middle" fill="#185D57">
+<rect x="-48" y="104" width="96" height="312" rx="9" fill="#E5ECE4"/>
+<text y="153" font-size="42" font-weight="bold">E</text><path d="M-32 171H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="205">5</text><text y="249">179</text><text y="293" font-weight="bold">36</text>
+<path d="M-32 313H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="351">22</text><text y="394" font-weight="bold">4</text>
+</g>
+<g transform="translate(619,0)" text-anchor="middle" fill="#9B381C">
+<rect x="-48" y="104" width="96" height="312" rx="9" fill="#F9DFCC"/>
+<text y="153" font-size="42" font-weight="bold">N</text><path d="M-32 171H32" stroke="#9B381C" stroke-opacity=".5"/>
+<text y="205">7</text><text y="249">181</text><text y="293" font-weight="bold">37</text>
+<path d="M-32 313H32" stroke="#9B381C" stroke-opacity=".5"/>
+<text y="351">15</text><text y="394" font-weight="bold">6</text>
+</g>
+<g transform="translate(727,0)" text-anchor="middle" fill="#185D57">
+<rect x="-48" y="104" width="96" height="312" rx="9" fill="#E5ECE4"/>
+<text y="153" font-size="42" font-weight="bold">D</text><path d="M-32 171H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="205">11</text><text y="249">127</text><text y="293" font-weight="bold">26</text>
+<path d="M-32 313H32" stroke="#185D57" stroke-opacity=".5"/>
+<text y="351">4</text><text y="394" font-weight="bold">10</text>
+</g></g>
+<g x="30" font-size="21"><text x="30" y="147" font-weight="bold">Title</text>
+<text x="30" y="205">Prime in title</text><text x="30" y="249">Prime in body</text><text x="30" y="293">Position in body</text>
+<text x="30" y="351">Printed value</text><text x="30" y="394">Subtract</text></g>
+<text x="31" y="469" font-size="23" font-weight="bold" fill="#9B381C">181 − 7 = 6 × 29</text>
+<text x="295" y="469" font-size="22">The shared shift is 6.   15 − 6 = 9, the rune for N.</text>
+</g></svg>
