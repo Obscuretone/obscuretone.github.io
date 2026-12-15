@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="548" viewBox="0 0 840 548" role="img" aria-labelledby="title desc">
+<title id="title">What if the solved text is the key?</title>
+<desc id="desc">Best upper scores per 100 runes. In book order, all eight unsolved endings fall below zero. The corresponding encrypted Emerson passages all score above zero.</desc>
+<rect width="840" height="548" fill="#F8F5ED"/>
+<g fill="#163A43" font-family="Arial,sans-serif">
+<text x="30" y="48" font-size="33" font-weight="bold">What if the solved text is the key?</text>
+<text x="31" y="84" font-size="21">Best score per 100 runes. Zero is the score for guessing uniformly.</text>
+<g font-size="20" font-weight="bold">
+<text x="30" y="127">Runes</text><text x="162" y="127" fill="#96371F">Liber Primus</text>
+<text x="345" y="127" text-anchor="middle">0</text>
+<text x="408" y="127" fill="#13635B">Emerson with a known key</text>
+</g>
+<g font-size="19"><g transform="translate(0,160)">
+<text x="86" text-anchor="end">219</text>
+<path d="M236.48 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H733.91" stroke="#197268" stroke-width="11"/>
+<text x="226.48" text-anchor="end" fill="#96371F">−23</text><text x="743.91" fill="#13635B">+81</text></g>
+<g transform="translate(0,202)">
+<text x="86" text-anchor="end">344</text>
+<path d="M220.78 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H608.12" stroke="#197268" stroke-width="11"/>
+<text x="210.78" text-anchor="end" fill="#96371F">−26</text><text x="618.12" fill="#13635B">+55</text></g>
+<g transform="translate(0,244)">
+<text x="86" text-anchor="end">519</text>
+<path d="M193.8 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H562.48" stroke="#197268" stroke-width="11"/>
+<text x="183.8" text-anchor="end" fill="#96371F">−32</text><text x="572.48" fill="#13635B">+45</text></g>
+<g transform="translate(0,286)">
+<text x="86" text-anchor="end">569</text>
+<path d="M197.3 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H585.92" stroke="#197268" stroke-width="11"/>
+<text x="187.3" text-anchor="end" fill="#96371F">−31</text><text x="595.92" fill="#13635B">+50</text></g>
+<g transform="translate(0,328)">
+<text x="86" text-anchor="end">307</text>
+<path d="M226.12 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H710.51" stroke="#197268" stroke-width="11"/>
+<text x="216.12" text-anchor="end" fill="#96371F">−25</text><text x="720.51" fill="#13635B">+76</text></g>
+<g transform="translate(0,370)">
+<text x="86" text-anchor="end">458</text>
+<path d="M191.83 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H597.51" stroke="#197268" stroke-width="11"/>
+<text x="181.83" text-anchor="end" fill="#96371F">−32</text><text x="607.51" fill="#13635B">+53</text></g>
+<g transform="translate(0,412)">
+<text x="86" text-anchor="end">477</text>
+<path d="M205.79 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H614.45" stroke="#197268" stroke-width="11"/>
+<text x="195.79" text-anchor="end" fill="#96371F">−29</text><text x="624.45" fill="#13635B">+56</text></g>
+<g transform="translate(0,454)">
+<text x="86" text-anchor="end">995</text>
+<path d="M171.7 0H345" stroke="#AB4021" stroke-width="11"/><path d="M345 0H603.72" stroke="#197268" stroke-width="11"/>
+<text x="161.7" text-anchor="end" fill="#96371F">−36</text><text x="613.72" fill="#13635B">+54</text></g></g>
+<path d="M345 137V476" stroke="#163A43" stroke-width="2"/>
+<path d="M30 488H810" stroke="#94A79D"/>
+<text x="30" y="524" font-size="19">Each row compares two endings of the same length. Scores are in nats.</text>
+</g></svg>

@@ -886,6 +886,26 @@ Our groups contained 23, 23, 20 and 20 pairs. No arrangement managed to split ev
 
 That leaves at least one repeat inside a word in each group. Since we kept each rune’s pile together, **at least four different runes** would need an exemption. We haven’t shown that four would be enough.
 
+### What if the solved text is the key?
+
+We have 2,977 runes we can read. Suppose we write them under the next page. When we run out, we go back to the beginning.
+
+We tried each solved section on its own and all nine together. We tried the runes’ alphabet positions, their prime values and a version with C changed to F as in `FIRFUMFERENFE`. Reading in either direction and trying both signs gave us 120 strings and 71,448 places to start.
+
+There’s a snag with the repeats. What if Cicada kept one pair in five and skipped ahead to a different shift the other four times? We can test that idea without knowing the odds.
+
+Give both choices full credit. If a reading needs a repeat, let it through. If it needs the next different shift, give it that too. Add up the probabilities of the English readings, including all the ways to place the spaces. The total gives us an upper bound for any split between the two choices.
+
+We took the last 30% of each long unsolved section, 3,888 runes altogether. This time every key got a shot at the ending, even if it did badly on the first line.
+
+**Even with that advantage, none beat guessing each rune with equal odds.**
+
+![All eight unsolved endings fell below zero. All eight passages of Emerson encrypted with solved text scored above zero.](/images/cicada-3301/solved-keys.svg)
+
+For the other side of the chart we encrypted eight passages of Emerson’s *Self-Reliance* with keys taken from the solved text. Each time a rune was about to repeat, it had a one-in-five chance of staying. We encrypted each passage again until its repeat count matched the section of the same length. We left Emerson out of the English model on both sides. The program picked the key and rule we’d used all eight times.
+
+Our English model only knows which runes tend to start or end a word and which rune tends to come next. It could miss a pattern that depends on a whole phrase. The solved pages could also tell us something besides which shifts to use.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1043,3 +1063,15 @@ For jumps that come home early, save the [Rust checker for the remaining jumps](
 rustc --edition 2021 -O --crate-name early_return early-return-check.txt -o early-return
 ./early-return
 ```
+
+For the last chart, save the [Rust checker for the solved text](/downloads/cicada-3301/solved-keys-check.txt) beside the hidden space decoder. It uses the same files.
+
+```sh
+rustc --edition 2021 -O --crate-name solved_keys solved-keys-check.txt -o solved-keys
+./solved-keys stream-six
+./solved-keys stream-plant
+```
+
+Each run tries 20 rules per string. Advance one place per rune, take an extra step at a space, step back at a space, advance once per word or restart at each word. Try adding or subtracting the plaintext, with or without copying F unchanged. A copied F uses no shift. For the chart divide `best` by `later` and multiply by 100. The program computes `ln(upper bound / uniform likelihood)`.
+
+Run `./solved-keys stream` to include Emerson in training on the unsolved pages. Run `./solved-keys open` for 813 shorter keys and the prime shifts from page 56. Both runs also came up empty.
