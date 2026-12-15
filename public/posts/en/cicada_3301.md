@@ -227,9 +227,51 @@ You can check that A by hand. Count from zero and skip the hash. The rune ᚾ at
 
 I was hoping the numbers on pages 49 through 51 might tell us which box to use elsewhere in the book. We tried 30 ways to read the grid and let each long section choose its own table, advancing once per rune. On eight examples we made up, the program read all 3,865 runes we’d held back. It still couldn’t read the book.
 
+## December 15, 2026, three in a row
+
+We got all 83 one-rune words to come out as A or I, in the order they’re printed in the book.
+
+Here are the first five words on page 0.
+
+`WMPEJLML XIMNC UMIAEO YNJ XIAR`
+
+I wanted to know how much freedom we’d given the program to get those 83 words right. It turns out we can put a price on the apostrophe on [page 21](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/21.jpg).
+
+### What does a space cost?
+
+Suppose a space uses up a prime. The next letter gets the prime after that. Or maybe a space uses up two primes, and a group of four dots uses up four. We tried every cost from 0 through 28 for each of those two marks. Other kinds of marks can cost more. Each kind of mark costs the same wherever it appears. We keep counting across line and page breaks.
+
+Each section gets its own place to start. Its first one-rune word has to land on one of the first million primes, counting from zero. A printed F can still pass through without using a prime. Otherwise each rune takes one prime. We ignore the numbers in the grid.
+
+Number the runes from 0 to 28 in Gematria Primus order. Multiply the printed number by any fixed number from 1 through 28, subtract the prime minus one and take the remainder modulo 29. That tells us which slot to read. We can put A and I in any two slots, as long as we leave them there for the whole book.
+
+### The thirtieth word
+
+Start just after the nine-rune caption on page 15. The first 15 one-rune words leave 117 ways to pick the two costs, the multiplier and the pair of slots. Try those same choices on the 12 one-rune words in the section starting on page 27. Two survive. In both stretches, the only marks between the words we checked are spaces and groups of four dots.
+
+That’s 27 words. Now go back for the last three in the earlier section. On the way to the first of those there’s a group of three dots at the start of a line on [page 20](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/20.jpg) and that apostrophe on page 21.
+
+One choice gets us to 29 words if those two marks use up 31 primes between them. Then we hit ᚾ on page 21. Depending on what we do with the intervening F, we get prime 9,819,959 or 9,819,961. Those give us slots 4 and 2. We need 11 or 13.
+
+We counted up from zero again, this time insisting on all 30 words. The first choice works at **400** extra steps. The second takes **642**. Even in the cheaper case, one of those two marks has to cost at least 200 steps.
+
+We tried 200 for each. A space costs 12, four dots cost 11, ten dots cost 43 and thirteen dots cost 6. Double quotes and digits cost nothing. Multiply by 27. Put I in slot 11 and A in slot 13.
+
+That works for all 83 words. We even got all 12,956 printed runes back when we ran it in reverse. The [checker](/downloads/cicada-3301/thirty-check.txt) includes the differences between the punctuation in the text file and the [page images](https://github.com/krisyotam/cicada3301/tree/main/liber-primus/original-onion7).
+
+### Could we fix the rest by moving the letters around?
+
+Look at the third line of [page 27](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/27.jpg). With no mark costing more than 200, the only possible prime index for the first one-rune word in that section is 517,737. From there to the end of `ᛒᚷᚣᛗᛠᛒᚫ` there’s no F to pause on.
+
+![The three highlighted runes have values 6, 26 and 19. All three give slot 10.](/images/cicada-3301/three-in-a-row.svg)
+
+The checker swaps I with J and A with P. That puts J in slot 10 and gives us `GJJJSMEA`. Put any other letter there and you still have to read it three times in a row.
+
+None of the 47 seven-rune words in the parts we can already read does that. I wouldn’t count even the A’s and I’s as deciphered.
+
 ## Run the checks
 
-Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt) and [last word checker](/downloads/cicada-3301/last-word-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
+Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
 
 ```sh
 python3 -B parable-check.txt
@@ -240,10 +282,17 @@ python3 -B jump-check.txt
 python3 -B prime-wheel-check.txt
 python3 -B page-56-check.txt
 python3 -B last-word-check.txt
+python3 -B thirty-check.txt
 ```
 
 Use Python 3.10 or newer. The first check re-encrypts 2,977 runes from the known readings before it tries the alternating jumps. The third checks the best fixed jump and an example with the fewest distinct one-rune symbols. To repeat the full count two ways, you’ll also need a C++17 compiler named `c++`.
 
 ```sh
 python3 -B circle-verifier.txt --full
+```
+
+The one-rune word checker starts with the two finalists and replays the example. To find the 117 settings from scratch, use the same compiler and run the full search.
+
+```sh
+python3 -B thirty-check.txt --full
 ```
