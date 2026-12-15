@@ -297,6 +297,50 @@ Now count backwards from the pair on page 55 to the last one-rune word. There ar
 
 If the two copies spell the same thing, we can throw out every key in this test with a limit of 42. The part we don’t know is whether Cicada meant those six runes to say the same thing twice.
 
+## December 15, 2026, the word after A
+
+We managed to get an elephant seal out of page 17.
+
+`MIROUNGA` is the genus of the [northern elephant seal](https://www.fisheries.noaa.gov/species/northern-elephant-seal). I’m fairly confident we can leave the seals out of this.
+
+[Cicada Notebook tried using the previous encrypted word](https://cicadanotebook.com/sessions/4.html) to decide how far to move the next one. I wondered what would happen if we used the word we’d just *deciphered* instead.
+
+We hid the ends of eight sections and tried 156,162 settings on each. We also made up eight passages with the same word lengths. On those, the program read all 3,865 runes we’d held back at the ends. It even recovered both copies of YOU ARE that we’d put where the repeated words occur on pages 27 and 55. On the real pages, the model gave every ending a lower probability than a uniform random guess.
+
+There’s a way to check one version of this idea without guessing a single key.
+
+### Five words and two keys
+
+Suppose every A starts the next word with the same key, and every I does the same with a second key. Each key can be as long as we like. We’ll even let a printed F pass through without using a letter of the key.
+
+In the section just after the number square on page 15, five one-rune words are followed by a word at least seven runes long. Here they are in order.
+
+1. [Page 16](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/16.jpg) · `ᛁ ᚣᚷᚠᛝᛡᛈᚷᛒ`
+2. [Page 17](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/17.jpg) · `ᛠ ᚳᛖᚱᚦᚣᚩᚣ`
+3. Page 17 · `ᚱ ᛞᛁᚢᚦᚻᛗᛡᚾ`
+4. [Page 19](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/19.jpg) · `ᚹ ᚫᚻᚩᛄᚢᚱᚩᚣ`
+5. Page 19 · `ᚦ ᛠᛝᛞᚾᛟᚷᚫ`
+
+If two of the long words use the same key, subtract one from the other, rune by rune. The key cancels out. The differences between the words we can see must also be the differences between the words we’re looking for.
+
+We tried a [list of 370,105 English words](https://github.com/dwyl/english-words/blob/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt) and added the book’s spelling of BELEIUE. We allowed several ways to write a word. For example, ING can take one, two or three runes. That gave us 69,416 seven-rune spellings and 84,602 eight-rune spellings.
+
+**No two of the five long words could share an ordinary additive key.**
+
+### Where the seal came from
+
+Give each key its own multiplier from 1 to 28. Multiply each printed rune number by it before subtracting the key. Keep taking remainders modulo 29.
+
+Word 1 can’t share a key with 3 or 4. So 3 and 4 have to go together. There are exactly two ways for that to happen.
+
+![Multiplying by 10 and subtracting the same eight shifts gives MIROUNGA on page 17 and IMAGERIAL on page 19.](/images/cicada-3301/two-dictionary-words.svg)
+
+Multiply by 19 instead, change the shifts and you get the same two words with the pages reversed.
+
+Neither 2 nor 5 can join that pair with either multiplier. Both have to go with 1. Words 1 and 2 need a multiplier of 5, 9 or 28. Words 1 and 5 need 18.
+
+That exhausts the two keys. It doesn’t exhaust English. A missing word or a different spelling could change the result. So could a key that remembers more than the previous word.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -323,4 +367,10 @@ The one-rune word checker replays both examples and checks the pair on pages 27 
 
 ```sh
 python3 -B thirty-check.txt --full
+```
+
+For the five words, save the [pinned word list](https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt) as `words_alpha.txt` beside `liber_primus_master.txt` and the [two-key checker](/downloads/cicada-3301/after-word-check.txt). It prints the possible multipliers for all ten pairs and tests all 16 ways to split the words between two keys.
+
+```sh
+python3 -B after-word-check.txt
 ```
