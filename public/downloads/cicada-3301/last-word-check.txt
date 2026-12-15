@@ -1,0 +1,210 @@
+"""Reconstruct the last word on LP2 page 56 from 75 known rune pairs.
+Python 3.10+ standard library. No network access. Run without -O.
+Save beside liber_primus_master.txt from
+https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+
+The prefix below is from the published reading through SEEC. No plaintext
+from the last three words enters the computation. This is a retrospective
+test of a known solution. An advancing position satisfies, modulo 29,
+    X[printed] = Y[plain] + Z[(prime - 1) % 29].
+X and Y are permutations. Z may initially repeat values. Every matching
+pair in the prefix can instead be a copy that consumes no prime.
+For prediction, continue with ordinary steps on the ten withheld runes.
+There is no printed F there. The only learned copy was an F.
+"""
+from collections import Counter
+from hashlib import sha256
+from itertools import combinations
+from math import isqrt
+from pathlib import Path
+import re
+
+if not __debug__:
+    raise SystemExit("Enable assertions.")
+A = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ"
+L = "F U TH O R C G W H N I J EO P X S T B E M L ING OE D A AE Y IA EA".split()
+prefix = "ᚪᚾᛖᚾᛞᚹᛁᚦᛁᚾᚦᛖᛞᛖᛖᛈᚹᛖᛒᚦᛖᚱᛖᛖᛉᛁᛋᛏᛋᚪᛈᚪᚷᛖᚦᚪᛏᚻᚪᛋᚻᛖᛋᛏᚩᛁᛏᛁᛋᚦᛖᛞᚢᛏᚣᚩᚠᛖᚢᛖᚱᚣᛈᛁᛚᚷᚱᛁᛗᛏᚩᛋᛖᛖᚳ"
+P = [A.index(x) for x in prefix]
+assert sha256(bytes(P)).hexdigest()=="885da81d9c3569619b7c3ab3748daafcdbc08e8e465960ff4767846f54e8fdf4"
+raw = Path(__file__).with_name("liber_primus_master.txt").read_bytes()
+assert sha256(raw).hexdigest()=="df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746"
+section = raw.decode().split("\n\n",1)[1].split("$")[16]
+words = re.findall("["+A+"]+",re.sub(r"[%/\s]","",section))
+C = [A.index(x) for w in words for x in w]
+assert len(C)==85 and len(P)==sum(map(len,words[:-3]))==75
+start_count = 1_000_000
+
+def key_stream(size):
+    n = 16_000_000
+    prime = bytearray([1])*n
+    for i in range(2,isqrt(n)+1):
+        if prime[i]:
+            prime[i*i::i] = bytes(len(prime[i*i::i]))
+    pos = 1
+    result = bytearray()
+    for _ in range(size):
+        pos = prime.index(1,pos+1)
+        result.append((pos-1)%29)
+    return result
+
+def collisions(K):
+    # Bit i in equal[d] means K[i] equals K[i+d]. Pack the sets of
+    # candidate starts to test a million positions in one operation.
+    buf = [bytearray((len(K)+7)//8) for _ in range(29)]
+    for i,x in enumerate(K):
+        buf[x][i//8] |= 1<<(i%8)
+    masks = [int.from_bytes(v,"little") for v in buf]
+    return [sum(v & (v>>d) for v in masks) for d in range(len(P))]
+
+def filter_starts(rows,equal):
+    possible = (1<<start_count)-1
+    for j,(a,b) in enumerate(rows):
+        for i in range(j):
+            x,y = rows[i]
+            # Equal table indices imply equal shifts. With equal shifts,
+            # matching just one side violates the other permutation.
+            if (a==x)!=(b==y):
+                possible &= ~(equal[j-i]>>i)
+                if not possible:
+                    return
+    while possible:
+        bit = possible & -possible
+        yield bit.bit_length()-1
+        possible ^= bit
+
+def equations(rows,K,h):
+    # Variables 0..28 are X, 29..57 are Y and 58..86 are Z.
+    # Choose coordinates X[0]=0, X[1]=1, Y[1]=1 using two translations
+    # and one nonzero scale. Both alphabet lists still have to be
+    # one-to-one. Variable -1 denotes the constant 1.
+    used = set()
+    system = [{0:1},{1:1,-1:-1},{30:1,-1:-1}]
+    for i,(x,y) in enumerate(rows):
+        row = {x:1,29+y:-1,58+K[h+i]:-1}
+        used.update(row)
+        system.append(row)
+    assert {0,1,30}<=used
+    # Sparse elimination, largest index first.
+    pivots = {}
+    for d in system:
+        while d:
+            v = max(d)
+            if v==-1:
+                return
+            if v not in pivots:
+                mul = pow(d.pop(v),-1,29)
+                pivots[v] = {j:(-mul*a)%29 for j,a in d.items()}
+                break
+            k = d.pop(v)
+            for j,a in pivots[v].items():
+                val = (d.get(j,0)+k*a)%29
+                if val:
+                    d[j] = val
+                else:
+                    d.pop(j,None)
+    # Express each variable using only free variables and constants.
+    forms = {-1:{-1:1}}
+    for v in sorted(used):
+        if v not in pivots:
+            forms[v] = {v:1}
+        else:
+            m = Counter()
+            for j,a in pivots[v].items():
+                for k,b in forms[j].items():
+                    m[k] += a*b
+            forms[v] = {j:a%29 for j,a in m.items() if a%29}
+    return {v:forms[v] for v in used}
+
+def distinct_maps(forms):
+    # Reject forced collisions, then choose free variables that make
+    # the most alphabet positions checkable at each step.
+    for base in (0,29):
+        group = [forms[v] for v in forms if base<=v<base+29]
+        if len({tuple(sorted(x.items())) for x in group})<len(group):
+            return
+    deps = {v:set(f)-{-1} for v,f in forms.items()}
+    left = set().union(*deps.values())
+    steps = []
+    chosen = []
+    while True:
+        fixed = [v for v,d in deps.items() if not d]
+        steps.append(fixed)
+        for v in fixed:
+            del deps[v]
+        if not left:
+            break
+        v = max(left,key=lambda x:sum(j<58 and d=={x} for j,d in deps.items()))
+        chosen.append(v)
+        left.remove(v)
+        for d in deps.values():
+            d.discard(v)
+    def visit(i,values,used_x,used_y,assigned):
+        for v in steps[i]:
+            p = sum(values[j]*a for j,a in forms[v].items())%29
+            if v<29:
+                if used_x>>p&1:
+                    return
+                used_x |= 1<<p
+            elif v<58:
+                if used_y>>p&1:
+                    return
+                used_y |= 1<<p
+            assigned[v] = p
+        if i==len(chosen):
+            yield assigned.copy()
+        else:
+            for a in range(29):
+                values[chosen[i]] = a
+                yield from visit(i+1,values,used_x,used_y,assigned)
+    yield from visit(0,{-1:1},0,0,{})
+
+def solve(K,equal):
+    matches = [i for i,y in enumerate(P) if C[i]==y]
+    assert matches==[16,50,56,70]
+    screened = linear = 0
+    answers = []
+    for size in range(len(matches)+1):
+        for skip in combinations(matches,size):
+            pairs = [(C[i],y) for i,y in enumerate(P) if i not in skip]
+            for h in filter_starts(pairs,equal):
+                screened += 1
+                forms = equations(pairs,K,h)
+                if forms is None:
+                    continue
+                linear += 1
+                for d in distinct_maps(forms):
+                    assert all(d[x]==(d[29+y]+d[58+K[h+i]])%29
+                               for i,(x,y) in enumerate(pairs))
+                    answers.append((h,skip,d))
+    print("After equal-index tests:",screened,"after equations:",linear)
+    return answers
+
+def predict(K,h,skip,d):
+    X = {i:v for i,v in d.items() if i<29}
+    Y = {v:i-29 for i,v in d.items() if 29<=i<58}
+    Z = {i-58:v for i,v in d.items() if i>=58}
+    assert (len(X),len(Y),len(Z))==(28,21,29)
+    missing, = set(range(29))-X.keys()
+    X[missing], = set(range(29))-set(X.values())
+    assert 0 not in C[len(P):]
+    k = h+len(P)-len(skip)
+    result = []
+    for w in words[-3:]:
+        s = ""
+        for x in w:
+            slot = (X[A.index(x)]-Z[K[k]])%29
+            s += L[Y[slot]] if slot in Y else "?"
+            k += 1
+        result.append(s)
+    return " ".join(result),len(set(Z.values()))
+
+if __name__=="__main__":
+    K = key_stream(start_count+len(C))
+    answers = solve(K,collisions(K))
+    print("Starting offset and copied positions:",Counter((h,s) for h,s,_ in answers))
+    out = Counter(predict(K,*a) for a in answers)
+    print("A question mark means an unassigned plaintext letter.")
+    for (phrase,n),count in sorted(out.items()):
+        print(count,"maps using",n,"different shifts:",phrase)
+    print("Last words:",Counter(w.split()[-1] for w,n in (predict(K,*a) for a in answers)))
+    print("With distinct shifts:",[phrase for phrase,n in out if n==29])
