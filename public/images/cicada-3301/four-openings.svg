@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="428" viewBox="0 0 900 428" role="img" aria-labelledby="title desc">
+<title id="title">Three Fs that cannot be pauses if the openings match</title>
+<desc id="desc">Two quotations begin with four words of five, seven, two and three runes. Page 40 has printed F at positions 1 and 17. Page 53 has F at position 16. The Fs never line up.</desc>
+<rect width="900" height="428" fill="#F8F5ED"/>
+<g font-family="Arial,sans-serif" fill="#163A43">
+<text x="27" y="46" font-size="33" font-weight="bold">Could the first four words be the same?</text>
+<text x="28" y="83" font-size="21">Each number is a printed rune. Zero stands for F.</text>
+<g text-anchor="middle" font-size="19" font-weight="bold" fill="#185D57">
+<text x="216" y="126">5 runes</text>
+<path d="M113 138H319" stroke="#47887E" stroke-width="2"/>
+<text x="482" y="126">7 runes</text>
+<path d="M337 138H627" stroke="#47887E" stroke-width="2"/>
+<text x="685" y="126">2 runes</text>
+<path d="M645 138H725" stroke="#47887E" stroke-width="2"/>
+<text x="804" y="126">3 runes</text>
+<path d="M743 138H865" stroke="#47887E" stroke-width="2"/></g>
+<g transform="translate(0 150)">
+<text x="23" y="31" font-weight="bold" font-size="20">Page 40</text>
+<g text-anchor="middle" font-size="21">
+<rect x="113" y="0" width="38" height="47" rx="5" fill="#9B381B"/><text x="132" y="31" fill="white" font-weight="bold">0</text>
+<rect x="155" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="174" y="31">23</text>
+<rect x="197" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="216" y="31">4</text>
+<rect x="239" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="258" y="31">28</text>
+<rect x="281" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="300" y="31">6</text>
+<rect x="337" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="356" y="31">13</text>
+<rect x="379" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="398" y="31">3</text>
+<rect x="421" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="440" y="31">12</text>
+<rect x="463" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="482" y="31">3</text>
+<rect x="505" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="524" y="31">19</text>
+<rect x="547" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="566" y="31">28</text>
+<rect x="589" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="608" y="31">17</text>
+<rect x="645" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="664" y="31">11</text>
+<rect x="687" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="706" y="31">27</text>
+<rect x="743" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="762" y="31">15</text>
+<rect x="785" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="804" y="31">19</text>
+<rect x="827" y="0" width="38" height="47" rx="5" fill="#9B381B"/><text x="846" y="31" fill="white" font-weight="bold">0</text></g></g>
+<g transform="translate(0 208)">
+<text x="23" y="31" font-weight="bold" font-size="20">Page 53</text>
+<g text-anchor="middle" font-size="21">
+<rect x="113" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="132" y="31">28</text>
+<rect x="155" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="174" y="31">14</text>
+<rect x="197" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="216" y="31">26</text>
+<rect x="239" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="258" y="31">12</text>
+<rect x="281" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="300" y="31">4</text>
+<rect x="337" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="356" y="31">3</text>
+<rect x="379" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="398" y="31">13</text>
+<rect x="421" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="440" y="31">15</text>
+<rect x="463" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="482" y="31">5</text>
+<rect x="505" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="524" y="31">25</text>
+<rect x="547" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="566" y="31">19</text>
+<rect x="589" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="608" y="31">12</text>
+<rect x="645" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="664" y="31">9</text>
+<rect x="687" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="706" y="31">11</text>
+<rect x="743" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="762" y="31">18</text>
+<rect x="785" y="0" width="38" height="47" rx="5" fill="#9B381B"/><text x="804" y="31" fill="white" font-weight="bold">0</text>
+<rect x="827" y="0" width="38" height="47" rx="5" fill="#D9E8DF"/><text x="846" y="31">15</text></g></g>
+<g stroke="#9B381B" stroke-width="2.3" fill="none"><path d="M116 266v9h32v-9 M804 266v9h42v-9"/></g>
+<text x="27" y="322" font-size="26" font-weight="bold" fill="#8A351D">The Fs never line up.</text>
+<text x="28" y="362" font-size="21">An F in the original would print as F in both rows. If the words match,</text>
+<text x="28" y="393" font-size="21">all 17 runes in each row must use a prime.</text>
+</g></svg>

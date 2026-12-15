@@ -1,0 +1,638 @@
+//! Test the two quotation openings without guessing the original words.
+//! Data files: liber_primus_master.txt and words_alpha.txt. Rust 2021.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if !w.is_empty() {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if !row.is_empty() && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[10..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [76160, 62784, 48500, 35172, 23912]
+    );
+    d[1] = vec![vec![10], vec![24]];
+    d
+}
+
+const ALL: u32 = (1 << 29) - 1;
+const FREE: u8 = 255;
+
+type Key = [u8; 29];
+
+type Mask = u32;
+// Decode as P=C+X[r]. This changes only the sign of a free table entry.
+fn rotate(m: Mask, c: u8) -> Mask {
+    (m >> c) | (m << (29 - c) & ALL)
+}
+fn idx(a: usize, b: usize) -> usize {
+    a * MAX + b
+}
+struct Lex {
+    single: [Mask; MAX],
+    pair: Vec<[Mask; 29]>,
+    delta: Vec<[Mask; 29]>,
+    triple: Vec<Vec<Mask>>,
+    same: Vec<Vec<Mask>>,
+    data: Vec<u64>,
+    mask: usize,
+}
+impl Lex {
+    fn new(n: usize, words: &[W], pause: bool) -> Self {
+        assert!(n <= 12);
+        let m = (words.len() * 3 + 1).next_power_of_two();
+        let mut g = Lex {
+            single: [0; MAX],
+            pair: vec![[0; 29]; MAX * MAX],
+            delta: vec![[0; 29]; MAX * MAX],
+            triple: vec![vec![]; MAX * MAX * MAX],
+            same: vec![vec![]; MAX * MAX * MAX],
+            data: vec![0; m],
+            mask: m - 1,
+        };
+        let ws: Vec<_> = words
+            .iter()
+            .filter(|w| {
+                w.iter()
+                    .enumerate()
+                    .all(|(i, &x)| (x == 0) == (pause && i == 1))
+            })
+            .collect();
+        for w in &ws {
+            let mut val = 0;
+            for (i, &a) in w.iter().enumerate() {
+                val = (val << 5) | a as u64;
+                g.single[i] |= 1 << a;
+                for (j, &b) in w.iter().enumerate() {
+                    g.pair[idx(i, j)][b as usize] |= 1 << a;
+                    g.delta[idx(i, j)][((b + 29 - a) % 29) as usize] |= 1 << a;
+                }
+            }
+            let mut i = g.hash(val);
+            while g.data[i] != 0 {
+                i = (i + 1) & g.mask
+            }
+            g.data[i] = val;
+        }
+        for i in 0..n {
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                for k in j + 1..n {
+                    if i == k {
+                        continue;
+                    }
+                    let mut bins = vec![0u32; 29 * 29];
+                    for w in &ws {
+                        bins[w[j] as usize * 29 + w[k] as usize] |= 1 << w[i]
+                    }
+                    let mut same = vec![0u32; 29 * 29];
+                    for aj in 1..29 {
+                        for ak in 1..29 {
+                            let mut m = bins[aj * 29 + ak];
+                            while m != 0 {
+                                let v = m.trailing_zeros() as usize;
+                                m &= m - 1;
+                                same[((aj + 29 - v) % 29) * 29 + ((ak + 29 - v) % 29)] |= 1 << v
+                            }
+                        }
+                    }
+                    g.same[idx(i, j) * MAX + k] = same;
+                    g.triple[idx(i, j) * MAX + k] = bins;
+                }
+            }
+        }
+        g
+    }
+    #[inline(always)]
+    fn hash(&self, a: u64) -> usize {
+        (a.wrapping_mul(0x9E3779B97F4A7C15) >> 20) as usize & self.mask
+    }
+    #[inline(always)]
+    fn has(&self, a: u64) -> bool {
+        let mut i = self.hash(a);
+        while self.data[i] != 0 {
+            if self.data[i] == a {
+                return true;
+            }
+            i = (i + 1) & self.mask
+        }
+        false
+    }
+}
+
+const CUT: [usize; 6] = [0, 5, 12, 14, 17, 21];
+#[derive(Clone, Debug)]
+struct Pattern {
+    var: [u8; 21],
+    base: [u8; 21],
+    order: [u8; 21],
+    count: usize,
+    paused: bool,
+}
+// At an active pair, L+z[a] = R+z[b]. Translate the group containing b
+// to merge it into a. Reject a nonzero translation within one group.
+fn combine(l: &[u8], r: &[u8], left: &[u8], right: &[u8], pause: bool) -> Option<Pattern> {
+    let mut g: [u8; 29] = std::array::from_fn(|i| i as u8);
+    let mut delta = [0u8; 29];
+    let mut p = Pattern {
+        var: [FREE; 21],
+        base: [0; 21],
+        order: [0; 21],
+        count: 0,
+        paused: pause,
+    };
+    let mut j = 0;
+    for i in 0..21 {
+        if i == 18 && pause {
+            continue;
+        }
+        let (a, b) = (left[j] as usize, right[j] as usize);
+        j += 1;
+        let (ga, gb) = (g[a], g[b]);
+        let shift = (l[i] + delta[a] + 58 - r[i] - delta[b]) % 29;
+        if ga == gb {
+            if shift != 0 {
+                return None;
+            }
+        } else {
+            for k in 0..29 {
+                if g[k] == gb {
+                    g[k] = ga;
+                    delta[k] = (delta[k] + shift) % 29
+                }
+            }
+        }
+    }
+    let mut freq = [0u8; 29];
+    j = 0;
+    for i in 0..21 {
+        if i == 18 && pause {
+            continue;
+        }
+        let a = left[j] as usize;
+        j += 1;
+        p.var[i] = g[a];
+        p.base[i] = (l[i] + delta[a]) % 29;
+        if freq[g[a] as usize] == 0 {
+            p.order[p.count] = g[a];
+            p.count += 1
+        }
+        freq[g[a] as usize] += 1;
+    }
+    p.order[..p.count].sort_unstable_by_key(|&v| std::cmp::Reverse(freq[v as usize]));
+    Some(p)
+}
+fn visit(
+    p: &Pattern,
+    ratio: u8,
+    d: &[Lex],
+    depth: usize,
+    plain: &mut [u8; 21],
+    out: &mut impl FnMut(&[u8; 21]),
+) {
+    if depth == p.count {
+        out(plain);
+        return;
+    }
+    let slot = p.order[depth];
+    let mut possible = ALL;
+    let mut closes = 0u8;
+    for w in 0..5 {
+        let start = CUT[w];
+        let stop = CUT[w + 1];
+        let n = stop - start;
+        let mut mine = 0u8;
+        let mut known = 0u8;
+        let mut full = true;
+        for i in start..stop {
+            if p.var[i] == slot {
+                mine |= 1 << (i - start)
+            } else if plain[i] != FREE {
+                known |= 1 << (i - start)
+            } else {
+                full = false
+            }
+        }
+        if mine == 0 {
+            continue;
+        }
+        let lex = &d[if w == 4 && p.paused { 8 } else { n }];
+        let mut atoms = mine;
+        while atoms != 0 {
+            let i = atoms.trailing_zeros() as usize;
+            atoms &= atoms - 1;
+            let x = p.base[start + i] as usize;
+            let mut m = lex.single[i];
+            if atoms.is_power_of_two() {
+                let j = atoms.trailing_zeros() as usize;
+                let diff = (p.base[start + j] as usize + 29 - x) * ratio as usize % 29;
+                m &= lex.delta[idx(i, j)][diff];
+            } else if atoms != 0 {
+                let j = atoms.trailing_zeros() as usize;
+                let mut others = atoms & (atoms - 1);
+                let dj = (p.base[start + j] as usize + 29 - x) * ratio as usize % 29;
+                while others != 0 {
+                    let k = others.trailing_zeros() as usize;
+                    others &= others - 1;
+                    let dk = (p.base[start + k] as usize + 29 - x) * ratio as usize % 29;
+                    m &= lex.same[idx(i, j) * MAX + k][29 * dj + dk];
+                }
+            }
+            if known.is_power_of_two() {
+                let j = known.trailing_zeros() as usize;
+                m &= lex.pair[idx(i, j)][plain[start + j] as usize];
+            } else if known != 0 {
+                let mut a = known;
+                while !a.is_power_of_two() {
+                    let j = a.trailing_zeros() as usize;
+                    a &= a - 1;
+                    let mut b = a;
+                    while b != 0 {
+                        let k = b.trailing_zeros() as usize;
+                        b &= b - 1;
+                        m &= lex.triple[idx(i, j) * MAX + k]
+                            [plain[start + j] as usize * 29 + plain[start + k] as usize];
+                    }
+                }
+            }
+            possible &= rotate(m, (x * ratio as usize % 29) as u8);
+            if possible == 0 {
+                return;
+            }
+        }
+        if full {
+            closes |= 1 << w
+        }
+    }
+    'values: while possible != 0 {
+        let z = possible.trailing_zeros() as usize;
+        possible &= possible - 1;
+        for i in 0..21 {
+            if p.var[i] == slot {
+                plain[i] = ((p.base[i] as usize * ratio as usize + z) % 29) as u8
+            }
+        }
+        let mut q = closes;
+        while q != 0 {
+            let w = q.trailing_zeros() as usize;
+            q &= q - 1;
+            let s = &plain[CUT[w]..CUT[w + 1]];
+            let code = s.iter().fold(0u64, |v, &x| (v << 5) | x as u64);
+            if !d[if w == 4 && p.paused { 8 } else { s.len() }].has(code) {
+                continue 'values;
+            }
+        }
+        visit(p, ratio, d, depth + 1, plain, out);
+    }
+    for i in 0..21 {
+        if p.var[i] == slot {
+            plain[i] = FREE
+        }
+    }
+}
+
+fn show(s: &[u8; 21]) -> String {
+    (0..5)
+        .map(|j| {
+            s[CUT[j]..CUT[j + 1]]
+                .iter()
+                .map(|&x| SPELL[x as usize])
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+fn check(
+    plain: &[u8; 21],
+    l: &[u8],
+    r: &[u8],
+    left: &[u8],
+    right: &[u8],
+    u: u8,
+    pause: bool,
+) -> Key {
+    let mut key = [FREE; 29];
+    let mut j = 0;
+    for i in 0..21 {
+        if pause && i == 18 {
+            assert_eq!((l[i], r[i], plain[i]), (0, 0, 0));
+            continue;
+        }
+        assert_ne!(plain[i], 0);
+        for (c, slots) in [(l, left), (r, right)] {
+            let z = (plain[i] as usize + 29 - u as usize * c[i] as usize % 29) % 29;
+            let k = &mut key[slots[j] as usize];
+            assert!(*k == FREE || *k == z as u8);
+            *k = z as u8;
+        }
+        j += 1
+    }
+    key
+}
+
+fn follow(
+    w: &[u8],
+    ps: &[u8],
+    u: u8,
+    key: Key,
+    i: usize,
+    t: usize,
+    candidates: &[W],
+    out: &mut impl FnMut(Key, &[u8]),
+) {
+    if candidates.is_empty() {
+        return;
+    }
+    if i == w.len() {
+        out(key, &candidates[0]);
+        return;
+    }
+    let mut rows = candidates;
+    while !rows.is_empty() {
+        let y = rows[0][i];
+        let n = rows.partition_point(|word| word[i] == y);
+        if y == 0 {
+            if w[i] == 0 {
+                follow(w, ps, u, key, i + 1, t, &rows[..n], out)
+            }
+        } else {
+            let r = ps[t] as usize;
+            let z = ((y as usize + 29 - (u as usize * w[i] as usize % 29)) % 29) as u8;
+            if key[r] == FREE || key[r] == z {
+                let mut next = key;
+                next[r] = z;
+                follow(w, ps, u, next, i + 1, t + 1, &rows[..n], out)
+            }
+        }
+        rows = &rows[n..]
+    }
+}
+// Reachable states are counts of copies. An unseen table entry may take
+// any value, even an inconsistent new value at each later occurrence.
+fn through(gap: &[u8], ps: &[u8], start: usize, u: u8, z: &Key, reverse: bool) -> (usize, u128) {
+    let mut states = 1u128;
+    for (i, &x) in gap.iter().enumerate() {
+        let c = if reverse { gap[gap.len() - 1 - i] } else { x };
+        let mut next = if c == 0 { states << 1 } else { 0 };
+        let forbidden = ((29 - u as usize * c as usize % 29) % 29) as u8;
+        while states != 0 {
+            let copied = states.trailing_zeros() as usize;
+            states &= states - 1;
+            let index = if reverse {
+                start - 1 - (i - copied)
+            } else {
+                start + i - copied
+            };
+            if z[ps[index] as usize] != forbidden {
+                next |= 1u128 << copied
+            }
+        }
+        if next == 0 {
+            return (i, 0);
+        }
+        states = next
+    }
+    (gap.len(), states)
+}
+fn latin(w: &[u8]) -> String {
+    w.iter().map(|&x| SPELL[x as usize]).collect()
+}
+fn main() {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let n: usize = args.first().map(|s| s.parse().unwrap()).unwrap_or(12956);
+    let primes = primes(n + 5000);
+    let ps: W = primes.iter().map(|p| (p % 29) as u8).collect();
+    let words = dictionary();
+    let mut d: Vec<_> = (0..8).map(|i| Lex::new(i, &words[i], false)).collect();
+    d.push(Lex::new(4, &words[4], true));
+    let all = parts();
+    let last = &all[15];
+    let flat: W = last.iter().flatten().copied().collect();
+    let (a, b) = (171, 2882);
+    assert_eq!(flat.len(), 3316);
+    let l = &flat[a..a + 21];
+    let r = &flat[b..b + 21];
+    for i in 0..21 {
+        assert_eq!(l[i] == 0 && r[i] == 0, i == 18)
+    }
+    let six = &flat[a + 21..a + 27];
+    let ten = &flat[b + 21..b + 31];
+    let mid = &flat[a + 21..b];
+    println!("six={six:?} ten={ten:?}");
+    let prior = flat[..a].iter().filter(|&&x| x == 0).count();
+    let between = flat[a + 21..b].iter().filter(|&&x| x == 0).count();
+    println!("prior={prior} between={between} L={l:?} R={r:?}");
+    for pause in [false, true] {
+        let hi = b - a - usize::from(pause);
+        let lo = hi - between;
+        let mut sixth = [0u64; 4];
+        let mut max = [0usize; 2];
+        let mut passes = [0u64; 3];
+        let mut plaincase = 0;
+        let mut complete = 0;
+        let mut counts = [0u64; 29];
+        let mut freq = [0u64; 22];
+        let mut fits = 0u64;
+        let mut hits = 0u64;
+        let mut layouts = 0u64;
+        for h in a - prior..n + a {
+            for gap in lo..=hi {
+                layouts += 1;
+                let first = &ps[h..];
+                let second = &ps[h + gap..];
+                let Some(pattern) = combine(l, r, first, second, pause) else {
+                    continue;
+                };
+                freq[pattern.count] += 1;
+                let mut plain = [FREE; 21];
+                if pause {
+                    plain[18] = 0;
+                }
+                for u in 1..29 {
+                    let before = hits;
+                    visit(&pattern, u, &d, 0, &mut plain, &mut |s| {
+                        let key = check(s, l, r, first, second, u, pause);
+                        hits += 1;
+                        counts[u as usize] += 1;
+                        let adv = 21 - usize::from(pause);
+                        let after = h + adv;
+                        let mut xok = false;
+                        let mut yok = false;
+                        let mut both = false;
+                        follow(six, &ps[after..], u, key, 0, 0, &words[6], &mut |k, w| {
+                            if !xok && sixth[1] + sixth[3] < 3 {
+                                println!("left h={h} gap={gap} u={u} {} {}", show(s), latin(w))
+                            }
+                            xok = true;
+                            follow(
+                                ten,
+                                &ps[h + gap + adv..],
+                                u,
+                                k,
+                                0,
+                                0,
+                                &words[10],
+                                &mut |_, y| {
+                                    if !both {
+                                        println!(
+                                            "both h={h} gap={gap} u={u} {} {} {}",
+                                            show(s),
+                                            latin(w),
+                                            latin(y)
+                                        )
+                                    }
+                                    both = true;
+                                    complete += 1;
+                                },
+                            )
+                        });
+                        follow(
+                            ten,
+                            &ps[h + gap + adv..],
+                            u,
+                            key,
+                            0,
+                            0,
+                            &words[10],
+                            &mut |_, w| {
+                                if !yok && sixth[2] + sixth[3] < 3 {
+                                    println!("right h={h} gap={gap} u={u} {} {}", show(s), latin(w))
+                                }
+                                yok = true;
+                            },
+                        );
+                        sixth[xok as usize + 2 * yok as usize] += 1;
+                        let (fw, state) = through(mid, &ps, after, u, &key, false);
+                        let (bw, back) = through(mid, &ps, h + gap, u, &key, true);
+                        for (i, v) in [fw, bw].into_iter().enumerate() {
+                            if v > max[i] {
+                                max[i] = v;
+                                println!(
+                                    "longest {i} {v} h={h} gap={gap} u={u} {} {key:?}",
+                                    show(s)
+                                )
+                            }
+                        }
+                        let need = hi - gap;
+                        assert_eq!(state >> need & 1, back >> need & 1);
+                        passes[0] += u64::from(state != 0);
+                        passes[1] += u64::from(back != 0);
+                        passes[2] += (state >> need & 1) as u64;
+                        if u == 1 || u == 28 {
+                            if plaincase < 3 {
+                                println!("unit h={h} gap={gap} u={u} {} fw={fw} bw={bw}", show(s))
+                            }
+                            plaincase += 1
+                        }
+                    });
+                    if hits > before {
+                        fits += 1
+                    }
+                }
+            }
+        }
+        println!("sixth={sixth:?} both={complete} max={max:?} passes={passes:?} u={counts:?}");
+        println!("pause={pause} starts={n} gap={lo}..{hi} layouts={layouts} graphs={} freq={freq:?} fits={fits} readings={hits}",freq.iter().sum::<u64>())
+    }
+}
