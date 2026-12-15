@@ -432,6 +432,30 @@ We split those cases again wherever a gap mattered. Eight splits gave us nine ca
 
 This assumes one repeating key that adds shifts all the way from page 0 through page 55. A printed F can still pass through without taking a step. All 514 words need a spelling in the list. The list even misses the book’s own spelling of BELEIUE. We put it back in a larger list and got the same result.
 
+## December 15, 2026, starting over in red
+
+What if the key starts over at each red heading? We can check that without knowing how long the key is. It could even go through the whole section without repeating.
+
+Count from the first red rune on [page 3](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/3.jpg), [page 8](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/8.jpg) and [page 27](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/27.jpg). Ignore the dots. On all three pages, runes 5 through 12 fall inside the second word. There’s no F to pause on before we get there or along the way.
+
+* Page 3 gives us `ᛝᚳᚦᛏᚫᛄᛏᛉ`.
+* Page 8 gives us `ᚢᛉᛗᚳᚦᛈᚩᛒ`.
+* Page 27 gives us `ᛋᚩᚪᚫᚻᛚᛖᛇ`.
+
+Suppose we add the same shift on each page at position 5. Subtracting the page 3 rune from the page 8 rune cancels the shift. Whatever the two original runes were, their numbers have to differ by 9, since 1 minus 21 wraps around to 9 on a wheel of 29.
+
+We tried that with five runes at a time. We let each piece come from anywhere in any word on the list. We even let the next piece come from a different word. All it had to do was agree with the four runes we’d already read on that page.
+
+![There are 75 ways to start, six ways to reach the sixth shift and two ways to reach the seventh. Neither reaches the eighth.](/images/cicada-3301/five-fragments.svg)
+
+What if the list is missing a piece?
+
+There are twelve places to make an exception, four on each page. Allow one and we get **19 ways to finish**. That gives us 57 strings of eight runes to look up. We couldn’t find a single one, even inside a longer word.
+
+We also tried starting the key on the first black rune *after* the red heading. For this we needed pages where the first black word was at least five runes long. On [page 23](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/23.jpg), [page 27](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/27.jpg) and [page 33](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/33.jpg), we found 20 ways to share the first five shifts. [Page 40](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/40.jpg) ruled out all 20.
+
+Both tests assume the same sequence of shifts starts in the same place each time. Different starting points could change the answer. So could a spelling we missed.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -484,4 +508,10 @@ The [continuous key checker](/downloads/cicada-3301/continuous-check.txt) uses t
 ```sh
 python3 -B continuous-check.txt
 python3 -B continuous-check.txt 3301
+```
+
+The [heading checker](/downloads/cicada-3301/heading-check.txt) needs the same transcription and word list. It plants a key in three ordinary words, checks that it gets the key back and runs both tests. Python 3.10 or later is enough.
+
+```sh
+python3 -B heading-check.txt
 ```
