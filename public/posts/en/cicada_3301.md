@@ -1368,6 +1368,26 @@ There’s a catch in that curve. If a word occurs fifty times in the clue texts,
 
 The ceiling of 929 comes from the runes on the page and the rules we tried. How surprised I should be by that number depends on what I think the writer would have written.
 
+## December 15, 2026, moving the alphabet
+
+If I move every rune in a section one place along the alphabet, every double stays a double. Every pair of matching runes five places apart still matches. What happens to the [rule other solvers found for six places apart](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/log/phase54_lag6_dissect.md)?
+
+Take 0 and 24. They fit the rule because 24 minus twice 0 is 24. Move both along one place and you have 1 and 25. Now the rule gives you 22.
+
+The arithmetic has a centre. Put your finger on H, rune 8. Take the distance from H to the first rune, go twice as far the other way and wrap around the alphabet. That’s `8 − 2(x − 8)`, or `24 − 2x`. When I move an entire section one place, all its matches move from centre 8 to centre 9.
+
+![Centre 8 gives 6, 6, 10, 13, 5, 11, 9 and 20 matches in the eight long sections.](/images/cicada-3301/section-rotations.svg)
+
+Imagine sliding each row of that chart sideways, wrapping the numbers around the ends. I wanted to know how often the rows would line up as well as they do in the book.
+
+I’d already seen the result for H. It seemed a bit rich to ask what the chances were of picking that exact rune, that multiplier and that distance. So we tried all 29 centres, 27 multipliers and all 13 distances that fit inside a word. For each combination we counted how often independent shifts of the eight rows could give it at least as many matches as it got in the book.
+
+**The six-place rule came first out of 10,179.** Of the 17,249,876,309 ways to line up the rows relative to one another, 44,363,952 gave a result at least that unusual somewhere in the search. That’s about one in 389.
+
+When I left out section 13, a rule for runes ten places apart took first place. It got twelve matches in the other sections and zero in section 13. The six-place rule got eleven there. It won the other seven rounds.
+
+That one in 389 covers this particular search. It can’t account for everything people tried before spotting the pattern. It gives me a reason to keep the sections on the same alphabet while we work on the next clue. I still can’t read them.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1786,3 +1806,18 @@ Pick one centre. Each position gets any nonzero multiplier on the distance from 
 For each pair of positions that don’t touch, make a table of how many matches each relative setting gives. When we know some settings, give each remaining position its best score against the ones we know. For pairs with neither end fixed, take the best score separately for each pair. If even that total can’t beat the record, skip those settings.
 
 The winner counts from the start, with centre 26. The program prints the multipliers and puts all 12,956 runes back. It doesn’t identify the scrambled alphabets. The chart uses `style0` and the next line labelled `types` gives the comparison. The last command prints the probability for each count through 1,250.
+
+For [moving the alphabet](/downloads/cicada-3301/section-rotations.txt), put the file beside `liber_primus_master.txt`.
+
+```sh
+rustc --edition 2021 -O --crate-name section_alignment section-rotations.txt -o section-rotations
+./section-rotations
+```
+
+Use the eight long unsolved sections. Section 10 is a caption with two short words. For a pair x and y in one word test `y = h + a(x − h)` modulo 29. The centre h runs from 0 to 28. The multiplier a runs from 2 to 28. Zero would erase the first letter’s contribution. With 1 the formula would simply copy it, and shifting the alphabet can’t change that count.
+
+For a given multiplier, each pair has exactly one centre. Count them by section. Each section contributes one of its 29 counts under a random shift. Combine the eight rows to get the number of ways to reach or beat each total. The smaller that number, the higher the combination ranks. This lets us compare distances with different numbers of available pairs.
+
+For six places, multiplier 27 and centre 8, the count is 80. Exactly 247,606 of the 29⁸ shifts reach 80 or more for that fixed rule. To repeat the whole search, keep the first row still because a common shift only renames the centres. For every distance and multiplier, find the first score whose count of shifts is at most 247,606. The checker marks every relative alignment that meets any of those thresholds, counting each alignment once even if several rules qualify.
+
+Look for `mode 2` for the full comparison. Modes 0 and 1 keep the distance at six. Mode 0 also keeps the multiplier at 27. A second Rust program used another transcription, split the sections into groups and sorted the qualifying shifts. Both got the same three totals.
