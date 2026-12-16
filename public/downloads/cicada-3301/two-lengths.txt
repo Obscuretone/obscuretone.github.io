@@ -1,0 +1,817 @@
+//! Two unknown cycles. Rust 2021, no third-party crates.
+//! Place liber_primus_master.txt and words_alpha.txt alongside the executable.
+//! "standard" tries ordinary additive shifts. "extended" adds multipliers 2..28.
+//! All singletons are free. All longer words must be listed, including F spellings.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if !w.is_empty() {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if !row.is_empty() && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[10..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [76160, 62784, 48500, 35172, 23912]
+    );
+    d[1] = (0..29).map(|x| vec![x]).collect();
+    d
+}
+
+const ALL: u32 = (1 << 29) - 1;
+const FREE: u8 = 255;
+const LIMIT: usize = 80;
+type Key = [u8; 29];
+type Letters = [u8; MAX];
+type Mask = u32;
+// Decode as P=C+X[r]. This changes only the sign of a free table entry.
+fn rotate(m: Mask, c: u8) -> Mask {
+    (m >> c) | (m << (29 - c) & ALL)
+}
+fn idx(a: usize, b: usize) -> usize {
+    a * MAX + b
+}
+struct Lex {
+    single: [Mask; MAX],
+    pair: Vec<[Mask; 29]>,
+    delta: Vec<[Mask; 29]>,
+    triple: Vec<Vec<Mask>>,
+    shared: Vec<[Mask; 29]>,
+    data: Vec<u64>,
+    mask: usize,
+}
+impl Lex {
+    fn new(n: usize, words: &[W]) -> Self {
+        assert!(n <= 12);
+        let m = (words.len() * 3 + 1).next_power_of_two();
+        let mut g = Lex {
+            single: [0; MAX],
+            pair: vec![[0; 29]; MAX * MAX],
+            delta: vec![[0; 29]; MAX * MAX],
+            triple: vec![vec![]; MAX * MAX * MAX],
+            shared: vec![[0; 29]; MAX * MAX * MAX],
+            data: vec![0; m],
+            mask: m - 1,
+        };
+        let ws: Vec<_> = words.iter().collect();
+        for w in &ws {
+            let mut val = 0;
+            for (i, &a) in w.iter().enumerate() {
+                val = (val << 5) | a as u64;
+                g.single[i] |= 1 << a;
+                for (j, &b) in w.iter().enumerate() {
+                    g.pair[idx(i, j)][b as usize] |= 1 << a;
+                    g.delta[idx(i, j)][((b + 29 - a) % 29) as usize] |= 1 << a;
+                }
+            }
+            let mut i = g.hash(val);
+            while g.data[i] != 0 {
+                i = (i + 1) & g.mask
+            }
+            g.data[i] = val + 1;
+        }
+        for i in 0..n {
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                for k in j + 1..n {
+                    if i == k {
+                        continue;
+                    }
+                    let mut bins = vec![0u32; 29 * 29];
+                    for w in &ws {
+                        bins[w[j] as usize * 29 + w[k] as usize] |= 1 << w[i]
+                    }
+                    for aj in 0..29 {
+                        for ak in 0..29 {
+                            g.shared[idx(i, j) * MAX + k][(ak + 29 - aj) % 29] |= bins[aj * 29 + ak]
+                        }
+                    }
+                    g.triple[idx(i, j) * MAX + k] = bins;
+                }
+            }
+        }
+        g
+    }
+    #[inline(always)]
+    fn hash(&self, a: u64) -> usize {
+        (a.wrapping_mul(0x9E3779B97F4A7C15) >> 20) as usize & self.mask
+    }
+    #[inline(always)]
+    fn has(&self, a: u64) -> bool {
+        let mut i = self.hash(a);
+        while self.data[i] != 0 {
+            if self.data[i] == a + 1 {
+                return true;
+            }
+            i = (i + 1) & self.mask
+        }
+        false
+    }
+}
+#[derive(Clone)]
+struct Word {
+    n: usize,
+    c: Letters,
+    r: Letters,
+    vars: Mask,
+}
+#[derive(Clone, Copy, Default)]
+struct Edge {
+    word: usize,
+    letters: u16,
+    base: Mask,
+}
+struct Layout {
+    words: Vec<Word>,
+    by: [Vec<Edge>; 29],
+    active: Mask,
+}
+impl Layout {
+    fn new(ws: &[W], ps: &[i32], d: &[Lex]) -> Self {
+        assert!(ws.len() <= LIMIT);
+        let mut p = 0;
+        let mut s = Self {
+            words: vec![],
+            by: std::array::from_fn(|_| vec![]),
+
+            active: 0,
+        };
+        for (wi, x) in ws.iter().enumerate() {
+            let n = x.len();
+            let mut w = Word {
+                n,
+                c: [0; MAX],
+                r: [0; MAX],
+
+                vars: 0,
+            };
+            let mut masks = [0u16; 29];
+            for i in 0..n {
+                let r = ps[p] as usize;
+                p += 1;
+                w.c[i] = x[i];
+                w.r[i] = r as u8;
+                w.vars |= 1 << r;
+                masks[r] |= 1 << i;
+            }
+            s.active |= w.vars;
+            let mut vars = w.vars;
+            while vars != 0 {
+                let r = vars.trailing_zeros() as usize;
+                vars &= vars - 1;
+                let letters = masks[r];
+                let mut base = ALL;
+                for i in 0..n {
+                    if letters >> i & 1 == 0 {
+                        continue;
+                    }
+                    base &= rotate(d[n].single[i], x[i]);
+                    for j in 0..n {
+                        if i == j {
+                            continue;
+                        }
+                        for k in j + 1..n {
+                            if i != k && w.r[k] == w.r[j] {
+                                base &= rotate(
+                                    d[n].shared[idx(i, j) * MAX + k]
+                                        [((x[k] + 29 - x[j]) % 29) as usize],
+                                    x[i],
+                                )
+                            }
+                        }
+                    }
+                    for j in i + 1..n {
+                        if letters >> j & 1 != 0 {
+                            base &= rotate(
+                                d[n].delta[idx(i, j)][((x[j] + 29 - x[i]) % 29) as usize],
+                                x[i],
+                            );
+                        }
+                    }
+                }
+                s.by[r].push(Edge {
+                    word: wi,
+                    letters,
+                    base,
+                });
+            }
+            s.words.push(w);
+        }
+        s
+    }
+}
+// For a word impose all its pair and triple projections. These are necessary,
+// not sufficient. At the last variable check its full spelling by exact lookup.
+#[inline]
+fn options(w: &Word, edge: &Edge, x: &Key, remaining: Mask, lex: &Lex, allowed: Mask) -> Mask {
+    let mut m = allowed & edge.base;
+    if m == 0 {
+        return 0;
+    }
+    let mut q = edge.letters;
+    let mut fixed = 0u16;
+    let mut y = [0u8; MAX];
+    for i in 0..w.n {
+        let k = x[w.r[i] as usize];
+        if k != FREE {
+            fixed |= 1 << i;
+            y[i] = (w.c[i] + k) % 29
+        }
+    }
+    if fixed != 0 {
+        while q != 0 {
+            let i = q.trailing_zeros() as usize;
+            q &= q - 1;
+            let mut letters = ALL;
+            if fixed.is_power_of_two() {
+                let a = fixed.trailing_zeros() as usize;
+                letters = lex.pair[idx(i, a)][y[a] as usize];
+            } else {
+                let mut a = fixed;
+                while !a.is_power_of_two() {
+                    let j = a.trailing_zeros() as usize;
+                    a &= a - 1;
+                    let mut b = a;
+                    while b != 0 {
+                        let k = b.trailing_zeros() as usize;
+                        b &= b - 1;
+                        letters &=
+                            lex.triple[idx(i, j) * MAX + k][y[j] as usize * 29 + y[k] as usize];
+                        if letters == 0 {
+                            return 0;
+                        }
+                    }
+                }
+            }
+            m &= rotate(letters, w.c[i]);
+            if m == 0 {
+                return 0;
+            }
+        }
+    }
+    if w.vars & remaining == 0 {
+        let mut valid = 0;
+        while m != 0 {
+            let z = m.trailing_zeros() as u8;
+            m &= m - 1;
+            let mut code = 0u64;
+            for i in 0..w.n {
+                code = (code << 5)
+                    | if edge.letters >> i & 1 != 0 {
+                        ((w.c[i] + z) % 29) as u64
+                    } else {
+                        y[i] as u64
+                    }
+            }
+            if lex.has(code) {
+                valid |= 1 << z
+            }
+        }
+        valid
+    } else {
+        m
+    }
+}
+
+#[derive(Default)]
+struct Totals {
+    calls: u64,
+    hits: u64,
+}
+fn step(
+    t: &Layout,
+    d: &[Lex],
+    x: &mut Key,
+    left: Mask,
+    res: &mut Totals,
+    visit: &mut impl FnMut(&Key),
+) {
+    res.calls += 1;
+
+    if left == 0 {
+        res.hits += 1;
+        visit(x);
+        return;
+    }
+    let mut rest = left;
+    let mut rank = [(0, 0usize); 3];
+    while rest != 0 {
+        let r = rest.trailing_zeros() as usize;
+        rest &= rest - 1;
+        let mut score = 0i32;
+        for e in &t.by[r] {
+            let w = &t.words[e.word];
+
+            let attached = (w.vars & !left).count_ones() as i32;
+            let still = (w.vars & left).count_ones() as i32;
+            let mut v = 3 + attached * 3 + if still == 1 { 8 } else { 0 };
+            let b = e.base.count_ones() as i32;
+            v += if b <= 2 { 18 } else { (29 - b) / 3 };
+
+            score += v;
+        }
+        let mut next = (score, r);
+        for z in &mut rank {
+            if next.0 > z.0 {
+                std::mem::swap(z, &mut next)
+            }
+        }
+    }
+    let mut choose = left.trailing_zeros() as usize;
+    let mut best = ALL;
+
+    for (index, &(score, r)) in rank.iter().enumerate() {
+        if score == 0 {
+            break;
+        }
+        let mut avail = ALL;
+        for edge in &t.by[r] {
+            let word = &t.words[edge.word];
+            avail = options(word, edge, x, left ^ (1 << r), &d[word.n], avail);
+            if avail == 0 {
+                return;
+            }
+        }
+        if avail == 0 {
+            return;
+        }
+        if index == 0 || avail.count_ones() < best.count_ones() {
+            best = avail;
+            choose = r;
+
+            if best.is_power_of_two() {
+                break;
+            }
+        }
+    }
+    while best != 0 {
+        let val = best.trailing_zeros() as u8;
+        best &= best - 1;
+        x[choose] = val;
+        step(t, d, x, left ^ (1 << choose), res, visit);
+        x[choose] = FREE;
+    }
+}
+fn read(t: &Layout, key: &Key, d: &[Lex]) -> Vec<W> {
+    let mut out = vec![];
+    for w in &t.words {
+        let mut word = vec![];
+        let mut code = 0u64;
+        for i in 0..w.n {
+            let v = key[w.r[i] as usize];
+            assert!(v < 29);
+            let y = (w.c[i] + v) % 29;
+
+            word.push(y);
+            code = (code << 5) | y as u64;
+            assert_eq!((y + 29 - v) % 29, w.c[i])
+        }
+        assert!(d[w.n].has(code));
+        out.push(word)
+    }
+    out
+}
+
+// Walk from the right. The final symbol is free. Each predecessor is
+// deterministic except just before the two first positions.
+fn back(path: &mut [i32], n: usize, visit: &mut impl FnMut(&[i32])) {
+    if n == 0 {
+        visit(path);
+        return;
+    }
+    if n == path.len() {
+        for z in 0..21 {
+            path[n - 1] = z;
+            back(path, n - 1, visit)
+        }
+    } else if matches!(path[n], 0 | 8) {
+        for z in [7, 20] {
+            path[n - 1] = z;
+            back(path, n - 1, visit)
+        }
+    } else {
+        path[n - 1] = path[n] - 1;
+        back(path, n - 1, visit)
+    }
+}
+fn trans(w: &[W]) -> String {
+    w.iter()
+        .map(|x| x.iter().map(|&i| SPELL[i as usize]).collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+// Repeat the inferred cycle on its original passage. A printed ᚠ can
+// either be copied (holding position) or decoded like any other rune.
+// Only copies can yield plaintext ᚠ here. The fit itself did not impose this.
+fn edges(c: u8, k: &[u8], j: usize) -> impl Iterator<Item = (usize, u8)> {
+    let p = (c + 29 - k[j]) % 29;
+    [
+        (p != 0).then_some(((j + 1) % k.len(), p)),
+        (c == 0).then_some((j, 0)),
+    ]
+    .into_iter()
+    .flatten()
+}
+fn extend(c: &[u8], k: &[u8], start: usize) -> (u64, Vec<u32>) {
+    let n = c.len();
+    let len = k.len();
+    let mut ways = vec![vec![0u64; len]; n + 1];
+    ways[0].fill(1);
+    for i in 0..n {
+        if i == start {
+            ways[i][1..].fill(0)
+        }
+        for j in 0..len {
+            for (t, _) in edges(c[i], k, j) {
+                ways[i + 1][t] += ways[i][j]
+            }
+        }
+    }
+    let paths = ways[n].iter().sum::<u64>();
+    assert!(paths > 0);
+    let mut bits = vec![0; n];
+    let mut can = vec![true; len];
+    for i in (0..n).rev() {
+        let mut prev = vec![false; len];
+        for j in 0..len {
+            if ways[i][j] == 0 {
+                continue;
+            }
+            for (t, p) in edges(c[i], k, j) {
+                if can[t] {
+                    bits[i] |= 1 << p;
+                    prev[j] = true
+                }
+            }
+        }
+        assert_ne!(bits[i], 0);
+        can = prev;
+    }
+    (paths, bits)
+}
+fn verify(raw: &[Words], reads: &[(Vec<i32>, Key, Words)]) {
+    assert_eq!(reads.len(), 2);
+    let mut cycles = vec![];
+    for (slots, x, p) in reads {
+        let mut pair = vec![];
+        let mut n = 0;
+        for (s, first, stop, off, len) in [(1, 62, 75, 0, 8), (5, 35, 53, 8, 13)] {
+            let t = &raw[s];
+            let source: W = t.iter().flatten().copied().collect();
+            let start: usize = t[..first].iter().map(Vec::len).sum();
+            let end: usize = t[..stop].iter().map(Vec::len).sum();
+            // Count forward from the first sample rune or backward from
+            // the last. Both fit the same two cycles. We now restore the cut.
+            let phase = if s == 1 {
+                slots[0] as usize
+            } else {
+                let last = *slots.last().unwrap() as usize - off;
+                (last + len - (end - 1 - start) % len) % len
+            };
+            let key = (0..len)
+                .map(|i| (29 - x[off + (phase + i) % len]) % 29)
+                .collect::<W>();
+            let (paths, bits) = extend(&source, &key, start);
+            let forced = bits
+                .iter()
+                .enumerate()
+                .filter(|(i, b)| !(start..end).contains(i) && b.is_power_of_two())
+                .count();
+            println!(
+                "section={s} cycle={} paths={paths} forced_outside={forced}/{}",
+                trans(&[key.clone()]),
+                source.len() - (end - start)
+            );
+
+            let mut at = 0;
+            let mut longest = 0;
+            let mut run = 0;
+            let mut display = String::new();
+            for (i, word) in t.iter().enumerate() {
+                if i == first {
+                    display.push_str("[...] ");
+                    run = 0;
+                }
+                for _ in word {
+                    if !(first..stop).contains(&i) {
+                        if bits[at].is_power_of_two() {
+                            display.push_str(SPELL[bits[at].trailing_zeros() as usize]);
+                            run += 1;
+                            longest = longest.max(run);
+                        } else {
+                            display.push('?');
+                            run = 0;
+                        }
+                    }
+                    at += 1;
+                }
+                if !(first..stop).contains(&i) {
+                    display.push(' ')
+                }
+            }
+            println!("outside longest={longest} {display}");
+            pair.push((s, source, start, end, key, bits));
+            n += forced;
+        }
+        println!(
+            "switch at position {} (one-based), forced outside {n}/710",
+            1 + slots.iter().position(|&v| v >= 8).unwrap()
+        );
+        cycles.push(pair);
+        let a = p.iter().flatten().copied().collect::<W>();
+        assert_eq!(a.len(), 124);
+    }
+    assert_eq!(cycles[0], cycles[1]);
+    let a = reads[0].2.iter().flatten();
+    let b = reads[1].2.iter().flatten();
+    let changes = a
+        .zip(b)
+        .enumerate()
+        .filter(|(_, (x, y))| x != y)
+        .collect::<Vec<_>>();
+    println!("differences (zero-based) {changes:?}");
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].0, 63);
+    // Only now use the published solutions to measure accuracy. A supplied
+    // interrupt copies the printed F and does not advance the key.
+    let mut held = 0;
+    let mut forced = 0;
+    let mut full = 0;
+    let mut paused = 0;
+    for (s, source, start, end, cycle, bits) in cycles.remove(0) {
+        let (reference, skip): (&[u8], &[usize]) = if s == 1 {
+            (
+                &[23, 10, 1, 10, 9, 10, 16, 26],
+                &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            )
+        } else {
+            (&[0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18], &[49, 58])
+        };
+        let len = cycle.len();
+        let phase = start - skip.iter().filter(|&&i| i < start).count();
+        let key = (0..len)
+            .map(|i| cycle[(i + len - phase % len) % len])
+            .collect::<W>();
+        assert_eq!(key, reference);
+        let mut j = 0;
+        for (i, &c) in source.iter().enumerate() {
+            let pause = skip.contains(&i);
+            let delta = if pause {
+                assert_eq!(c, 0);
+                0
+            } else {
+                key[j % len]
+            };
+            let y = (c + 29 - delta) % 29;
+            assert_eq!(y == 0, pause);
+            assert_eq!((y + delta) % 29, c);
+            assert_ne!(bits[i] & (1 << y), 0);
+            full += 1;
+            if !(start..end).contains(&i) {
+                held += 1;
+                forced += usize::from(bits[i].is_power_of_two());
+                paused += usize::from(pause);
+            }
+            j += usize::from(!pause);
+        }
+        println!(
+            "section={s} restored={} replay={}",
+            trans(&[key]),
+            source.len()
+        );
+    }
+    assert_eq!((full, held, paused), (834, 710, 13));
+    println!(
+        "forced_correct={forced}/{held} with_pause_list={held}/{held} copies={paused} total={full}"
+    );
+}
+
+// Check pruning on known spellings and shifts for all multipliers.
+// Use a deliberately mixed sequence of blocks and rotate the cut.
+// This checks recovery at the planted pattern. Enumeration of the
+// pattern itself is checked separately on the two published passages.
+fn planted(all: &[Words], dict: &[Words], lex: &[Lex]) {
+    let mut pattern = vec![0i32];
+    for _ in 0..8 {
+        pattern = pattern
+            .iter()
+            .flat_map(|&x| if x == 0 { vec![0, 1] } else { vec![0] })
+            .collect();
+    }
+    let stream = pattern
+        .iter()
+        .flat_map(|&v| if v == 0 { 0..8 } else { 8..21 })
+        .collect::<Vec<_>>();
+    let mut seed = 3301u64;
+    let mut draw = |n: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (seed >> 32) as usize % n
+    };
+    for m in 1..29 {
+        let inv = (1..29).find(|v| v * m % 29 == 1).unwrap();
+        let mut words = all[8][212..255].to_vec();
+        let n = words.iter().map(Vec::len).sum::<usize>();
+        let start = draw(34);
+        let slots = &stream[start..start + n];
+        let mut want = [FREE; 29];
+        for r in 0..21 {
+            want[r] = draw(29) as u8
+        }
+        let mut pos = 0;
+        for word in &mut words {
+            let options = &dict[word.len()];
+            loop {
+                let trial = &options[draw(options.len())];
+                if trial
+                    .iter()
+                    .enumerate()
+                    .all(|(j, &p)| p != want[slots[pos + j] as usize])
+                {
+                    for (y, &p) in word.iter_mut().zip(trial) {
+                        let shift = want[slots[pos] as usize] as usize;
+                        let c = m * (p as usize + 29 - shift) % 29;
+                        assert!(c != 0);
+                        *y = (inv * c % 29) as u8;
+                        pos += 1;
+                    }
+                    break;
+                }
+            }
+        }
+        let t = Layout::new(&words, slots, lex);
+        let mut res = Totals::default();
+        let mut found = 0;
+        step(&t, lex, &mut [FREE; 29], t.active, &mut res, &mut |x| {
+            found += usize::from(x == &want);
+        });
+        assert_eq!(found, 1);
+    }
+    println!("planted mixed cases: 28/28");
+}
+fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    let dict = dictionary();
+    let d = (0..=12).map(|n| Lex::new(n, &dict[n])).collect::<Vec<_>>();
+    let raw = parts();
+    let (lo, hi) = match args.get(1).map(String::as_str) {
+        None | Some("standard") => (1, 1),
+        Some("extended") => (2, 28),
+        _ => panic!("use standard or extended"),
+    };
+    if lo == 1 {
+        planted(&raw, &dict, &d);
+    }
+    let mut tried = 0;
+    let mut hits = 0;
+    for m in lo..=hi {
+        for id in [100, 7, 8, 9, 11, 12, 13, 14, 15] {
+            if id == 100 && m > 1 {
+                continue;
+            }
+            let samples = [
+                (7, 144, 12),
+                (8, 212, 21),
+                (9, 8, 22),
+                (11, 331, 24),
+                (12, 98, 21),
+                (13, 175, 19),
+                (14, 267, 20),
+                (15, 684, 22),
+            ];
+            let mut w = if id == 100 {
+                [&raw[1][62..75], &raw[5][35..53]].concat()
+            } else {
+                let (_, i, n) = samples.into_iter().find(|a| a.0 == id).unwrap();
+                raw[id][i..i + n].to_vec()
+            };
+            assert!(w.iter().flatten().all(|&x| x > 0));
+            let inv = (1..29).find(|&i| i * m % 29 == 1).unwrap();
+            for z in w.iter_mut().flatten() {
+                *z = (*z as usize * inv % 29) as u8;
+            }
+            let n = w.iter().map(Vec::len).sum();
+            let mut visited = 0u64;
+            let mut res = Totals::default();
+            let mut reads = vec![];
+            back(&mut vec![0; n], n, &mut |a| {
+                visited += 1;
+                let t = Layout::new(&w, a, &d);
+                if (0..29).any(|r| t.by[r].iter().fold(ALL, |u, e| u & e.base) == 0) {
+                    return;
+                }
+                step(&t, &d, &mut [FREE; 29], t.active, &mut res, &mut |key| {
+                    let plain = read(&t, key, &d);
+                    for v in &plain {
+                        assert!(dict[v.len()].binary_search(v).is_ok())
+                    }
+                    if reads.len() < 10 {
+                        println!(
+                            "  start={} end={} {:?} {}",
+                            a[0],
+                            a[n - 1],
+                            &key[..21],
+                            trans(&plain)
+                        );
+                        reads.push((a.to_vec(), *key, plain));
+                    }
+                });
+            });
+
+            println!(
+                "section={id} m={m} n={n} patterns={visited} assignments={} calls={}",
+                res.hits, res.calls
+            );
+            if id == 100 && m == 1 {
+                assert_eq!(res.hits, 2);
+                verify(&raw, &reads)
+            } else {
+                tried += visited;
+                hits += res.hits
+            }
+        }
+    }
+    println!("open {lo}..{hi} schedules={tried} fits={hits}");
+}

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="468" viewBox="0 0 1060 468" role="img" aria-labelledby="title desc">
+<title id="title">The switch at rune 64</title>
+<desc id="desc">Two pieces of known ciphertext joined for a test. If the longer key starts on rune 64, subtract 18 from 13 and wrap round to 24, or A. If it starts on rune 65, the shorter key subtracts 10 at rune 64, giving 3, or O. All 123 other letters agree.</desc>
+<rect width="1060" height="468" fill="#f8f5ed"/>
+<g font-family="Arial, sans-serif" fill="#163a43">
+<text x="37" y="55" font-size="37" font-weight="bold">Where does the second key start?</text>
+<text x="38" y="99" font-size="24">We joined two known passages. At rune 64 we have P, number 13.</text>
+<g font-size="21" font-weight="bold">
+<rect x="39" y="133" width="21" height="21" rx="4" fill="#155361"/>
+<text x="71" y="151">8-rune key</text>
+<rect x="238" y="133" width="21" height="21" rx="4" fill="#a2451c"/>
+<text x="270" y="151">13-rune key</text>
+<text x="881" y="151" text-anchor="middle">At rune 64</text>
+</g>
+<text x="38" y="222" font-size="23">Switch at 64</text>
+<rect x="220" y="183" width="221" height="62" rx="8" fill="#155361"/>
+<rect x="453" y="183" width="262" height="62" rx="8" fill="#a2451c"/>
+<g font-size="29" font-weight="bold" text-anchor="middle" fill="#fff">
+<text x="330" y="224">JOURNEY</text>
+<text x="488" y="224">A</text>
+<text x="625" y="224">UOICE</text>
+</g>
+<text x="880" y="223" font-size="25" text-anchor="middle" font-weight="bold">13 − 18 + 29 = 24  (A)</text>
+<text x="38" y="314" font-size="23">Switch at 65</text>
+<rect x="220" y="275" width="303" height="62" rx="8" fill="#155361"/>
+<rect x="535" y="275" width="180" height="62" rx="8" fill="#a2451c"/>
+<g font-size="29" font-weight="bold" text-anchor="middle" fill="#fff">
+<text x="330" y="316">JOURNEY</text>
+<text x="488" y="316">O</text>
+<text x="625" y="316">UOICE</text>
+</g>
+<text x="880" y="315" font-size="25" text-anchor="middle" font-weight="bold">13 − 10 = 3  (O)</text>
+<path d="M38 373H1022" stroke="#b1c2bf" stroke-width="2"/>
+<text x="38" y="423" font-size="26" font-weight="bold">The other 123 runes read the same either way.</text>
+</g></svg>

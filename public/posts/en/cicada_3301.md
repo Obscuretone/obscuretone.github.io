@@ -1242,6 +1242,32 @@ Every group failed at every setting. That covers all 15,266,832 ways to choose a
 
 So we’d need exceptions in at least two places for this cipher to work. Those could be two appearances of the same word. We haven’t shown that two would be enough.
 
+## December 15, 2026, rune 64
+
+Count the runes in `DIUINITY` and `FIRFUMFERENFE`. You get eight and thirteen. Those are consecutive Fibonacci numbers. [The number square on page 15](https://cicadanotebook.com/sessions/3.html) uses Fibonacci numbers to pick out primes. Could we get the keys back if we knew only their lengths?
+
+Write eight numbers on one strip of paper and thirteen on another. Subtract one number per rune, wrapping around at 29. When you reach the end of a strip, pick either one and go back to its first number. You can start partway through the first strip.
+
+We took 63 encrypted runes from *Welcome* and 61 from the second koan and stuck them together. We kept the word breaks. We gave the program the two lengths and a word list. It had to work out which numbers to put on each strip and when to switch. Every word of two or more runes had to match a spelling in the list. A one-rune word could be anything.
+
+Of 86,653 ways to lay out the strips, two worked.
+
+![Starting the second key at rune 64 gives A. Starting at 65 gives O. The other 123 runes agree.](/images/cicada-3301/rune-64.svg)
+
+Both answers gave us the same two keys, starting partway through each word. Read `NITYDIUI` from the D and you get `DIUINITY`. Read `ERENFEFIRFUMF` from the F just before I and you get `FIRFUMFERENFE`.
+
+We knew which reading was right because we’d made the cut just before `A UOICE INSIDE YOUR HEAD`.
+
+Then we put each piece back in its original passage and repeated its key out to both ends. This time we left the dictionary out. Every original F has to print as F without using up a key letter. Other letters can also print as F, so we tried both possibilities wherever we could.
+
+That left 3,840 ways to read *Welcome* and six for the koan. Of the 710 runes outside the two pieces, **484 came out the same every time**. All 484 matched the [published readings](https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/MASTER_TRACKER.md). One stretch of 107 in a row included `WIDSOM`, just as the book spells it.
+
+If we give the program the 13 places where the original solvers paused, it gets all 710. That includes the 13 Fs we just gave it.
+
+We tried the same two lengths on eight stretches of the unsolved pages. We let each stretch have its own pair of keys. We even let the writer multiply every letter by a fixed number from 1 to 28 before adding the shift.
+
+None of the 2,467,612 combinations of stretch, layout and multiplier gave us a full set of listed words. A spelling missing from the list could spoil a whole stretch.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1577,3 +1603,17 @@ rustc --edition 2021 -O --crate-name one_skip one-skip.txt -o one-skip
 ```
 
 On the actual runes, `refined=0` means none of the groups needed to be split up to test the words individually.
+
+For [the two strips](/downloads/cicada-3301/two-lengths.txt), use `liber_primus_master.txt` and `words_alpha.txt` in the working directory. We used the unmodified list. Each dictionary entry can have several rune spellings.
+
+```sh
+rustc --edition 2021 -O --crate-name two_lengths two-lengths.txt -o two-lengths
+./two-lengths standard
+./two-lengths extended
+```
+
+The first run checks 28 examples with deliberately mixed strips at their planted layouts. Section 100 is our splice. Counting words from zero, we used 62 through 74 of section 1 and 35 through 52 of section 5. The program starts at the right edge and tries all 21 slots. Going backwards, there’s only one previous slot unless you’ve reached the start of a strip. Then either strip could have come before it.
+
+Look for `forced_correct=484/710`. The question marks in the outside readings show where the possible letters disagree. The program brings in the published keys and pause positions after calculating those possibilities.
+
+For each long unsolved section we took the longest run of whole words up to twelve runes each with no printed F. We stopped at the first word boundary at or beyond 95 runes, or at the end of the run if it was shorter. We allowed F in the proposed spellings and advanced one slot at every rune. We left out the nine-rune caption. The standard run tries 88,129 layouts across the eight samples. The extended run tries those layouts with the other 27 multipliers.
