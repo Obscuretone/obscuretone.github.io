@@ -1552,6 +1552,18 @@ Both fifth words have ᚠ in the same place. Taking it out of both circles and c
 
 **Three different readings for the one-rune words are enough** to make the numbers work either way. The [checker](/downloads/cicada-3301/swap-routes.txt) prints both examples. Neither reads like English. We still don’t know whether those quotations start with the same words.
 
+### Leaving both quotations out
+
+I wanted to know how much of that result depended on my guess about the quotations. We took both of them out, all 28 words. We also dropped every one-rune word in the section and every word containing ᚠ.
+
+That left 373 words of two, three or four runes on pages 40–55. A two-rune word gives us no choice at all about the route. Each rune has to supply the shift for the other. Three runes give us two routes and four give us six.
+
+We went back to the arithmetic we’d used to get DESTROY. For each multiplier from 1 to 28, each of the 29 runes could supply any shift. We let every word pick its own route. The question was whether we could get a spelling from our list for every word.
+
+The first 46 words we picked couldn’t agree on a table. We set them aside and found 32 others that couldn’t agree either. We kept going until we had six groups, with 46, 32, 35, 42, 43 and 40 words apiece. The [program](/downloads/cicada-3301/six-groups.txt) lists their positions.
+
+Even giving each group a fresh table and multiplier didn’t help. Since no word position occurs in two groups, **at least six of those 238 words need spellings we don’t have** if this cipher is right. Six is a lower bound. We don’t know how many exceptions would actually make it work.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -2097,3 +2109,15 @@ For the test without spellings, subtract the equations at the same position on t
 At a one-rune word x, the message value is x − G(x). If a group needs three such values it fails the two-reading test. If it needs two, the distance between them around the shorter side of the circle must match every other group that needs two. We can then slide each group to put its values on the same pair of numbers.
 
 Fixing the start of each seven-rune route leaves 720 orders on each page. Of the 518,400 pairs, 155,808 agree on the shifts before checking the one-rune words. We checked the counts independently against [a second transcription](https://github.com/relikd/LiberPrayground/blob/main/pages/p40-53.txt) and [the end of the section](https://github.com/relikd/LiberPrayground/blob/main/pages/p54-55.txt). The examples check the three pairs of words and the 15 one-rune words only.
+
+For [the six groups](/downloads/cicada-3301/six-groups.txt), use the same [master text](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) and [word list](https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt). The optional second run adds the Mac dictionaries.
+
+```sh
+rustc --edition 2021 -O --crate-name six_groups six-groups.txt -o six-groups
+./six-groups
+./six-groups extra
+```
+
+The first run includes spellings from the solved passages. It visits 20,243,765 partial assignments. With the two extra lists I got 20,659,616. Both runs accepted all 484 test words made by encrypting solved words with multiplier 11 and shift 2x + 5 for printed rune x.
+
+Each group in the source starts with the order in which the program assigns shifts. The longer list gives the word positions, counting from 1 on page 40. If even one word has no spelling on any route, we can stop trying to fill in the rest of that table. A second program worked backwards from the spellings to the shifts and got the same counts with the extra lists.

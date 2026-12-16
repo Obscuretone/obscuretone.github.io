@@ -1,0 +1,465 @@
+//! Six disjoint tests for single-cycle additive feedback, with a free table.
+//! Supply liber_primus_master.txt and words_alpha.txt. With "extra", also
+//! include the two Mac lists. Section words start at 1. Rune numbers start at 0.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn words(all: &[Words]) -> Words {
+    let decoded = decode(all);
+    SOLVED
+        .into_iter()
+        .flat_map(|s| decoded[s].iter().cloned())
+        .collect()
+}
+
+fn expand(s: &str, w: &mut W, d: &mut Vec<W>) {
+    if s.is_empty() {
+        if !w.is_empty() {
+            d.push(w.clone())
+        }
+        return;
+    }
+    if w.len() == MAX {
+        return;
+    }
+    for n in 1..=3.min(s.len()) {
+        let q = match &s[..n] {
+            "K" | "Q" | "CK" | "CH" => 5,
+            "V" => 1,
+            "Z" | "SH" => 15,
+            "PH" => 0,
+            "WH" => 7,
+            "NG" => 21,
+            "IO" => 27,
+            "QU" => {
+                if w.len() + 2 <= MAX {
+                    w.extend([5, 7]);
+                    expand(&s[n..], w, d);
+                    w.pop();
+                    w.pop();
+                }
+                continue;
+            }
+            v => {
+                let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                    continue;
+                };
+                i as u8
+            }
+        };
+        w.push(q);
+        expand(&s[n..], w, d);
+        w.pop();
+    }
+}
+
+fn load_dict(a: &[Words]) -> Vec<Words> {
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for s in raw.lines() {
+        assert!(s.bytes().all(|b| b.is_ascii_alphabetic()));
+        let mut v = vec![];
+        expand(&s.to_ascii_uppercase(), &mut vec![], &mut v);
+        for w in v {
+            d[w.len()].push(w);
+        }
+    }
+    for w in words(a) {
+        d[w.len()].push(w)
+    }
+    for l in &mut d {
+        l.sort_unstable();
+        l.dedup();
+    }
+    d
+}
+
+fn setup() -> (Vec<Words>, Vec<Words>) {
+    let a = parts();
+    let mut d = load_dict(&a);
+    if std::env::args().any(|s| s == "extra") {
+        for name in ["/usr/share/dict/web2", "/usr/share/dict/web2a"] {
+            for w in data(name).lines() {
+                let s: String = w
+                    .chars()
+                    .filter(|c| c.is_ascii_alphabetic())
+                    .map(|c| c.to_ascii_uppercase())
+                    .collect();
+                let mut v = vec![];
+                expand(&s, &mut vec![], &mut v);
+                for w in v {
+                    d[w.len()].push(w);
+                }
+            }
+        }
+        for v in &mut d {
+            v.sort_unstable();
+            v.dedup();
+        }
+    }
+    (a, d)
+}
+
+const ALL: u32 = (1 << 29) - 1;
+const GROUPS: &[(&[u8], &[usize], u64)] = &[
+    (
+        &[22, 3, 17, 18, 12, 10, 15, 8, 25, 9, 11],
+        &[
+            25, 34, 36, 39, 90, 98, 111, 145, 162, 204, 207, 208, 211, 213, 214, 216, 225, 229,
+            258, 265, 267, 290, 299, 301, 304, 306, 308, 328, 400, 423, 432, 452, 465, 530, 532,
+            535, 617, 618, 620, 641, 678, 715, 716, 721, 729, 735,
+        ],
+        864749,
+    ),
+    (
+        &[26, 20, 2, 7, 28, 14, 19, 21, 18, 25],
+        &[
+            16, 64, 86, 91, 129, 167, 253, 321, 333, 359, 360, 365, 371, 392, 394, 404, 409, 413,
+            418, 425, 439, 453, 454, 507, 510, 542, 580, 589, 614, 619, 718, 722,
+        ],
+        823301,
+    ),
+    (
+        &[13, 11, 23, 17, 6, 24, 3, 19, 16, 26, 9],
+        &[
+            21, 27, 57, 78, 82, 94, 114, 115, 136, 142, 158, 160, 257, 263, 271, 314, 322, 363,
+            426, 429, 459, 469, 494, 499, 506, 522, 550, 587, 599, 608, 612, 615, 656, 669, 690,
+        ],
+        848491,
+    ),
+    (
+        &[27, 16, 22, 21, 10, 5, 4, 1, 11, 24, 12, 17, 26],
+        &[
+            37, 59, 62, 68, 85, 102, 118, 122, 155, 183, 193, 221, 235, 249, 252, 269, 272, 289,
+            300, 311, 337, 345, 348, 370, 471, 482, 486, 493, 497, 533, 537, 575, 616, 663, 668,
+            673, 675, 686, 693, 694, 697, 702,
+        ],
+        544356,
+    ),
+    (
+        &[13, 23, 20, 3, 15, 4, 17, 12, 26, 14, 1, 7, 2, 6],
+        &[
+            26, 73, 80, 83, 103, 109, 138, 151, 156, 166, 169, 187, 232, 251, 270, 317, 318, 339,
+            355, 364, 384, 390, 417, 422, 447, 462, 472, 474, 492, 501, 552, 578, 583, 590, 596,
+            610, 611, 633, 638, 659, 683, 710, 725,
+        ],
+        15164927,
+    ),
+    (
+        &[7, 10, 25, 19, 27, 24, 12, 1, 18, 16, 2, 9, 8, 4, 28],
+        &[
+            23, 93, 107, 123, 134, 144, 172, 174, 198, 200, 202, 205, 210, 230, 250, 274, 320, 334,
+            346, 369, 381, 398, 407, 430, 449, 513, 524, 540, 545, 547, 557, 579, 586, 623, 634,
+            662, 664, 677, 689, 720,
+        ],
+        2413792,
+    ),
+];
+// One unknown table value z can affect several positions if its rune
+// occurs twice. Keep differences to its first target, and index all
+// possible first-target letters by those differences and the fixed letters.
+fn signature(word: &[u8], mask: usize) -> (usize, usize) {
+    let first = mask.trailing_zeros() as usize;
+    let root = word[first] as usize;
+    let mut id = 0;
+    for (j, &v) in word.iter().enumerate() {
+        if j == first {
+            continue;
+        }
+        let value = if mask >> j & 1 == 1 {
+            (v as usize + 29 - root) % 29
+        } else {
+            v as usize
+        };
+        id = id * 29 + value;
+    }
+    (id, root)
+}
+type Library = Vec<Vec<Vec<u32>>>;
+fn library(d: &[Words]) -> Library {
+    let mut out = vec![vec![]; 5];
+    for n in 2..=4 {
+        let mut by_mask = vec![vec![0u32; 29usize.pow(n as u32 - 1)]; 1 << n];
+        for mask in 1..1 << n {
+            for w in &d[n] {
+                let (id, z) = signature(w, mask);
+                by_mask[mask][id] |= 1 << z
+            }
+        }
+        out[n] = by_mask
+    }
+    out
+}
+// A route lists the positions from the first printed one, following
+// arrows until the next step returns to position zero.
+fn paths(n: usize) -> &'static [&'static [usize]] {
+    match n {
+        2 => &[&[0, 1]],
+        3 => &[&[0, 1, 2], &[0, 2, 1]],
+        4 => &[
+            &[0, 1, 2, 3],
+            &[0, 1, 3, 2],
+            &[0, 2, 1, 3],
+            &[0, 2, 3, 1],
+            &[0, 3, 1, 2],
+            &[0, 3, 2, 1],
+        ],
+        _ => unreachable!(),
+    }
+}
+struct Constraint {
+    prior: Vec<usize>,
+    allowed: Vec<u32>,
+}
+fn compile(c: &[u8], order: &[u8], inverse: u8, lib: &Library) -> (usize, Constraint) {
+    let n = c.len();
+    let mut vars: Vec<_> = c
+        .iter()
+        .map(|v| order.iter().position(|x| x == v).unwrap())
+        .collect();
+    vars.sort();
+    vars.dedup();
+    let last = vars.pop().unwrap();
+    let mut allowed = vec![0; 29usize.pow(vars.len() as u32)];
+    // P[j] = inverse*C[j] + Z[C[i]], where Z = -inverse*G.
+    let mut z = [0u8; 29];
+    let mut initial = [0u8; 4];
+    for j in 0..n {
+        initial[j] = (c[j] as usize * inverse as usize % 29) as u8
+    }
+    for &route in paths(n) {
+        let mut mask = 0;
+        let mut from = [0; 4];
+        for k in 0..n {
+            let j = route[(k + 1) % n];
+            let x = c[route[k]];
+            from[j] = x as usize;
+            if x == order[last] {
+                mask |= 1 << j
+            }
+        }
+        for (idx, out) in allowed.iter_mut().enumerate() {
+            let mut rem = idx;
+            for &i in &vars {
+                z[order[i] as usize] = (rem % 29) as u8;
+                rem /= 29
+            }
+            let mut w = initial;
+            for j in 0..n {
+                w[j] = (w[j] + z[from[j]]) % 29
+            }
+            let (sig, base) = signature(&w[..n], mask);
+            let options = lib[n][mask][sig];
+            *out |= ((options >> base) | (options << (29 - base))) & ALL;
+        }
+    }
+    (
+        last,
+        Constraint {
+            prior: vars,
+            allowed,
+        },
+    )
+}
+fn explore(q: usize, test: &[Vec<Constraint>], z: &mut [usize; 29], visits: &mut u64) -> bool {
+    *visits += 1;
+    if q == test.len() {
+        return true;
+    }
+    let mut mask = ALL;
+    for row in &test[q] {
+        let id = row.prior.iter().rev().fold(0usize, |id, &j| id * 29 + z[j]);
+        mask &= row.allowed[id];
+        if mask == 0 {
+            return false;
+        }
+    }
+    while mask != 0 {
+        z[q] = mask.trailing_zeros() as usize;
+        mask &= mask - 1;
+        if explore(q + 1, test, z, visits) {
+            return true;
+        }
+    }
+    false
+}
+fn make(c: &Words, order: &[u8], m: u8, lib: &Library) -> Vec<Vec<Constraint>> {
+    let inv = (1..29usize).find(|i| i * m as usize % 29 == 1).unwrap() as u8;
+    let mut t: Vec<Vec<_>> = (0..order.len()).map(|_| vec![]).collect();
+    for w in c {
+        let (j, x) = compile(w, order, inv, lib);
+        t[j].push(x)
+    }
+    t
+}
+fn controls(w: &Words, d: &[Words], lib: &Library) {
+    let mut total = 0;
+    for y in w.iter().filter(|w| (2..=4).contains(&w.len())) {
+        let n = y.len();
+        let routes = paths(n);
+        let p = routes[(total + 5) % routes.len()];
+        let mut c = vec![0; n];
+        for init in 0..29 {
+            c[0] = init;
+            for k in 0..n {
+                let j = p[(k + 1) % n];
+                c[j] = ((11 * y[j] as usize + 2 * c[p[k]] as usize + 5) % 29) as u8
+            }
+            if c[0] == init {
+                break;
+            }
+        }
+        for k in 0..n {
+            let j = p[(k + 1) % n];
+            assert_eq!(
+                c[j] as usize,
+                (11 * y[j] as usize + 2 * c[p[k]] as usize + 5) % 29
+            )
+        }
+        assert!(d[n].binary_search(y).is_ok());
+        let mut order = c.clone();
+        order.sort();
+        order.dedup();
+        let (last, row) = compile(&c, &order, 8, lib);
+        let z = |j: usize| (29 - (2 * order[j] as usize + 5) * 8 % 29) % 29;
+        let id = row.prior.iter().rev().fold(0usize, |id, &j| id * 29 + z(j));
+        assert_ne!(row.allowed[id] >> z(last) & 1, 0);
+        total += 1
+    }
+    assert_eq!(total, 484);
+    println!("generated words accepted {total}");
+}
+fn main() {
+    let (a, d) = setup();
+    let lib = library(&d);
+    let s = &a[15];
+    let extra = std::env::args().any(|s| s == "extra");
+    println!("spellings {} {} {}", d[2].len(), d[3].len(), d[4].len());
+    assert_eq!(s.iter().flatten().count(), 3316);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut total = 0;
+    for (g, &(order, ids, expected)) in GROUPS.iter().enumerate() {
+        let mut c = vec![];
+        for &i in ids {
+            assert!(seen.insert(i) && !(41..=54).contains(&i) && !(642..=655).contains(&i));
+            let w = s[i - 1].clone();
+            assert!(!w.contains(&0) && (2..=4).contains(&w.len()));
+            c.push(w)
+        }
+        let mut nodes = 0;
+        for m in 1..29 {
+            let t = make(&c, order, m, &lib);
+            assert!(
+                !explore(0, &t, &mut [0; 29], &mut nodes),
+                "fit in group {} m{m}",
+                g + 1
+            );
+        }
+        if extra && [d[2].len(), d[3].len(), d[4].len()] == [471, 2775, 10226] {
+            assert_eq!(nodes, expected)
+        }
+        total += nodes;
+        println!("group {} words {} visited {nodes} fits 0", g + 1, c.len());
+    }
+    println!("disjoint words {} visited {total}", seen.len());
+    assert_eq!(seen.len(), 238);
+    controls(&words(&a), &d, &lib)
+}
