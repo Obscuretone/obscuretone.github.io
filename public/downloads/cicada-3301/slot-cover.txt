@@ -1,0 +1,600 @@
+// Liber Primus, pages 15-22, excluding the two-word caption.
+// Run from the directory with liber_primus_master.txt and words_alpha.txt.
+// Optional arguments: extra (also use macOS web2 and web2a), proof (text rows).
+// Each constraint needs one common key across consecutive slots. A word can
+// start with any rune and gets its own additive shift, even on a known key.
+// See below for a test with planted words and two artificial keys.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn words(all: &[Words]) -> Words {
+    let decoded = decode(all);
+    SOLVED
+        .into_iter()
+        .flat_map(|s| decoded[s].iter().cloned())
+        .collect()
+}
+
+fn expand(s: &str, w: &mut W, d: &mut Vec<W>) {
+    if s.is_empty() {
+        if !w.is_empty() {
+            d.push(w.clone())
+        }
+        return;
+    }
+    if w.len() == MAX {
+        return;
+    }
+    for n in 1..=3.min(s.len()) {
+        let q = match &s[..n] {
+            "K" | "Q" | "CK" | "CH" => 5,
+            "V" => 1,
+            "Z" | "SH" => 15,
+            "PH" => 0,
+            "WH" => 7,
+            "NG" => 21,
+            "IO" => 27,
+            "QU" => {
+                if w.len() + 2 <= MAX {
+                    w.extend([5, 7]);
+                    expand(&s[n..], w, d);
+                    w.pop();
+                    w.pop();
+                }
+                continue;
+            }
+            v => {
+                let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                    continue;
+                };
+                i as u8
+            }
+        };
+        w.push(q);
+        expand(&s[n..], w, d);
+        w.pop();
+    }
+}
+
+const UNITS: [u8; 12] = [1, 3, 5, 9, 11, 13, 15, 17, 19, 23, 25, 27];
+
+fn diff(x: u8, y: u8) -> u8 {
+    (x + 28 - y) % 28
+}
+fn mul(x: u8, y: u8) -> u8 {
+    (x as u16 * y as u16 % 28) as u8
+}
+fn inv(x: u8) -> u8 {
+    UNITS.into_iter().find(|&y| mul(x, y) == 1).unwrap()
+}
+fn index(x: u8, z: u8) -> u8 {
+    assert_ne!(x, z);
+    x - u8::from(x > z)
+}
+fn code(d: u8, log: bool) -> u8 {
+    assert!((1..29).contains(&d));
+    if !log {
+        return d - 1;
+    }
+    let mut x = 1;
+    for n in 0..28 {
+        if x == d {
+            return n;
+        }
+        x = 2 * x % 29;
+    }
+    panic!()
+}
+fn steps(t: &[u8], prior: u8) -> W {
+    let mut last = prior;
+    t.iter()
+        .map(|&x| {
+            let d = (x + 29 - last) % 29;
+            last = x;
+            d
+        })
+        .collect()
+}
+fn load_dict(a: &[Words]) -> Vec<Words> {
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for s in raw.lines() {
+        assert!(s.bytes().all(|b| b.is_ascii_alphabetic()));
+        let mut v = vec![];
+        expand(&s.to_ascii_uppercase(), &mut vec![], &mut v);
+        for w in v {
+            d[w.len()].push(w);
+        }
+    }
+    let solved = words(a);
+    let long: Vec<_> = solved.iter().filter(|w| w.len() >= 7).collect();
+    let mut absent = 0;
+    let mut endings = 0;
+    for &w in &long {
+        if !d[w.len()].contains(w) {
+            absent += 1
+        }
+        if !d[w.len()].iter().any(|x| x[1..] == w[1..]) {
+            endings += 1
+        }
+    }
+    println!("before adding solved words, {} long occurrences, {absent} absent, {endings} absent even ignoring initials",long.len());
+    for w in solved {
+        d[w.len()].push(w)
+    }
+    for l in &mut d {
+        l.sort_unstable();
+        l.dedup();
+    }
+    d
+}
+
+use std::collections::{BTreeMap, HashMap};
+type Set = u128;
+// Pack differences to a reference into independent six-bit lanes.
+fn pack(x: &[u8]) -> u64 {
+    x[1..]
+        .iter()
+        .fold(0, |n, &q| (n << 6) | u64::from(diff(q, x[0])))
+}
+fn adjust(x: u64, by: u64, ones: u64) -> u64 {
+    let t = x + by + 4 * ones;
+    t - 28 * ((t & (32 * ones)) >> 5) - 4 * ones
+}
+struct Dict {
+    items: Vec<u64>,
+    keys: Vec<u64>,
+    filter: Vec<u64>,
+}
+fn hash(x: u64) -> usize {
+    (x.wrapping_mul(0x9e3779b97f4a7c15) >> 36) as usize
+}
+impl Dict {
+    fn new(d: &[W], i: usize, q: usize, z: u8) -> Self {
+        let mut items = Vec::new();
+        for w in d {
+            if w[1..].contains(&z) {
+                continue;
+            }
+            let mut a = [0; MAX];
+            for (j, &r) in w[i..i + q].iter().enumerate() {
+                a[j] = index(r, z);
+            }
+            items.push(pack(&a[..q]));
+        }
+        items.sort_unstable();
+        items.dedup();
+        assert!(!items.is_empty());
+        let n = 2 * items.len().next_power_of_two();
+        let mut keys = vec![u64::MAX; n];
+        let mut filter = vec![0u64; (n / 8).max(16)];
+        for &k in &items {
+            let h = hash(k);
+            let m = filter.len() - 1;
+            filter[(h >> 6) & m] |= 1 << (h & 63);
+            let mut j = h & (n - 1);
+            while keys[j] != u64::MAX {
+                j = (j + 1) & (n - 1)
+            }
+            keys[j] = k;
+        }
+        Self {
+            items,
+            keys,
+            filter,
+        }
+    }
+    fn has(&self, k: u64) -> bool {
+        let h = hash(k);
+        if self.filter[(h >> 6) & (self.filter.len() - 1)] & (1 << (h & 63)) == 0 {
+            return false;
+        }
+        let n = self.keys.len();
+        let mut j = h & (n - 1);
+        while self.keys[j] != u64::MAX {
+            if self.keys[j] == k {
+                return true;
+            }
+            j = (j + 1) & (n - 1)
+        }
+        false
+    }
+}
+#[derive(Clone, Debug)]
+struct Slot {
+    id: usize,
+    n: usize,
+    i: usize,
+    obs: W,
+}
+fn windows(words: &Words, p: usize, log: bool, q: usize, ids: &[usize]) -> Vec<Vec<Slot>> {
+    let mut col = vec![vec![]; p];
+    let mut j = 0;
+    for (word, w) in words.iter().enumerate() {
+        if w.len() > q && w.windows(2).all(|v| v[0] != v[1]) {
+            let seq: W = steps(&w[1..], w[0]).iter().map(|&x| code(x, log)).collect();
+            for i in 1..=w.len() - q {
+                col[(j + i) % p].push(Slot {
+                    id: ids.binary_search(&(word + 1)).unwrap(),
+                    n: w.len(),
+                    i,
+                    obs: seq[i - 1..i - 1 + q].to_vec(),
+                });
+            }
+        }
+        j += w.len();
+    }
+    col.into_iter().filter(|c| c.len() >= 2).collect()
+}
+// If two words visit the same key positions, the key cancels. Multiply
+// their coded movement difference by the inverse slope. Removing the value
+// at the first common position also cancels the arbitrary word constants.
+// One spelling for the base word must work with all other projections.
+fn possible(xs: &[&Slot], ds: &BTreeMap<(usize, usize), Dict>, ia: u8, q: usize) -> bool {
+    let ones = ((1u64 << (6 * (q - 1))) - 1) / 63;
+    let base = xs[0];
+    let mut checks = vec![];
+    for v in &xs[1..] {
+        let delta: W = base
+            .obs
+            .iter()
+            .zip(&v.obs)
+            .map(|(&x, &y)| mul(ia, diff(y, x)))
+            .collect();
+        checks.push((&ds[&(v.n, v.i)], pack(&delta)));
+    }
+    ds[&(base.n, base.i)].items.iter().any(|&k| {
+        checks
+            .iter()
+            .all(|(d, offset)| d.has(adjust(k, *offset, ones)))
+    })
+}
+// Every impossible set needs at least one exception. Separate independent
+// components, then branch on each possible exception in a smallest set.
+// The exact minimum for this family is a lower bound for a whole key.
+fn cover(mut es: Vec<Set>, memo: &mut HashMap<Vec<Set>, Set>) -> Set {
+    if es.is_empty() {
+        return 0;
+    }
+    es.sort_unstable();
+    es.dedup();
+    if let Some(&x) = memo.get(&es) {
+        return x;
+    }
+    let mut region = es[0];
+    loop {
+        let before = region;
+        for &e in &es {
+            if e & region != 0 {
+                region |= e
+            }
+        }
+        if region == before {
+            break;
+        }
+    }
+    let out = if es.iter().any(|e| e & region == 0) {
+        let (a, b) = es.iter().partition(|&&e| e & region != 0);
+        cover(a, memo) | cover(b, memo)
+    } else {
+        let mut x = *es.iter().min_by_key(|e| e.count_ones()).unwrap();
+        let mut best = Set::MAX;
+        while x != 0 {
+            let bit = x & x.wrapping_neg();
+            x ^= bit;
+            let left = es.iter().copied().filter(|e| e & bit == 0).collect();
+            let opt = bit | cover(left, memo);
+            if opt.count_ones() < best.count_ones() {
+                best = opt
+            }
+            if best.count_ones() == 1 {
+                break;
+            }
+        }
+        best
+    };
+    memo.insert(es, out);
+    out
+}
+fn names(ids: &[usize], x: Set) -> Vec<usize> {
+    ids.iter()
+        .enumerate()
+        .filter(|(i, _)| x & (1u128 << i) != 0)
+        .map(|(_, &id)| id)
+        .collect()
+}
+
+fn planted(real: &Words, ids: &[usize], d: &[Words], p: usize, log: bool, z: u8, slope: u8) {
+    let mut key = vec![0; p];
+    let mut state = 3301u64;
+    for x in &mut key {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        *x = ((state >> 32) % 28) as u8
+    }
+    let mut encrypted = real.clone();
+    let mut pos = 0;
+    for (i, w) in encrypted.iter_mut().enumerate() {
+        if ids.contains(&(i + 1)) {
+            let n = w.len();
+            let choices = &d[n];
+            let start = (19 + i * 1777) % choices.len();
+            let plain = choices
+                .iter()
+                .cycle()
+                .skip(start)
+                .take(choices.len())
+                .find(|r| !r[1..].contains(&z))
+                .unwrap();
+            w[0] = (i % 29) as u8;
+            for j in 1..n {
+                let r = plain[j] - u8::from(plain[j] > z);
+                let value =
+                    (r as usize * slope as usize + key[(pos + j) % p] as usize + 3 * i + 2) % 28;
+                let movement = if log {
+                    (1usize << value) % 29
+                } else {
+                    value + 1
+                };
+                w[j] = (w[j - 1] + movement as u8) % 29;
+            }
+        }
+        pos += w.len();
+    }
+    let mut count = 0;
+    for q in 6..=11 {
+        let mut ds = BTreeMap::new();
+        for col in windows(&encrypted, p, log, q, ids) {
+            for c in &col {
+                ds.entry((c.n, c.i))
+                    .or_insert_with(|| Dict::new(&d[c.n], c.i, q, z));
+            }
+            let xs: Vec<_> = col.iter().collect();
+            assert!(possible(&xs, &ds, inv(slope), q));
+            count += 1;
+        }
+    }
+    assert!(count > 0);
+    println!("control p{p} z{z} slope{slope} accepted all {count} shared windows");
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let proof = args.iter().any(|s| s == "proof");
+    let a = parts();
+    let mut d = load_dict(&a);
+    if args.iter().any(|s| s == "extra") {
+        for file in ["/usr/share/dict/web2", "/usr/share/dict/web2a"] {
+            for raw in data(file).lines() {
+                let s = raw
+                    .to_ascii_uppercase()
+                    .chars()
+                    .filter(|x| x.is_ascii_alphabetic())
+                    .collect::<String>();
+                let mut v = vec![];
+                expand(&s, &mut vec![], &mut v);
+                for w in v {
+                    if (7..=14).contains(&w.len()) {
+                        d[w.len()].push(w)
+                    }
+                }
+            }
+        }
+        for l in &mut d {
+            l.sort_unstable();
+            l.dedup();
+        }
+    }
+    let words = &a[11];
+    let ids: Vec<_> = words
+        .iter()
+        .enumerate()
+        .filter_map(|(i, w)| (w.len() >= 7 && w.windows(2).all(|x| x[0] != x[1])).then_some(i + 1))
+        .collect();
+    assert_eq!(ids.len(), 78);
+    let modes = [(81, false), (72, true)];
+    let mut hist = [[0usize; 79]; 2];
+    let mut best = [999; 2];
+    for (p, log) in modes {
+        for (z, slope) in [(0, 1), (18, 23), (28, 27)] {
+            planted(words, &ids, &d, p, log, z, slope)
+        }
+    }
+    for z in 0..29 {
+        let mut bad: [[Vec<Set>; 12]; 2] = Default::default();
+        for q in (6..=11).rev() {
+            let mut ds = BTreeMap::new();
+            for (k, (p, log)) in modes.into_iter().enumerate() {
+                for mut col in windows(words, p, log, q, &ids) {
+                    for c in &col {
+                        ds.entry((c.n, c.i))
+                            .or_insert_with(|| Dict::new(&d[c.n], c.i, q, z));
+                    }
+                    col.sort_by_key(|c| ds[&(c.n, c.i)].items.len());
+                    let n = col.len();
+                    for bits in 3u32..1 << n {
+                        if bits.count_ones() < 2 {
+                            continue;
+                        }
+                        let xs: Vec<_> = col
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(j, c)| (bits & (1 << j) != 0).then_some(c))
+                            .collect();
+                        let mask = xs.iter().fold(0, |v, s| v | (1u128 << s.id));
+                        for (j, slope) in UNITS.into_iter().enumerate() {
+                            let b = &mut bad[k][j];
+                            if b.iter().any(|&e| e & mask == e) {
+                                continue;
+                            }
+                            if !possible(&xs, &ds, inv(slope), q) {
+                                b.retain(|&e| e & mask != mask);
+                                b.push(mask);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for k in 0..2 {
+            let p = modes[k].0;
+            for (j, slope) in UNITS.into_iter().enumerate() {
+                let b = &bad[k][j];
+                let opt = cover(b.clone(), &mut HashMap::new());
+                let cnt = opt.count_ones() as usize;
+                assert!(b.iter().all(|&e| e & opt != 0));
+                hist[k][cnt] += 1;
+                if z == 2 && slope == 11 && p == 81 && !args.iter().any(|s| s == "extra") {
+                    for trio in [[36, 74, 210], [360, 408, 423]] {
+                        for k in 0..3 {
+                            let x = trio[k];
+                            let y = trio[(k + 1) % 3];
+                            let e = (1u128 << ids.binary_search(&x).unwrap())
+                                | (1u128 << ids.binary_search(&y).unwrap());
+                            assert!(b.contains(&e));
+                            let slots = |i: usize| {
+                                let pos: usize = words[..i - 1].iter().map(|w| w.len()).sum();
+                                (1..words[i - 1].len())
+                                    .map(|j| (pos + j) % p)
+                                    .collect::<Vec<_>>()
+                            };
+                            let sx = slots(x);
+                            let sy = slots(y);
+                            println!(
+                                "words {x} and {y}, {} shared slots, incompatible",
+                                sx.iter().filter(|r| sy.contains(r)).count()
+                            );
+                        }
+                    }
+                }
+                if proof {
+                    println!(
+                        "proof {p} {z} {slope} {cnt} {}",
+                        b.iter()
+                            .map(|x| x.to_string())
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    );
+                }
+                if cnt < best[k] {
+                    best[k] = cnt;
+                    println!(
+                        "p{p} z{z} slope{slope} bound {cnt} rejected {} cover {:?} sets {:?}",
+                        b.len(),
+                        names(&ids, opt),
+                        b.iter().map(|&e| names(&ids, e)).collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+        println!("finished z{z} minima {best:?}");
+    }
+    for k in 0..2 {
+        println!(
+            "p{} counts {:?}",
+            modes[k].0,
+            hist[k]
+                .iter()
+                .enumerate()
+                .filter(|&(_, &n)| n > 0)
+                .collect::<Vec<_>>()
+        );
+    }
+}
