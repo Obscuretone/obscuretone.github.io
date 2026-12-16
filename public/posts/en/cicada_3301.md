@@ -1420,6 +1420,24 @@ We picked a pair in each of the eight long sections, leaving page 27 out. We eve
 
 That leaves room for a different spelling, a different way of numbering the moves or a key that starts at a different place each time.
 
+## December 15, 2026, the three missing initials
+
+What if we let each word start anywhere on the circle?
+
+I tried it on three ten-rune words in section 12, the part of the book that runs from [page 23](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/23.jpg) to [page 26](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/26.jpg). I left the first rune of each word out of the search. That gave me nine moves of the dial to work with and one move to check afterwards.
+
+A key with twelve places gave us the endings of *shockproof*, *hemangiomata* and *whiskified*. All three are in the [word list](https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt).
+
+![Three word endings fit SHOCKPROOF, HEMANGIOMATA and WHISKIFIED. The key gives B, OE and U where we need S, H and W.](/images/cicada-3301/three-initials.svg)
+
+Take *shockproof*. The last printed rune of the preceding word is G, number 6. The first rune of our word is F, number 0. On a dial with 29 places that’s a move of 23. Put that move through the key we just found and it gives us a B. We needed an S.
+
+The twelve-place key got all three initials wrong. With thirteen places we got another 97 matches for the three endings. Four could supply a first letter that made a word in the first spot. Two could do it in the third. **All 98 missed the middle word.**
+
+Maybe we should have started the dial over as well. That would make the move from G to F irrelevant. So we kept the initials out and tried three more words from the same section. Each could start anywhere on the key and have its own extra shift. None of the 98 settings could read even one of them.
+
+Across the eight long sections we tried every key length from 1 through 13. Section 12 was the only one where three endings fit. The conclusion depends on how we number the moves, where we put the spaces and what we accept as a word. I still can’t read section 12.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1870,3 +1888,19 @@ The search compares differences so that c drops out. Nine nonzero moves inside t
 The same download checks the later words and the eight pairs. For each long section take the longest length that occurs at least twice without a zero move into or inside the word. Skip the first word and, in section 13, the first 101 words to stay clear of page 27. Use the first two qualifying words in print order. Their lengths range from 10 to 13.
 
 Ignore the first letter of each candidate spelling. For the rest, allow a separate key value at every position and an extra constant per word. Keep the move numbering, the special rune and the letter multiplier the same within a pair. Subtract across the two words to remove the key, then subtract the first remaining difference from all the others to remove the extra constant. Compare against the dictionary before adding the compound. The checker prints the selected word numbers and recovers a planted example in each section.
+
+For [the three missing initials](/downloads/cicada-3301/three-initials.txt), use the same `liber_primus_master.txt` and `words_alpha.txt` as for the dial. Run without arguments for the twelve-place example. Add `all` for the full comparison.
+
+```sh
+rustc --edition 2021 -O --crate-name ring_trials three-initials.txt -o three-initials
+./three-initials
+./three-initials all
+```
+
+Keep the same eight pairs as in the previous test. For the third word, take the longest remaining eligible word no longer than the pair, breaking ties in print order. The first rune in each word is free. Count the second rune as the first key position used. With N as the zero move in the twelve-place example, remove N from the alphabet and number the remaining runes from 0 to 27. Multiply the sum of the letter number and key value by 27, add the word’s shift and reduce modulo 28. Raise 2 to that power modulo 29 to get the move.
+
+The key is `12 22 15 3 0 27 20 20 19 2 24 20`. The starting positions are 0, 5 and 5. The shifts are 0, 22 and 16. Step back from 0 to 11 to check the first letter of *shockproof*. The key value there is 20. B has number 16 with N removed, so the exponent is 20 and the move is 23. S would give a move of 5.
+
+The search tries all 29 choices for the zero move, both ways of numbering the other moves and every invertible letter multiplier modulo 28. Rotate the key so the first word starts at zero. That word supplies key values up to a constant. Require the second word to agree wherever the two overlap, allowing for its own constant. Try every value for any positions still empty. Each completed key gets a chance at every starting position on the third word.
+
+The checker compares the search with direct counts on 54 small cases and recovers 208 planted examples. In section 12 it checks words 22, 64 and 109, then tries 124, 177 and 121. A separate Rust program checked all 98 matches on another transcription by trying every letter and shift. Counts refer to settings, so the same ending can occur more than once.
