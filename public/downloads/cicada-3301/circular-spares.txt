@@ -1,0 +1,583 @@
+//! Can a circular key from the solved sections produce a word here?
+//! Rust 2021. Needs liber_primus_master.txt and words_alpha.txt.
+//! Run with no arguments for the six-place rule. "free" lets the writer
+//! repair a collision with any other rune. Only printed lengths 12..14.
+//! The key, sign, phase and offset can change freely between words.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if !w.is_empty() {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if !row.is_empty() && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[11..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [62784, 48500, 35172, 23912]
+    );
+    d[1] = (0..29).map(|x| vec![x]).collect();
+    d
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn words(all: &[Words]) -> Words {
+    let decoded = decode(all);
+    SOLVED
+        .into_iter()
+        .flat_map(|s| decoded[s].iter().cloned())
+        .collect()
+}
+const PRIMES: [u8; 29] = [
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+    101, 103, 107, 109,
+];
+fn streams(secs: &[Words], plain: &[W]) -> Words {
+    let mut a = vec![];
+    let mut i = 0;
+    for s in [0, 1, 2, 3, 4, 5, 6, 16, 17] {
+        let n = secs[s].len();
+        a.push(plain[i..i + n].iter().flatten().copied().collect::<W>());
+        i += n;
+    }
+    a.push(plain.iter().flatten().copied().collect());
+    let mut keys = vec![];
+    for w in a {
+        for mode in 0..3 {
+            for rev in [false, true] {
+                for sign in [1, 28] {
+                    let mut k: W = w
+                        .iter()
+                        .map(|&u| {
+                            let v = match mode {
+                                0 => u,
+                                1 => PRIMES[u as usize] % 29,
+                                _ => {
+                                    if u == 5 {
+                                        0
+                                    } else {
+                                        u
+                                    }
+                                }
+                            };
+                            (v as usize * sign % 29) as u8
+                        })
+                        .collect();
+                    if rev {
+                        k.reverse()
+                    }
+                    keys.push(k);
+                }
+            }
+        }
+    }
+    assert_eq!(keys.iter().map(Vec::len).sum::<usize>(), 71448);
+    keys
+}
+
+const R: usize = 29 * 29 * 29 * 29;
+// Buckets contain all words with the same last five letters up to translation.
+struct Index {
+    head: Vec<usize>,
+    next: Vec<usize>,
+}
+fn hash5(x: [u8; 5]) -> usize {
+    let mut v = 0;
+    for j in 1..5 {
+        v = v * 29 + ((x[j] + 29 - x[0]) % 29) as usize;
+    }
+    v
+}
+fn index(w: &Words) -> Index {
+    let mut a = Index {
+        head: vec![usize::MAX; R],
+        next: vec![],
+    };
+    for (i, p) in w.iter().enumerate() {
+        let code = hash5(p[p.len() - 5..].try_into().unwrap());
+        a.next.push(a.head[code]);
+        a.head[code] = i;
+    }
+    a
+}
+type Key = [u8; 14];
+fn keys(cycles: &Words) -> Vec<Key> {
+    let mut all = Vec::new();
+    for w in cycles {
+        for i in 0..w.len() {
+            all.push(std::array::from_fn(|j| w[(i + j) % w.len()]));
+        }
+    }
+    all
+}
+type Hit = (usize, usize, bool, usize, u8, u8);
+fn find(w: &W, before: u8, d: &[Words], idx: &[Index], starts: &[Key], relax: bool) -> Vec<Hit> {
+    let n = w.len();
+    let mut hits = vec![];
+    assert!((12..=14).contains(&n));
+    let mut alt = [29u8; 14];
+    for j in 0..n {
+        let prev = if j == 0 { before } else { w[j - 1] };
+        if w[j] != prev
+            && (relax || j < 6 || {
+                let t = (82 - 2 * w[j - 6]) % 29;
+                t == prev || t == w[j]
+            })
+        {
+            alt[j] = prev;
+        }
+    }
+    for h in 0..=n {
+        if h < n && w[h] == if h == 0 { before } else { w[h - 1] } {
+            continue;
+        }
+        let len = n - usize::from(h < n);
+        let tab = &idx[len - 11];
+        let at = |j: usize| j + usize::from(j >= h);
+        let mut tails = vec![std::array::from_fn::<u8, 5, _>(|z| w[at(len - 5 + z)])];
+        for z in 0..5 {
+            let a = alt[at(len - 5 + z)];
+            if a == 29 {
+                continue;
+            }
+            for q in 0..tails.len() {
+                let mut t = tails[q];
+                t[z] = a;
+                tails.push(t);
+            }
+        }
+        for tick in [false, true] {
+            if tick && h >= len {
+                continue;
+            } // an end spare cannot affect this word
+            let kpos = |j: usize| j + usize::from(tick && j >= h);
+            let ki: [usize; 5] = std::array::from_fn(|z| kpos(len - 5 + z));
+            for t in &tails {
+                for (q, k) in starts.iter().enumerate() {
+                    let sub: [u8; 5] = std::array::from_fn(|z| (t[z] + 29 - k[ki[z]]) % 29);
+                    for a in [1u8, 28] {
+                        let b = if a == 1 {
+                            hash5(sub)
+                        } else {
+                            hash5(sub.map(|r| 29 - r))
+                        };
+                        let mut i = tab.head[b];
+                        while i != usize::MAX {
+                            let p = &d[len][i];
+                            let val = |j: usize| if a == 1 { p[j] } else { 29 - p[j] };
+                            let off = (sub[0] + 29 - val(len - 5)) % 29;
+                            if (0..len).rev().all(|j| {
+                                let u = (val(j) + k[kpos(j)] + off) % 29;
+                                let x = at(j);
+                                u == w[x] || u == alt[x]
+                            }) {
+                                hits.push((i, h, tick, q, a, off));
+                            }
+                            i = tab.next[i];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    hits.sort_unstable();
+    hits.dedup();
+    hits
+}
+
+// Continue at the given position in the same cycle. No new choice of
+// alphabet, key, direction or offset. We still permit a fresh choice to
+// advance or wait on a spare in each new word, and any replacement
+// after a collision. Real plaintext positions always advance the key.
+fn accepts(
+    w: &[u8],
+    prev: u8,
+    key: &[u8],
+    phase: usize,
+    sign: u8,
+    b: u8,
+    d: &[Words],
+) -> Vec<usize> {
+    let n = w.len();
+    let mut out = vec![];
+    if n > MAX {
+        return vec![];
+    } // the caller stops before such words
+    for h in 0..=n {
+        if h < n && (n < 3 || w[h] == if h == 0 { prev } else { w[h - 1] }) {
+            continue;
+        }
+        for tick in [false, true] {
+            if tick && h == n {
+                continue;
+            }
+            let len = n - usize::from(h < n);
+            let at = |j: usize| j + usize::from(j >= h);
+            let good = d[len].iter().any(|p| {
+                p.iter().enumerate().all(|(j, &v)| {
+                    let i = at(j);
+                    let q = (phase + j + usize::from(tick && j >= h)) % key.len();
+                    let raw = ((if sign == 1 { v } else { 29 - v }) + b + key[q]) % 29;
+                    raw == w[i] || raw == if i == 0 { prev } else { w[i - 1] }
+                })
+            });
+            if good {
+                out.push((phase + len + usize::from(tick)) % key.len());
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+fn carry(sec: &[W], i: usize, hit: Hit, cycles: &[W], d: &[Words]) -> usize {
+    let (_, h, tick, mut q, sign, b) = hit;
+    let key = cycles
+        .iter()
+        .find(|w| {
+            if q < w.len() {
+                true
+            } else {
+                q -= w.len();
+                false
+            }
+        })
+        .unwrap();
+    let n = sec[i].len();
+    let mut phases = vec![(q + n - usize::from(h < n && !tick)) % key.len()];
+    if h == n - 1 {
+        phases.push((q + n) % key.len())
+    }
+    let mut count = 0;
+    for j in i + 1..sec.len() {
+        assert!(sec[j].len() <= MAX, "outside list");
+        phases = phases
+            .into_iter()
+            .flat_map(|t| accepts(&sec[j], *sec[j - 1].last().unwrap(), key, t, sign, b, d))
+            .collect();
+        phases.sort_unstable();
+        phases.dedup();
+        if phases.is_empty() {
+            return count;
+        }
+        count += 1;
+    }
+    panic!("candidate survives to the end");
+}
+fn main() {
+    let relax = std::env::args().any(|v| v == "free");
+    println!("free replacements {relax}");
+    let sec = parts();
+    let plain = words(&sec);
+    let mut d = dictionary();
+    for p in &plain {
+        if p.len() <= 14 {
+            d[p.len()].push(p.clone())
+        }
+    }
+    for l in &mut d {
+        l.sort_unstable();
+        l.dedup()
+    }
+    let idx: Vec<_> = d[11..].iter().map(index).collect();
+    let cycles = streams(&sec, &plain);
+    let full = keys(&cycles);
+    println!(
+        "{} starts, {} streams, {} settings per word before optional filler, sizes {:?}",
+        full.len(),
+        cycles.len(),
+        full.len() * 2 * 29,
+        d[11..].iter().map(Vec::len).collect::<Vec<_>>()
+    );
+    let abc: Vec<_> = ALPHA.chars().collect();
+    let mut counts = [0; 3];
+    let mut failed = [0; 3];
+    for s in 7..=15 {
+        let mut nwords = 0;
+        let mut nf = 0;
+        for (i, w) in sec[s].iter().enumerate() {
+            let n = w.len();
+            if n < 12 || n > 14 {
+                continue;
+            }
+            let before = if i == 0 {
+                29
+            } else {
+                *sec[s][i - 1].last().unwrap()
+            };
+            let got = find(w, before, &d, &idx, &full, relax);
+            nwords += 1;
+            counts[n - 12] += 1;
+            if got.is_empty() {
+                failed[n - 12] += 1;
+                nf += 1;
+            }
+            println!(
+                "S{s} w{} n{n} {} fits {}",
+                i + 1,
+                w.iter().map(|&c| abc[c as usize]).collect::<String>(),
+                got.len()
+            );
+            for &(id, h, tick, key, a, b) in got.iter() {
+                let passed = carry(&sec[s], i, (id, h, tick, key, a, b), &cycles, &d);
+                let p = &d[n - usize::from(h < n)][id];
+                let mut fixed = 0;
+                let mut forced = 0;
+                for j in 0..p.len() {
+                    let x = j + usize::from(j >= h);
+                    let r = if a == 1 { p[j] } else { 29 - p[j] };
+                    let y = (r + full[key][j + usize::from(tick && j >= h)] + b) % 29;
+                    if y != w[x] {
+                        let prev = if x == 0 { before } else { w[x - 1] };
+                        assert_eq!(y, prev);
+                        fixed += 1;
+                        if x >= 6 {
+                            let f = (82 - 2 * w[x - 6]) % 29;
+                            if f != prev && f != w[x] {
+                                forced += 1;
+                            }
+                        }
+                    }
+                }
+                println!("  {id} h{h} tick {tick} start {key} sign {a} add {b} repairs {fixed} other {forced} next {passed} {}",d[n-usize::from(h<n)][id].iter().map(|&c|SPELL[c as usize]).collect::<String>())
+            }
+        }
+        println!("section {s} misses {nf}/{nwords}");
+    }
+    println!("no fit {failed:?} of {counts:?}");
+    controls(&d, &idx, &full, &cycles);
+}
+
+fn controls(d: &[Words], idx: &[Index], full: &[Key], cycles: &Words) {
+    let mut tests = 0;
+    let mut rewrites = 0;
+    let mut ts = 0;
+    let mut hard = 0;
+    for n in 12..=14 {
+        for h in 0..=n {
+            for tick in [false, true] {
+                if h >= n - 1 && tick {
+                    continue;
+                }
+                let len = n - usize::from(h < n);
+                for sign in [1u8, 28] {
+                    let id = (tests * 711 + 11) % d[len].len();
+                    let p = &d[len][id];
+                    let q = (tests * 331 + 7) % full.len();
+                    let k = &full[q];
+                    let add = (tests % 29) as u8;
+                    let mut w = vec![];
+                    let mut prev = if sign == 1 {
+                        (p[0] + k[0] + add) % 29
+                    } else {
+                        (29 - p[0] + k[0] + add) % 29
+                    };
+                    let before = prev;
+                    for j in 0..n {
+                        let f = if j == h {
+                            (prev + 8) % 29
+                        } else {
+                            let u = j - usize::from(j > h);
+                            let z = if sign == 1 { p[u] } else { 29 - p[u] };
+                            let c = (z + add + k[u + usize::from(tick && j > h)]) % 29;
+                            let t = if j < 6 {
+                                prev
+                            } else {
+                                (82 - 2 * w[j - 6]) % 29
+                            };
+                            if c != prev || tests % 5 == 0 {
+                                c
+                            } else {
+                                rewrites += 1;
+                                if t != prev {
+                                    ts += 1;
+                                    t
+                                } else {
+                                    (prev + 1) % 29
+                                }
+                            }
+                        };
+                        w.push(f);
+                        prev = f;
+                    }
+                    let needle = (id, h, tick, q, sign, add);
+                    let mut phase = q;
+                    let key = cycles
+                        .iter()
+                        .find(|w| {
+                            if phase < w.len() {
+                                true
+                            } else {
+                                phase -= w.len();
+                                false
+                            }
+                        })
+                        .unwrap();
+                    assert!(accepts(&w, before, key, phase, sign, add, d)
+                        .contains(&((phase + len + usize::from(h < n && tick)) % key.len())));
+                    if tests % 33 == 0 {
+                        assert!(find(&w, before, d, idx, full, false).contains(&needle));
+                        hard += 1
+                    } else {
+                        let start = q.saturating_sub(2);
+                        let slice = &full[start..(q + 3).min(full.len())];
+                        assert!(find(&w, before, d, idx, slice, false).contains(&(
+                            id,
+                            h,
+                            tick,
+                            q - start,
+                            sign,
+                            add
+                        )));
+                    }
+                    tests += 1
+                }
+            }
+        }
+    }
+    assert!(ts > 0);
+    println!("verified {tests} known settings, {hard} in full pool, {rewrites} repairs with {ts} six-step replacements");
+}

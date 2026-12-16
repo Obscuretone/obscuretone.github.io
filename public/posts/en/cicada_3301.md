@@ -1314,6 +1314,26 @@ We wrote a [checker](/downloads/cicada-3301/two-pairs.txt) to try every legal pl
 
 R7 only puts spares at the end of a word. The checker lists 18 words at least three runes long that end in a double. If we try R7, we can keep all 93 runes in those words.
 
+### How we got PALEOBIOLOGY
+
+I went back to the idea of using the solved pages as a circular key. What if we’d lost our place in the key because we were counting a spare rune?
+
+I took all 25 words of 12 to 14 runes on the unsolved pages. For each word the program could pick a new key, start anywhere and either count the spare or skip it. With the six-place rule for breaking up doubles, we couldn’t find a spelling in the word list for any of the 25.
+
+Then I let the program replace the second rune of a double with anything it liked. We got seven spellings for four words. My favourite was PALEOBIOLOGY.
+
+On [page 9](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/9.jpg), look for a word that starts with `ᚪᛋᛡᚦ` at the end of a line. For the key, take the last four letters of INTELLIGENCE and keep going into IS HOLY FOR.
+
+![PALEOBIOLOGY takes one spare and five changes. At position 7 the rule gives 5 and the page has 15.](/images/cicada-3301/paleobiology.svg)
+
+Count EO as one rune and subtract the key from the guess, wrapping at 29. P minus E gives 13 minus 18, or 24. We put in a spare at 3 and pass over the C in the key. Then we get four 2s in a row.
+
+Look at the last of those 2s. We just printed a 2, so we can change this one. The six-place rule looks back to the 24 at the start. Subtract twice 24 from 24 and wrap around. You get 5. We need 15. We also have to break the rule at 9 and 12.
+
+Even if we allow all five changes, every key we found for PALEOBIOLOGY fails on the very next word.
+
+The longest run started with DISRELATION on [page 22](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/22.jpg). We could find spellings for seven more words before the key failed. One way to read the eight was `DISRELATION WI LING GET TOETOE TLR CHIA WU`. The word list accepts TLR.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1688,3 +1708,17 @@ rustc --edition 2021 -O --crate-name repair_sites two-pairs.txt -o two-pairs
 ```
 
 The checker tries keeping each word intact and removing one rune at every allowed position. For each possible last rune it keeps the lowest count of doubles so far, breaking ties in favour of fewer removals. That last rune is all the next word needs to know. It starts fresh at each section. It also runs the test with a fresh start at each word, which leaves two doubles. The program compares its answers with a direct count for every string of up to eight runes drawn from a two-rune alphabet, every way of placing spaces and all four versions of the rules.
+
+For [the circular key with spare runes](/downloads/cicada-3301/circular-spares.txt), use the same `liber_primus_master.txt` and `words_alpha.txt` as above.
+
+```sh
+rustc --edition 2021 -O --crate-name filler_long circular-spares.txt -o circular-spares
+./circular-spares
+./circular-spares free
+```
+
+The program decodes the 2,977 known runes. Try each solved section alone and all nine together. Use the rune numbers, the corresponding primes, or the rune numbers with C changed to F. Read in either direction, adding or subtracting the key. That gives 120 streams and 71,448 places to start, counting duplicates. We also try both signs for the message and add any constant from 0 to 28. That’s 4,143,984 settings per word before choosing a spare.
+
+A spare can go anywhere in a word of at least two original runes. It can’t equal the previous printed rune. It can advance the key or leave it alone. When a message rune would repeat the last printed rune, we can let it through or change it. The first run uses the six-place rule when the earlier rune is in the same printed word and the proposed replacement would break the double. Otherwise any different rune will do. The second run allows any different rune every time. Both runs check 156 examples with known answers.
+
+Look for `h2 tick true start 3178` in the second run. The positions in the log start at zero, so h2 puts the spare in the third slot. The 42 matches include duplicates. For each one, `next` counts how many more words we could get with the same key, signs and constant. Each new word gets its own choice of spare. We accept any single rune as a word. The search allows several rune spellings per entry and adds the spellings in the solved text. An omitted word or a different spelling could change the result.
