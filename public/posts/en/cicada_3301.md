@@ -1212,6 +1212,26 @@ We tried every five-word match. Of 53,101,916 combinations, 25,317 got through t
 
 Change the dictionary and those results could change. The lone B follows from the six-word guess and the cipher rules alone. We still haven’t deciphered a new page.
 
+## December 15, 2026, three letters at a time
+
+What if the professor has nothing to do with it?
+
+We dropped the six words and let each one-rune word stand for any letter the cipher allows. The last 43 words of pages 3–7 give us 180 runes without a single printed F. That means we can count straight through the primes, one per rune, with no pauses.
+
+I wanted to see how little we could ask of the dictionary. Take two positions in a word. Can we find a spelling of the right length with those two letters in those two places? Do that for every pair. Each pair can use a different spelling.
+
+There are 405 pairs to check. Here’s what happened at word 226, counting from one at the start of page 3.
+
+![CSC, CUG and MSG supply all three pairs of CSG. No spelling in the list supplies the three letters together.](/images/cicada-3301/three-pairs.svg)
+
+We got CSG with a table that passes all 405 checks. The C and the S can come from CSC. Keep the C and borrow the G from CUG. MSG gives us the last two letters. The list has no CSG.
+
+We tried 363,496 combinations of starting point and multiplier. **313,042 passed the pair test.** Then we asked about every group of three positions in each word, still letting each group use a different spelling. Two-rune words still had to pass the pair test.
+
+**None passed.** We didn’t have to ask for a single complete word longer than three runes.
+
+So even if we throw out the professor’s story, this prime table can’t give us 43 words that all fit the list. A missing spelling could change that result. We don’t know how many exceptions it would take across the full range of starting points and multipliers.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1528,3 +1548,13 @@ rustc --edition 2021 -O --crate-name word_mask word-mask.txt -o word-mask
 The six counts on the last line give the pairs with matching lengths, the pairs still possible after checking Fs, the number of combinations tried, the ones that agree on all the shifts in the guess, the ones that can reach both ends of the section, and the ones that pass the last test. A combination counts the two word positions, the multiplier and the prime index at the guess. Different starts for the section can lead to the same combination.
 
 For six words the last test requires A or I. For five we require A or I from the start and finish by checking words of two to twelve runes within five words on either side. Each trial fixes the shifts at the guess and at the word under test. An unassigned slot can take a different value each time we use it. A failure with that much freedom rules out every fixed table for that guess.
+
+For the [pair and triple checker](/downloads/cicada-3301/position-check.txt), use `p3-7.txt` and `words_alpha.txt` from the previous test. The 965 earlier runes contain 26 printed Fs. That puts the first prime index for the last 43 words anywhere from 939 through 13,920, inclusive. Multiply those 12,982 possibilities by 28. The program counts a combination once if it finds any table that works.
+
+```sh
+rustc --edition 2021 -O --crate-name position_check position-check.txt -o position-check
+./position-check pairs 12956 p3-7.txt words_alpha.txt
+./position-check triples 12956 p3-7.txt words_alpha.txt
+```
+
+The pair run prints the first example. It starts at index 939 with multiplier 1. The offsets in that line are added to the printed values to read the letters. The checker looks up all 405 pairs again directly in the list of rune spellings. Both runs also check 28 passages made to fit the same word lengths.

@@ -1,0 +1,456 @@
+// rustc --edition 2021 -O --crate-name position_check position-check.txt -o position-check
+// ./position-check triples 12956 p3-7.txt words_alpha.txt
+// ./position-check pairs 12956 p3-7.txt words_alpha.txt
+// "exact" also requires the whole spelling, except at one-rune words.
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const LETTERS: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type Row = Vec<usize>;
+fn word(s: &str) -> Row {
+    s.chars()
+        .map(|c| ABC.chars().position(|z| z == c).unwrap())
+        .collect()
+}
+fn read(file: &str) -> Vec<Row> {
+    fs::read_to_string(file)
+        .unwrap()
+        .replace(|x: char| x.is_whitespace() || x == '\'', "")
+        .split(|x: char| !ABC.contains(x))
+        .filter(|w| !w.is_empty())
+        .map(word)
+        .collect()
+}
+fn stream() -> Row {
+    let mut ps = vec![2];
+    for i in (3..).step_by(2) {
+        if !ps.iter().take_while(|&&x| x * x <= i).any(|&x| i % x == 0) {
+            ps.push(i)
+        }
+        if ps.len() == 17000 {
+            break;
+        }
+    }
+    ps.into_iter().map(|x| x % 29).collect()
+}
+// Pack up to 12 runes in 60 bits. Bit 60-63 are not used.
+type Lex = Vec<Vec<u64>>;
+const MAX: usize = 12;
+fn insert(w: &[usize], d: &mut Lex) {
+    if (2..=MAX).contains(&w.len()) {
+        d[w.len()].push(w.iter().rev().fold(0u64, |z, &x| z * 32 + x as u64));
+    }
+}
+fn convert(bytes: &[u8], run: &mut Row, d: &mut Lex) {
+    if bytes.is_empty() {
+        insert(run, d);
+        return;
+    }
+    if run.len() == MAX {
+        return;
+    }
+    for (n, token) in LETTERS.iter().enumerate() {
+        if bytes.starts_with(token.as_bytes()) {
+            run.push(n);
+            convert(&bytes[token.len()..], run, d);
+            run.pop();
+        }
+    }
+    for (chunk, q) in [
+        ("Q", 5),
+        ("K", 5),
+        ("V", 1),
+        ("Z", 15),
+        ("NG", 21),
+        ("IO", 27),
+        ("WH", 7),
+        ("PH", 0),
+        ("SH", 15),
+        ("CK", 5),
+        ("CH", 5),
+    ] {
+        if bytes.starts_with(chunk.as_bytes()) {
+            run.push(q);
+            convert(&bytes[chunk.len()..], run, d);
+            run.pop();
+        }
+    }
+    if bytes.starts_with(b"QU") && run.len() + 2 <= MAX {
+        run.extend([5, 7]);
+        convert(&bytes[2..], run, d);
+        run.truncate(run.len() - 2)
+    }
+}
+fn dict(paths: &[String]) -> Lex {
+    let mut d = vec![vec![]; MAX + 1];
+    d[1] = vec![10, 24];
+    for path in paths {
+        if path.ends_with(".lex") {
+            let packed = fs::read(path).unwrap();
+            let mut i = 0;
+            while i < packed.len() {
+                let n = packed[i] as usize;
+                i += 1;
+                let vals: Row = packed[i..i + n].iter().map(|&x| x as usize).collect();
+                insert(&vals, &mut d);
+                i += n
+            }
+        } else if path.ends_with("solved.runes") {
+            for line in fs::read_to_string(path).unwrap().lines() {
+                insert(&word(line), &mut d)
+            }
+        } else {
+            let text = fs::read_to_string(path).unwrap().to_ascii_uppercase();
+            for w in text
+                .split(|x: char| !x.is_ascii_uppercase())
+                .filter(|w| w.len() >= 2 && w.len() <= 36)
+            {
+                convert(w.as_bytes(), &mut vec![], &mut d)
+            }
+        }
+        for entries in &mut d {
+            entries.sort_unstable();
+            entries.dedup()
+        }
+        println!(
+            "{} {:?}",
+            path.rsplit('/').next().unwrap(),
+            d.iter().map(Vec::len).collect::<Vec<_>>()
+        )
+    }
+    d
+}
+// Independently propagate possible values for the fixed shift at each
+// remainder. A pair or triple of positions must occur in the same word.
+// We never select a crib. Plain F is impossible in this F-free segment.
+type Masks = [u32; 29];
+const ANY: u32 = (1 << 29) - 1;
+struct Book {
+    single: Vec<u32>,
+    pair: Vec<u32>,
+    three: Vec<u32>,
+}
+impl Book {
+    fn new(n: usize, lex: &[u64]) -> Self {
+        let mut z = Self {
+            single: vec![0; n],
+            pair: vec![0; n * n * 29],
+            three: vec![0; n * n * n * 841],
+        };
+        for &val in lex {
+            let mut word = [0; 12];
+            for i in 0..n {
+                word[i] = ((val >> (5 * i)) & 31) as usize;
+            }
+            if word[..n].contains(&0) {
+                continue;
+            }
+            for i in 0..n {
+                let a = word[i];
+                z.single[i] |= 1 << a;
+                for j in 0..n {
+                    if i == j {
+                        continue;
+                    }
+                    let b = word[j];
+                    z.pair[(i * 29 + a) * n + j] |= 1 << b;
+                    if i < j {
+                        let idx = ((i * 29 + a) * n * 29 + j * 29 + b) * n;
+                        for k in 0..n {
+                            if k != i && k != j {
+                                z.three[idx + k] |= 1 << word[k];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if n == 1 {
+            z.single[0] = ANY - 1;
+        }
+        z
+    }
+}
+#[derive(Clone, Copy)]
+struct Site {
+    start: usize,
+    n: usize,
+    pos: usize,
+}
+struct Task<'a> {
+    c: &'a [usize],
+    slots: &'a [usize],
+    at: &'a [Site],
+    by: &'a [Vec<usize>; 29],
+    book: &'a [Book],
+    d: &'a Lex,
+    exact: bool,
+}
+// P = inv(m) * C - key. The bits in a domain represent -key.
+fn choices(y: u32, c: usize) -> u32 {
+    ((y << (29 - c)) | (y >> c)) & ANY
+}
+impl Task<'_> {
+    fn add(&self, r: usize, val: usize, left: u32, dom: &mut Masks) -> bool {
+        dom[r] = 1 << val;
+        for &p in &self.by[r] {
+            let Site { start, n, pos: i } = self.at[p];
+            if n == 1 {
+                continue;
+            }
+            let a = (self.c[p] + val) % 29;
+            let data = &self.book[n];
+            let mut live = 0;
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                let q = start + j;
+                let s = self.slots[q];
+                let mask = data.pair[(i * 29 + a) * n + j];
+                dom[s] &= choices(mask, self.c[q]);
+                if dom[s] == 0 {
+                    return false;
+                }
+                if left >> s & 1 != 0 {
+                    live += 1;
+                    continue;
+                }
+                if data.three.is_empty() {
+                    continue;
+                }
+                let b = (self.c[q] + dom[s].trailing_zeros() as usize) % 29;
+                let base = if i < j {
+                    ((i * 29 + a) * n * 29 + j * 29 + b) * n
+                } else {
+                    ((j * 29 + b) * n * 29 + i * 29 + a) * n
+                };
+                for k in 0..n {
+                    if k == i || k == j {
+                        continue;
+                    }
+                    let e = start + k;
+                    let u = self.slots[e];
+                    dom[u] &= choices(data.three[base + k], self.c[e]);
+                    if dom[u] == 0 {
+                        return false;
+                    }
+                }
+            }
+            if self.exact && live == 0 && n >= 4 {
+                let mut code = 0u64;
+                for t in (start..start + n).rev() {
+                    let y = (self.c[t] + dom[self.slots[t]].trailing_zeros() as usize) % 29;
+                    code = code * 32 + y as u64;
+                }
+                if self.d[n].binary_search(&code).is_err() {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    fn solve(&self, left: u32, d: Masks, seen: &mut u64, key: &mut Masks) -> bool {
+        *seen += 1;
+        if left == 0 {
+            *key = d.map(|x| x.trailing_zeros());
+            return true;
+        }
+        let mut r = 0;
+        let mut best = usize::MAX;
+        let mut q = left;
+        while q != 0 {
+            let i = q.trailing_zeros() as usize;
+            q &= q - 1;
+            let v = 128 * d[i].count_ones() as usize + 128 - self.by[i].len();
+            if v < best {
+                r = i;
+                best = v;
+            }
+        }
+        let mut t = d[r];
+        let after = left ^ (1 << r);
+        while t != 0 {
+            let v = t.trailing_zeros() as usize;
+            t &= t - 1;
+            let mut f = d;
+            if self.add(r, v, after, &mut f) && self.solve(after, f, seen, key) {
+                return true;
+            }
+        }
+        false
+    }
+    fn find(&self, seen: &mut u64, key: &mut Masks) -> bool {
+        let mut init = [ANY; 29];
+        let mut live = 0;
+        for (i, site) in self.at.iter().enumerate() {
+            let slot = self.slots[i];
+            live |= 1 << slot;
+            init[slot] &= choices(self.book[site.n].single[site.pos], self.c[i]);
+            if init[slot] == 0 {
+                return false;
+            }
+        }
+        self.solve(live, init, seen, key)
+    }
+}
+fn main() {
+    let arg = std::env::args().collect::<Vec<_>>();
+    assert!(matches!(arg[1].as_str(), "exact" | "pairs" | "triples"));
+    let exact = arg[1] == "exact";
+    let pairs = arg[1] == "pairs";
+    let limit: usize = arg[2].parse().unwrap();
+    let all = read(&arg[3]);
+    let d = dict(&arg[4..]);
+    let prime = stream();
+    assert_eq!(
+        (all.len(), all.iter().map(Row::len).sum::<usize>()),
+        (255, 1145)
+    );
+    assert_eq!(all[..212].iter().flatten().filter(|&&x| x == 0).count(), 26);
+    let w = &all[212..];
+    let mut b = (0..=12).map(|n| Book::new(n, &d[n])).collect::<Vec<_>>();
+    if pairs {
+        for book in &mut b {
+            book.three.clear()
+        }
+    }
+    let mut at = vec![];
+    for word in w {
+        let start = at.len();
+        for pos in 0..word.len() {
+            at.push(Site {
+                start,
+                n: word.len(),
+                pos,
+            })
+        }
+    }
+    let cy = w.iter().flatten().copied().collect::<Row>();
+    assert_eq!(cy.len(), 180);
+    assert!(!cy.contains(&0));
+    let inv = |m: usize| (1..=28usize).find(|&i| m * i % 29 == 1).unwrap();
+    let texts = (1..=28)
+        .map(|m| cy.iter().map(|x| x * inv(m) % 29).collect::<Row>())
+        .collect::<Vec<_>>();
+    let mut by: [Vec<usize>; 29] = std::array::from_fn(|_| Vec::new());
+    let (mut tries, mut fit, mut visits) = (0u64, 0, 0);
+    assert!((2..=12956).contains(&limit));
+    for h in 939..965 + limit {
+        let slots = &prime[h..h + 180];
+        for v in &mut by {
+            v.clear()
+        }
+        for (idx, &s) in slots.iter().enumerate() {
+            by[s].push(idx)
+        }
+        if h < 939 + 28 {
+            let m = h - 938;
+            let key = std::array::from_fn::<usize, 29, _>(|j| (m + j * j + 7) % 29);
+            let mut plant = vec![];
+            for row in w {
+                let n = row.len();
+                let index = plant.len();
+                let dict = &d[n];
+                let z = (m * 723 + index * 17) % dict.len();
+                let v = dict[z..]
+                    .iter()
+                    .chain(&dict[..z])
+                    .find(|&&v| {
+                        (0..n).all(|i| {
+                            let r = ((v >> (5 * i)) & 31) as usize;
+                            r != 0 && (m * r + key[slots[index + i]]) % 29 != 0
+                        })
+                    })
+                    .unwrap();
+                for i in 0..n {
+                    plant.push(
+                        ((m * ((v >> (5 * i)) & 31) as usize + key[slots[index + i]]) % 29)
+                            * inv(m)
+                            % 29,
+                    );
+                }
+            }
+            let task = Task {
+                c: &plant,
+                slots,
+                at: &at,
+                by: &by,
+                book: &b,
+                d: &d,
+                exact,
+            };
+            assert!(task.find(&mut 0, &mut [0; 29]));
+            if m == 28 {
+                println!("28 controls accepted")
+            }
+        }
+        for (m, c) in texts.iter().enumerate() {
+            tries += 1;
+            let task = Task {
+                c,
+                slots,
+                at: &at,
+                by: &by,
+                book: &b,
+                d: &d,
+                exact,
+            };
+            let mut answer = [0; 29];
+            if task.find(&mut visits, &mut answer) {
+                fit += 1;
+                if fit == 1 {
+                    // Verify all pairs by enumerating spellings again, without the projection tables.
+                    println!("viable h={h} m={} offsets={answer:?}", m + 1);
+                    let mut pos = 0;
+                    let mut count = 0;
+                    let mut fail = false;
+                    for (word, row) in w.iter().enumerate() {
+                        let n = row.len();
+                        let given = (0..n)
+                            .map(|i| (c[pos + i] + answer[slots[pos + i]] as usize) % 29)
+                            .collect::<Row>();
+                        assert!(!given.contains(&0));
+                        let matches = |indices: &[usize]| {
+                            d[n].iter()
+                                .find(|&&v| {
+                                    (0..n).all(|i| (v >> (5 * i)) & 31 != 0)
+                                        && indices
+                                            .iter()
+                                            .all(|&i| ((v >> (5 * i)) & 31) as usize == given[i])
+                                })
+                                .map(|&v| {
+                                    (0..n)
+                                        .map(|i| LETTERS[((v >> (5 * i)) & 31) as usize])
+                                        .collect::<String>()
+                                })
+                        };
+                        for i in 0..n {
+                            for j in i + 1..n {
+                                assert!(matches(&[i, j]).is_some());
+                                count += 1;
+                            }
+                        }
+                        if n == 3 && !fail && matches(&[0, 1, 2]).is_none() {
+                            fail = true;
+                            let glyphs = given.iter().map(|&x| LETTERS[x]).collect::<Vec<_>>();
+                            println!(
+                                "word={} letters={glyphs:?} pair examples={:?} triple absent",
+                                word + 213,
+                                [matches(&[0, 1]), matches(&[0, 2]), matches(&[1, 2])]
+                            );
+                        }
+                        pos += n;
+                    }
+                    println!("checked {count} pairs by direct lookup")
+                }
+            }
+        }
+        if h % 1000 == 0 {
+            println!("h={h} trials={tries} fits={fit} visits={visits}")
+        }
+    }
+    println!("pairs={pairs} exact={exact} trials={tries} fits={fit} visits={visits}");
+}
