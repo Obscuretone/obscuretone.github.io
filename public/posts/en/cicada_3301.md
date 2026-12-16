@@ -1460,6 +1460,22 @@ I did get the dictionary back out. If the dial key repeats every 81 places in se
 
 I can reproduce the row of numbers. I still don’t have a key.
 
+### How many words could the dictionary have missed?
+
+One bad pair is easy to explain. Maybe one of the words is a name. We’ve already seen BELEIUE on a solved page. How often would that have to happen?
+
+I went back to section 11, pages 15 through 22. I kept the 78 words with at least seven runes and no identical neighbours. I let each word have its own extra shift and ignored what the key said about its first letter.
+
+Take one of the settings that did best at 81 places. Words 36 and 74 can’t both work. Say I blame the dictionary for word 36. That leaves 74 and 210, and they can’t both work either.
+
+![Only one word at most can fit in each group of three. That leaves at least four words unexplained.](/images/cicada-3301/six-words.svg)
+
+Whichever word I keep, I have to let the other two go. The same thing happens with 360, 408 and 423. That’s four exceptions already.
+
+We did the count across all 78 words, including groups where every pair works but the whole group fails. We tried 348 settings for each period. **Both the 81-place and the 72-place versions need at least 13 exceptions.** Adding the two word lists that came with my Mac brought those limits down to 11 and 12 respectively.
+
+For comparison, the original list missed just one of the 106 words of seven runes or more on the pages we can read. The two samples could have different vocabularies. I’d need a good reason to expect that many unfamiliar words here before I’d bet on either key.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1944,3 +1960,20 @@ Let b be the fraction of all pairs of triples with equal results within that sec
 For each divisor d, count how many of the sixteen winners are divisible by d. Rank that count by the upper tail of a binomial distribution with 16 tries and probability 1/d. The shuffles tell us how often a score that good turns up anywhere in the search. The binomial calculation is just a way to order the scores.
 
 Shuffle within sections. Keep the same zero positions within each word, including the move into the word. Score every divisor again after each shuffle. In a second run, also keep each word in its original quarter of the section by word count. That gave 17 of 4,096 at the original limit and 47 of 4,096 across all three.
+
+For [the count of missing words](/downloads/cicada-3301/slot-cover.txt), use the same [transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) and [word list](https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt). Save them as `liber_primus_master.txt` and `words_alpha.txt`. The program counts missing long words on the solved pages before it adds all the solved spellings to the list.
+
+```sh
+rustc --edition 2021 -O --crate-name slot_cover slot-cover.txt -o slot-cover
+./slot-cover
+```
+
+Count every rune starting at the first word after the short caption on page 15. Use the difference test at 81 places and the ratio test at 72. For each nonzero move d the code is d − 1 in the first test and the exponent of 2 that gives d modulo 29 in the second.
+
+Reserve one of 29 runes for a zero move. Number the others 0 through 27 in their usual order. Multiply that number by any of the twelve numbers from 1 to 27 coprime to 28. Add a shift for the key position and another for the word, all modulo 28. The result has to equal the move code. The diagram reserves TH and uses 11.
+
+Look for groups of words that use the same six to eleven consecutive positions of the key. Subtracting one word’s codes from another’s cancels the key. Subtracting the first of those differences from each of the others cancels the word shifts. Check whether any choice of spellings gives the required differences for the whole group.
+
+Each failed group needs at least one exception. The program finds the fewest words that touch all the failed groups, counting each word once. The remaining words might still disagree elsewhere, so the count gives a lower bound. The program also checks six examples made with known keys. A second Rust program checked every failed group against another transcription and repeated the count.
+
+Add `proof` to print the failed groups as bit masks. Bit zero represents the first of the 78 words in reading order. To include the extra lists, run `./slot-cover extra` on a Mac with `/usr/share/dict/web2` and `/usr/share/dict/web2a`. Their SHA-256 hashes here were `be41ad97963bf8dabedd5871d5d691596175269d540956b0f9965a885c2bbab9` and `9313e251fee3e56204db2b284346d61c3a80ce613d7a077c5674f15f9cb33ab3`.

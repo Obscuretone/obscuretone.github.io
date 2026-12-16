@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 514" width="1110" height="514" role="img" aria-labelledby="title desc">
+<title id="title">Why six words need at least four exceptions</title>
+<desc id="desc">At period 81 with TH set aside and multiplier 11, no pair in either triangle can share the key. Words 36, 74, 210 share 11, 8 and 8 slots in pairs. Words 360, 408, 423 share 8, 9 and 9. At most one word in each triangle can stay.</desc>
+<rect width="1110" height="514" fill="#faf7f0"/>
+<g font-family="Arial,sans-serif" fill="#163b43">
+<text x="38" y="52" font-size="37" font-weight="bold">Why six words need at least four exceptions</text>
+<text x="40" y="94" font-size="24">Each line joins two words that can’t both fit. Its number counts the key positions they share.</text>
+<g text-anchor="middle">
+<g transform="translate(292 0)">
+<path d="M0 173 L-143 333 H143 Z" fill="none" stroke="#9c4a32" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="0" cy="173" r="42" fill="#145963"/><text x="0" y="183" font-size="30" font-weight="bold" fill="white">36</text>
+<circle cx="-143" cy="333" r="42" fill="#145963"/><text x="-143" y="343" font-size="30" font-weight="bold" fill="white">74</text>
+<circle cx="143" cy="333" r="42" fill="#145963"/><text x="143" y="343" font-size="30" font-weight="bold" fill="white">210</text>
+<rect x="-103" y="231" width="50" height="42" rx="8" fill="#f4e1d6"/><text x="-78" y="261" font-size="26" font-weight="bold" fill="#813a24">11</text>
+<rect x="-25" y="312" width="50" height="42" rx="8" fill="#f4e1d6"/><text x="0" y="342" font-size="26" font-weight="bold" fill="#813a24">8</text>
+<rect x="53" y="231" width="50" height="42" rx="8" fill="#f4e1d6"/><text x="78" y="261" font-size="26" font-weight="bold" fill="#813a24">8</text>
+</g>
+<g transform="translate(817 0)">
+<path d="M0 173 L-143 333 H143 Z" fill="none" stroke="#9c4a32" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="0" cy="173" r="42" fill="#145963"/><text x="0" y="183" font-size="30" font-weight="bold" fill="white">360</text>
+<circle cx="-143" cy="333" r="42" fill="#145963"/><text x="-143" y="343" font-size="30" font-weight="bold" fill="white">408</text>
+<circle cx="143" cy="333" r="42" fill="#145963"/><text x="143" y="343" font-size="30" font-weight="bold" fill="white">423</text>
+<rect x="-103" y="231" width="50" height="42" rx="8" fill="#f4e1d6"/><text x="-78" y="261" font-size="26" font-weight="bold" fill="#813a24">8</text>
+<rect x="-25" y="312" width="50" height="42" rx="8" fill="#f4e1d6"/><text x="0" y="342" font-size="26" font-weight="bold" fill="#813a24">9</text>
+<rect x="53" y="231" width="50" height="42" rx="8" fill="#f4e1d6"/><text x="78" y="261" font-size="26" font-weight="bold" fill="#813a24">9</text>
+</g>
+<path d="M554 144V376" stroke="#cad6cd" stroke-width="2"/>
+<text x="555" y="428" font-size="28" font-weight="bold">At most one word in each triangle can fit the key.</text>
+<text x="555" y="476" font-size="22">Section 11 · 81 positions · TH set aside · multiplier 11 · original word list</text>
+</g>
+</g>
+</svg>
