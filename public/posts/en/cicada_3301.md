@@ -1232,6 +1232,16 @@ We tried 363,496 combinations of starting point and multiplier. **313,042 passed
 
 So even if we throw out the professor’s story, this prime table can’t give us 43 words that all fit the list. A missing spelling could change that result. We don’t know how many exceptions it would take across the full range of starting points and multipliers.
 
+### Could one missing word explain it?
+
+We let the dictionary miss any one word. We still counted its runes when we stepped through the primes. The one-rune word was already free, so that left 42 places to try.
+
+We divided the 42 words into 14 groups and let the program ignore a whole group at once. If it still couldn’t find a table, putting back all but one of the words in that group couldn’t help.
+
+Every group failed at every setting. That covers all 15,266,832 ways to choose a word, a multiplier and a starting point.
+
+So we’d need exceptions in at least two places for this cipher to work. Those could be two appearances of the same word. We haven’t shown that two would be enough.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1558,3 +1568,12 @@ rustc --edition 2021 -O --crate-name position_check position-check.txt -o positi
 ```
 
 The pair run prints the first example. It starts at index 939 with multiplier 1. The offsets in that line are added to the printed values to read the letters. The checker looks up all 405 pairs again directly in the list of rune spellings. Both runs also check 28 passages made to fit the same word lengths.
+
+The [missing word checker](/downloads/cicada-3301/one-skip.txt) uses the same two files. It first makes 42 passages, each with a spelling missing from the list in a different place. All 42 pass when we skip that word. They also pass when we skip its whole group. None pass with the full spelling check in place everywhere.
+
+```sh
+rustc --edition 2021 -O --crate-name one_skip one-skip.txt -o one-skip
+./one-skip p3-7.txt words_alpha.txt
+```
+
+On the actual runes, `refined=0` means none of the groups needed to be split up to test the words individually.
