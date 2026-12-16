@@ -1,0 +1,740 @@
+//! Five shifts, a spare and an alphabet change. Rust 2021, standard library.
+//! Inputs: liber_primus_master.txt, words_alpha.txt. No network or random input.
+//! Public section numbers count from zero. Word numbers printed here start at 1.
+//! For each word choose its own multiplier a != 0 and five shifts. Use
+//! y = a * p[j] + shift[j % 5] before its optional single spare, and
+//! y = A * (a * p[j] + shift[j % 5]) + B after it, all modulo 29.
+//! A is nonzero. A and B must work for all tested words. A spare is
+//! unconstrained and consumes no key position. Whenever the calculated
+//! symbol equals the preceding printed rune, allow ANY output instead.
+//! If a calculated symbol differs from the preceding rune it must print as is.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn dictionary() -> Vec<Vec<W>> {
+    fn expand(s: &str, w: &mut W, d: &mut [Vec<W>]) {
+        if s.is_empty() {
+            if w.len() >= 10 {
+                d[w.len()].push(w.clone())
+            }
+            return;
+        }
+        if w.len() == MAX {
+            return;
+        }
+        for n in 1..=3.min(s.len()) {
+            let q = match &s[..n] {
+                "K" | "Q" | "CK" | "CH" => 5,
+                "V" => 1,
+                "Z" | "SH" => 15,
+                "PH" => 0,
+                "WH" => 7,
+                "NG" => 21,
+                "IO" => 27,
+                "QU" => {
+                    if w.len() + 2 <= MAX {
+                        w.extend([5, 7]);
+                        expand(&s[n..], w, d);
+                        w.pop();
+                        w.pop();
+                    }
+                    continue;
+                }
+                v => {
+                    let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                        continue;
+                    };
+                    i as u8
+                }
+            };
+            w.push(q);
+            expand(&s[n..], w, d);
+            w.pop();
+        }
+    }
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for row in raw.lines() {
+        if !row.is_empty() && row.len() <= 42 {
+            expand(&row.to_ascii_uppercase(), &mut vec![], &mut d)
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    assert_eq!(
+        d[10..].iter().map(Vec::len).collect::<Vec<_>>(),
+        [76160, 62784, 48500, 35172, 23912]
+    );
+    d[1] = (0..29).map(|x| vec![x]).collect();
+    d
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn words(all: &[Words]) -> Words {
+    let decoded = decode(all);
+    SOLVED
+        .into_iter()
+        .flat_map(|s| decoded[s].iter().cloned())
+        .collect()
+}
+
+fn dictionary_plus(s: &[Words]) -> Vec<Words> {
+    let mut d = dictionary();
+    for p in words(s) {
+        if (12..=14).contains(&p.len()) {
+            d[p.len()].push(p);
+        }
+    }
+    for list in &mut d {
+        list.sort_unstable();
+        list.dedup()
+    }
+    println!(
+        "Spelling counts for 12, 13 and 14 runes {:?}",
+        d[12..].iter().map(Vec::len).collect::<Vec<_>>()
+    );
+    d
+}
+// Pick the affine rule on seven sections. Score on the eighth, using
+// positions 7 onward in both tests. Break ties by smaller (A, B).
+fn held(s: &[Words]) {
+    let sections = [7, 8, 9, 11, 12, 13, 14, 15];
+    for gap in [5, 6] {
+        let mut counts = [[0usize; 841]; 8];
+        let mut total = [0usize; 841];
+        let mut pairs = 0;
+        for (r, &sec) in sections.iter().enumerate() {
+            for w in &s[sec] {
+                for j in 6..w.len() {
+                    pairs += 1;
+                    for a in 1..29 {
+                        let b = (w[j] as usize + 841 - a * w[j - gap] as usize) % 29;
+                        let id = a * 29 + b;
+                        counts[r][id] += 1;
+                        total[id] += 1;
+                    }
+                }
+            }
+        }
+        let candidate = if gap == 5 { 29 } else { 27 * 29 + 24 };
+        let mut exclusive = 0;
+        let mut top = 0;
+        let mut selected = 0;
+        let mut hits = 0;
+        for (r, &sec) in sections.iter().enumerate() {
+            let train = |k: usize| total[k] - counts[r][k];
+            let mut best = 29;
+            for k in 29..841 {
+                if train(k) > train(best) {
+                    best = k;
+                }
+            }
+            let ties = (29..841).filter(|&k| train(k) == train(best)).count();
+            let yes = train(candidate) == train(best);
+            top += usize::from(yes);
+            exclusive += usize::from(yes && ties == 1);
+            selected += usize::from(candidate == best);
+            hits += counts[r][best];
+            println!(
+                "distance {gap}, held S{sec}: {}x+{} ties {ties}, {} held hits",
+                best / 29,
+                best % 29,
+                counts[r][best]
+            );
+        }
+        println!("distance {gap}, {pairs} eligible, fixed rule {}, first or tied {top}, sole winner {exclusive}, selected {selected}, retrained hits {hits}",total[candidate]);
+        assert_eq!(
+            (pairs, total[candidate], top, exclusive, selected, hits),
+            if gap == 5 {
+                (1290, 68, 4, 3, 4, 47)
+            } else {
+                (1290, 80, 8, 8, 8, 80)
+            }
+        );
+    }
+}
+
+// Bucket by four exact, unnormalized differences. Include every
+// possible multiplier for each plaintext entry. The first four columns
+// are disjoint, so we can test the remainder by set intersection.
+const M: usize = 29 * 29 * 29 * 29;
+const NONE: u32 = u32::MAX;
+struct Index {
+    head: Vec<u32>,
+    next: Vec<u32>,
+}
+fn sub(x: u8, y: u8) -> u8 {
+    (x + 29 - y) % 29
+}
+fn mul(a: u8, b: u8) -> u8 {
+    ((a as u16 * b as u16) % 29) as u8
+}
+fn index(words: &Words) -> Index {
+    let mut head = vec![NONE; M];
+    let mut next = Vec::with_capacity(words.len() * 28);
+    for p in words {
+        for a in 1..29 {
+            let mut key = 0;
+            for j in 0..4 {
+                key = 29 * key + mul(a, sub(p[j + 5], p[j])) as usize
+            }
+            next.push(head[key]);
+            head[key] = (next.len() - 1) as u32;
+        }
+    }
+    Index { head, next }
+}
+#[derive(Clone, Copy)]
+struct Fit {
+    price: u8,
+    spare: usize,
+    word: usize,
+    mult: u8,
+    shifts: [u8; 5],
+}
+const MISS: Fit = Fit {
+    price: 255,
+    spare: 99,
+    word: 0,
+    mult: 0,
+    shifts: [0; 5],
+};
+// For each slot, the first retained position provides at most two
+// possible shifts. Test each against every position sharing that slot.
+// The cheapest choices are independent since the visible neighbours are fixed.
+fn check(p: &W, mult: u8, v: &[[u8; 2]; 14], h: usize) -> Fit {
+    let mut shifts = [0u8; 5];
+    let mut price = 0;
+    for j in [4, 0, 1, 2, 3] {
+        let mut best = 99;
+        for choice in 0..2 {
+            let z = sub(v[j][choice], mul(mult, p[j]));
+            let mut cost = 0;
+            for r in (j..p.len()).step_by(5) {
+                let value = (mul(mult, p[r]) + z) % 29;
+                if value != v[r][0] {
+                    if value != v[r][1] {
+                        cost = 99;
+                        break;
+                    }
+                    cost += 1;
+                }
+            }
+            if cost < best {
+                best = cost;
+                shifts[j] = z
+            }
+            if best == 0 {
+                break;
+            }
+        }
+        if best == 99 {
+            return MISS;
+        }
+        price += best;
+    }
+    Fit {
+        price,
+        spare: h,
+        word: 0,
+        mult,
+        shifts,
+    }
+}
+
+// Enumerate every possible shift vector for a match, even if a
+// cheaper solution exists. In a given slot its first rune gives
+// either one or two possible shifts.
+use std::collections::BTreeSet;
+type Shapes = BTreeSet<(usize, [u8; 5])>;
+fn shape(t: [u8; 5], mode: usize) -> [u8; 5] {
+    let mut best = [29; 5];
+    for j in 0..5 {
+        for dir in [1, 4] {
+            let mut u: [u8; 5] = std::array::from_fn(|k| sub(t[(j + k * dir) % 5], t[j]));
+            if mode == 2 {
+                u.sort_unstable();
+            }
+
+            if mode == 2 {
+                // All re-orderings and nonzero scale factors, translated so one
+                // of the entries is zero. Sorting removes any remaining order.
+                for a in 1..29 {
+                    let mut g = u.map(|x| mul(a, x));
+                    g.sort_unstable();
+                    best = best.min(g);
+                }
+                break;
+            }
+            let x = u.iter().copied().find(|&x| x > 0).unwrap_or(1);
+            let scale = if mode == 0 {
+                1
+            } else {
+                (1..29).find(|&a| mul(a, x) == 1).unwrap()
+            };
+            best = best.min(u.map(|x| mul(scale, x)));
+        }
+    }
+    best
+}
+fn collect_shapes(p: &W, a: u8, v: &[[u8; 2]; 14], id: usize, sets: &mut [Shapes; 3]) {
+    let mut vectors = vec![[0u8; 5]];
+    for j in 0..5 {
+        let mut old = std::mem::take(&mut vectors);
+        for k in 0..2 {
+            if k == 1 && v[j][0] == v[j][1] {
+                continue;
+            }
+            let b = sub(v[j][k], mul(a, p[j]));
+            if (j..p.len())
+                .step_by(5)
+                .all(|r| v[r].contains(&((mul(a, p[r]) + b) % 29)))
+            {
+                for t in &mut old {
+                    t[j] = b;
+                    vectors.push(*t);
+                }
+            }
+        }
+    }
+    assert!(!vectors.is_empty());
+    for t in vectors {
+        for mode in 0..3 {
+            sets[mode].insert((id, shape(t, mode)));
+        }
+    }
+}
+fn compare_shapes(s: &[Words], d: &[Words], idx: &[Index]) {
+    // Rotation or reversal plus translation, then also scaling, then
+    // arbitrary permutation in place of rotation or reversal.
+    let t = [1, 8, 23, 5, 8];
+    for a in 1..29 {
+        for b in 0..29 {
+            let u = t.map(|x| (mul(a, x) + b) % 29);
+            let mut rev = u;
+            rev.reverse();
+            for _ in 0..5 {
+                rev.rotate_left(1);
+                if a == 1 {
+                    assert_eq!(shape(rev, 0), shape(t, 0));
+                }
+                assert_eq!(shape(rev, 1), shape(t, 1));
+                let mut perm = rev;
+                perm.swap(0, 1);
+                assert_eq!(shape(perm, 2), shape(t, 2));
+            }
+        }
+    }
+    let maps: Vec<_> = (29..841).collect();
+    for (sec, list) in [(15, &[181, 592, 726][..]), (9, &[342, 219][..])] {
+        let mut current: [Shapes; 3] = Default::default();
+        for (i, &num) in list.iter().enumerate() {
+            let mut fresh: [Shapes; 3] = Default::default();
+            let w = &s[sec][num - 1];
+            let prev = *s[sec][num - 2].last().unwrap();
+            let hits = search(w, prev, d, idx, &maps, Some(&mut fresh));
+            let intact = hits.iter().filter(|f| f.price < 255).count();
+            let counts = fresh.each_ref().map(|set| set.len());
+            for k in 0..3 {
+                if i == 0 {
+                    current[k] = fresh[k].clone()
+                } else {
+                    current[k].retain(|p| fresh[k].contains(p));
+                }
+            }
+            let common = current.each_ref().map(|set| set.len());
+            let expected = if sec == 15 {
+                [[135, 134, 133], [0, 3, 5], [0; 3]][i]
+            } else {
+                [[116; 3], [0, 0, 3]][i]
+            };
+            assert_eq!(common, expected);
+            println!("S{sec} word {num}, {intact} maps, signatures {counts:?}, shared {common:?}");
+        }
+    }
+}
+
+fn solve(w: &W, prev: u8, d: &[Words], idx: &[Index], maps: &[usize]) -> Vec<Fit> {
+    search(w, prev, d, idx, maps, None)
+}
+fn search(
+    w: &W,
+    prev: u8,
+    d: &[Words],
+    idx: &[Index],
+    maps: &[usize],
+    mut shapes: Option<&mut [Shapes; 3]>,
+) -> Vec<Fit> {
+    let n = w.len();
+    assert!((13..=14).contains(&n));
+    let mut best = vec![MISS; 841];
+    for &id in maps {
+        let (alpha, beta) = ((id / 29) as u8, (id % 29) as u8);
+        // The label alpha,beta describes the FORWARD alphabet change.
+        let mut undo = [0u8; 29];
+        for j in 0..29 {
+            undo[((mul(j, alpha) + beta) % 29) as usize] = j;
+        }
+        for h in 0..=n {
+            let mut v = [[0u8; 2]; 14];
+            let len = n - usize::from(h < n);
+            let t = &idx[len - 12];
+            for j in 0..len {
+                let i = j + usize::from(j >= h);
+                let before = if i > 0 { w[i - 1] } else { prev };
+                let pair = [w[i], if before < 29 { before } else { w[i] }];
+                v[j] = if i < h {
+                    pair
+                } else {
+                    pair.map(|x| undo[x as usize])
+                };
+            }
+            // At most four possible differences per pair and four disjoint
+            // pairs. Generate the corresponding bucket indices, then test every
+            // candidate against all the columns, including the unused fifth one.
+            let mut keys = [0usize; 256];
+            let mut size = 1;
+            for j in 0..4 {
+                let mut seen = 0u32;
+                let mut count = 0;
+                for a in v[j + 5] {
+                    for b in v[j] {
+                        let val = sub(a, b);
+                        let flag = 1u32 << val;
+                        if seen & flag != 0 {
+                            continue;
+                        }
+                        seen |= flag;
+                        for x in 0..size {
+                            keys[count * size + x] = if count == 0 {
+                                keys[x] * 29 + val as usize
+                            } else {
+                                keys[x] / 29 * 29 + val as usize
+                            }
+                        }
+                        count += 1;
+                    }
+                }
+                size *= count;
+            }
+            for key in &keys[..size] {
+                let mut entry = t.head[*key];
+                while entry != NONE {
+                    let pi = (entry / 28) as usize;
+                    let a = (entry % 28 + 1) as u8;
+                    let mut fit = check(&d[len][pi], a, &v, h);
+                    if fit.price != 255 {
+                        if let Some(sets) = shapes.as_deref_mut() {
+                            collect_shapes(&d[len][pi], a, &v, id, sets)
+                        }
+                    }
+                    if fit.price < best[id].price {
+                        fit.word = pi;
+                        best[id] = fit;
+                    }
+                    entry = t.next[entry as usize];
+                }
+            }
+        }
+    }
+    best
+}
+fn confirm(w: &W, prev: u8, f: Fit, id: usize, d: &[Words]) -> String {
+    let p = &d[w.len() - usize::from(f.spare < w.len())][f.word];
+    let mut count = 0;
+    for (j, &x) in p.iter().enumerate() {
+        let i = j + usize::from(j >= f.spare);
+        let mut y = (mul(x, f.mult) + f.shifts[j % 5]) % 29;
+        if i > f.spare {
+            y = (mul(y, (id / 29) as u8) + (id % 29) as u8) % 29
+        }
+        if y != w[i] {
+            assert_eq!(y, if i == 0 { prev } else { w[i - 1] });
+            count += 1
+        }
+    }
+    assert_eq!(count, f.price);
+    p.iter().map(|&x| SPELL[x as usize]).collect::<String>()
+}
+fn run(s: &[Words], d: &[Words]) {
+    let idx: Vec<_> = d[12..].iter().map(index).collect();
+    let all: Vec<_> = (29..841).collect();
+    let mut sums = [0; 841];
+    let mut sets = vec![];
+    let mut longer = vec![];
+    for sec in 7..=15 {
+        for (i, w) in s[sec].iter().enumerate() {
+            if w.len() >= 13 {
+                longer.push((sec, i + 1));
+            }
+        }
+    }
+    longer.sort_by_key(|&(sec, num)| std::cmp::Reverse(s[sec][num - 1].len()));
+    assert_eq!(
+        longer,
+        [
+            (9, 342),
+            (12, 121),
+            (15, 181),
+            (9, 219),
+            (11, 36),
+            (15, 592),
+            (15, 726)
+        ]
+    );
+    for (sec, num) in longer {
+        let w = &s[sec][num - 1];
+        let prev = *s[sec][num - 2].last().unwrap();
+        let fits = solve(w, prev, d, &idx, &all);
+        let mut valid = 0;
+        for &id in &all {
+            if fits[id].price != 255 {
+                valid += 1;
+                confirm(w, prev, fits[id], id, d);
+            }
+            sums[id] += fits[id].price as usize;
+        }
+        let same: Vec<_> = all.iter().filter(|&&i| sums[i] < 255).copied().collect();
+        let cost = same.iter().map(|&i| sums[i]).min();
+        let special = fits[27 * 29 + 24].price != 255;
+        println!("S{sec} word {num} of length {}, fits {valid}, shared {}, min changes {cost:?}, 27x+24 fits {special}",w.len(),same.len());
+        assert_eq!(
+            (valid, same.len()),
+            [
+                (102, 102),
+                (139, 13),
+                (118, 2),
+                (812, 2),
+                (812, 2),
+                (812, 2),
+                (734, 0)
+            ][sets.len()]
+        );
+        if sets.len() == 2 {
+            assert_eq!(same, [25 * 29 + 17, 27 * 29 + 6]);
+            assert_eq!(cost, Some(18));
+        }
+        assert_eq!(special, sets.len() >= 3);
+        sets.push(fits);
+        if same.len() <= 2 {
+            for id in same {
+                let f = sets.last().unwrap()[id];
+                println!(
+                    "  {}x+{} {} repairs {} spare {} shifts {:?} multiplier {}",
+                    id / 29,
+                    id % 29,
+                    confirm(w, prev, f, id, d),
+                    f.price,
+                    f.spare,
+                    f.shifts,
+                    f.mult
+                )
+            }
+        }
+    }
+    for id in [25 * 29 + 17, 27 * 29 + 6] {
+        println!(
+            "Price across the three longest: {}",
+            sets[..3]
+                .iter()
+                .map(|f| f[id].price as usize)
+                .sum::<usize>()
+        );
+        for (r, (sec, num)) in [(9, 342), (12, 121), (15, 181)].into_iter().enumerate() {
+            let w = &s[sec][num - 1];
+            let prev = *s[sec][num - 2].last().unwrap();
+            let f = sets[r][id];
+            println!(
+                " {}x+{} S{sec} {num} {} with {} changes",
+                id / 29,
+                id % 29,
+                confirm(w, prev, f, id, d),
+                f.price
+            );
+        }
+    }
+    // Also let each section choose its own alphabet change.
+    for group in [&[0usize, 3][..], &[1usize][..], &[2usize, 5, 6][..]] {
+        let mut best = 1000;
+        let mut allowed = 0;
+        for &id in &all {
+            let n: usize = group.iter().map(|&r| sets[r][id].price as usize).sum();
+            best = best.min(n);
+            if n < 255 {
+                allowed += 1
+            }
+        }
+        assert_eq!(
+            allowed,
+            match group[0] {
+                0 => 102,
+                1 => 139,
+                2 => 104,
+                _ => unreachable!(),
+            }
+        );
+        println!("section-specific checks (zero-based word list indices {group:?}) fits {allowed} min {best}");
+    }
+    compare_shapes(s, d, &idx);
+    controls(d, &idx);
+}
+
+// A planted case per alphabet change. Include both lengths, both edges,
+// no spare, and changes forced by a repeated symbol at a word boundary.
+fn controls(d: &[Words], idx: &[Index]) {
+    let mut repaired = 0;
+    let mut placements = [false; 15];
+    let mut count = 0;
+    for map in 29..841 {
+        let n = 13 + map % 2;
+        let h = (map / 2) % (n + 1);
+        placements[h] = true;
+        let len = n - usize::from(h < n);
+        let p = &d[len][(map * 137) % d[len].len()];
+        let a = (1 + map % 28) as u8;
+        let shifts: [u8; 5] = std::array::from_fn(|j| ((map * 11 + 7 * j + j * j) % 29) as u8);
+        let mut prior = (mul(a, p[0]) + shifts[0]) % 29;
+        let before = prior;
+        let mut w = vec![];
+        let mut changes = 0;
+        for pos in 0..n {
+            let mut y = if pos == h {
+                (map % 29) as u8
+            } else {
+                let j = pos - usize::from(pos > h);
+                let value = (mul(a, p[j]) + shifts[j % 5]) % 29;
+                if pos < h {
+                    value
+                } else {
+                    (mul(value, (map / 29) as u8) + (map % 29) as u8) % 29
+                }
+            };
+            if pos != h && y == prior && map % 3 != 0 {
+                y = (y + 9) % 29;
+                changes += 1;
+            }
+            w.push(y);
+            prior = y;
+        }
+        let original = Fit {
+            price: changes,
+            spare: h,
+            word: (map * 137) % d[len].len(),
+            mult: a,
+            shifts,
+        };
+        confirm(&w, before, original, map, d);
+        let found = solve(&w, before, d, idx, &[map])[map];
+        assert!(found.price <= changes);
+        confirm(&w, before, found, map, d);
+        repaired += changes as usize;
+        count += 1;
+    }
+    assert!(placements.iter().all(|&x| x));
+    println!("{count} planted alphabet changes accepted, {repaired} individual repeat changes");
+}
+fn main() {
+    let s = parts();
+    held(&s);
+    let d = dictionary_plus(&s);
+    run(&s, &d);
+}
