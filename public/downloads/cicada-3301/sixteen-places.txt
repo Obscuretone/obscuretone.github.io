@@ -1,0 +1,715 @@
+//! Can a single 16-place key fit three of the five longest words without F?
+//! Files in cwd: liber_primus_master.txt and words_alpha.txt.
+//! Add the argument extra to include the two macOS lists if installed.
+//! All word numbers are one-based in section 11, below the number spiral.
+//! P[j] = u*C[j] + h*K[(s+t*j) mod 16] + b (mod 29), u,h nonzero.
+//! The key K alone is shared. Do not assume its entries are distinct.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+const MAX: usize = 14;
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn words(all: &[Words]) -> Words {
+    let decoded = decode(all);
+    SOLVED
+        .into_iter()
+        .flat_map(|s| decoded[s].iter().cloned())
+        .collect()
+}
+
+fn show(p: &[u8]) -> String {
+    p.iter()
+        .map(|&r| SPELL[r as usize])
+        .collect::<Vec<_>>()
+        .join("-")
+}
+fn expand(s: &str, w: &mut W, d: &mut Vec<W>) {
+    if s.is_empty() {
+        if !w.is_empty() {
+            d.push(w.clone())
+        }
+        return;
+    }
+    if w.len() == MAX {
+        return;
+    }
+    for n in 1..=3.min(s.len()) {
+        let q = match &s[..n] {
+            "K" | "Q" | "CK" | "CH" => 5,
+            "V" => 1,
+            "Z" | "SH" => 15,
+            "PH" => 0,
+            "WH" => 7,
+            "NG" => 21,
+            "IO" => 27,
+            "QU" => {
+                if w.len() + 2 <= MAX {
+                    w.extend([5, 7]);
+                    expand(&s[n..], w, d);
+                    w.pop();
+                    w.pop();
+                }
+                continue;
+            }
+            v => {
+                let Some(i) = SPELL.iter().position(|&a| a == v) else {
+                    continue;
+                };
+                i as u8
+            }
+        };
+        w.push(q);
+        expand(&s[n..], w, d);
+        w.pop();
+    }
+}
+
+fn load_dict(a: &[Words]) -> Vec<Words> {
+    let mut d = vec![vec![]; MAX + 1];
+    let raw = data("words_alpha.txt");
+    assert_eq!(raw.lines().count(), 370105);
+    for s in raw.lines() {
+        assert!(s.bytes().all(|b| b.is_ascii_alphabetic()));
+        let mut v = vec![];
+        expand(&s.to_ascii_uppercase(), &mut vec![], &mut v);
+        for w in v {
+            d[w.len()].push(w);
+        }
+    }
+    for w in words(a) {
+        d[w.len()].push(w)
+    }
+    for l in &mut d {
+        l.sort_unstable();
+        l.dedup();
+    }
+    d
+}
+
+fn setup() -> (Vec<Words>, Vec<Words>) {
+    let a = parts();
+    let mut d = load_dict(&a);
+    if std::env::args().any(|s| s == "extra") {
+        for name in ["/usr/share/dict/web2", "/usr/share/dict/web2a"] {
+            for w in data(name).lines() {
+                let s: String = w
+                    .chars()
+                    .filter(|c| c.is_ascii_alphabetic())
+                    .map(|c| c.to_ascii_uppercase())
+                    .collect();
+                let mut v = vec![];
+                expand(&s, &mut vec![], &mut v);
+                for w in v {
+                    d[w.len()].push(w);
+                }
+            }
+        }
+        for v in &mut d {
+            v.sort_unstable();
+            v.dedup();
+        }
+    }
+    (a, d)
+}
+
+use std::collections::HashMap;
+type A = [u8; 3];
+fn inv(x: u8) -> u8 {
+    (1..29).find(|&q| mul(q, x) == 1).unwrap()
+}
+fn mul(x: u8, y: u8) -> u8 {
+    (x as u16 * y as u16 % 29) as u8
+}
+fn sub(x: u8, y: u8) -> u8 {
+    (x + 29 - y) % 29
+}
+fn dot(v: A, x: A) -> u8 {
+    ((v[0] as u16 * x[0] as u16 + v[1] as u16 * x[1] as u16 + v[2] as u16 * x[2] as u16) % 29) as u8
+}
+fn cross(x: A, y: A) -> A {
+    std::array::from_fn(|i| {
+        sub(
+            mul(x[(i + 1) % 3], y[(i + 2) % 3]),
+            mul(y[(i + 1) % 3], x[(i + 2) % 3]),
+        )
+    })
+}
+fn fast_inv(arr: &[A]) -> ([usize; 3], [A; 3]) {
+    for j in 2..arr.len() {
+        for i in 1..j {
+            for h in 0..i {
+                let [x, y, z] = [arr[h], arr[i], arr[j]];
+                let det = dot(x, cross(y, z));
+                if det != 0 {
+                    let b = [cross(y, z), cross(z, x), cross(x, y)];
+                    let invdet = inv(det);
+                    let m = std::array::from_fn(|i| std::array::from_fn(|j| mul(b[j][i], invdet)));
+                    return ([h, i, j], m);
+                }
+            }
+        }
+    }
+    panic!("rank below 3: {arr:?}")
+}
+#[derive(Clone, Copy)]
+struct Row {
+    a: usize,
+    j: usize,
+    old: usize,
+    coeff: A,
+}
+// Each row compares two samples of one slot. Shared positions use the
+// anchor. If a new slot appears twice, subtract its first occurrence.
+fn equations(c: &[u8], d: &[u8], s: usize, t: usize) -> Vec<Row> {
+    let mut seen = [99; 16];
+    let mut r = vec![];
+    for j in 0..d.len() {
+        let a = (s + t * j) % 16;
+        if a < c.len() {
+            r.push(Row {
+                a,
+                j,
+                old: 99,
+                coeff: [c[a], d[j], 1],
+            })
+        } else if seen[a] != 99 {
+            r.push(Row {
+                a,
+                j,
+                old: seen[a],
+                coeff: [0, sub(d[j], d[seen[a]]), 0],
+            })
+        } else {
+            seen[a] = j
+        }
+    }
+    r
+}
+#[derive(Clone, Copy)]
+struct Tag {
+    code: u64,
+    scale: u8,
+    fit: A,
+    id: usize,
+}
+// On the shared slots Y = h X + alpha C + v D + b.
+// Subtract the linear combination of C, D and 1 that matches each
+// array at three independent rows. The two remainders must be
+// proportional. A base-32 digit per row stores all normalized residues
+// exactly. If both remainders vanish, try all nonzero ratios.
+fn signature(
+    rows: &[Row],
+    pivot: [usize; 3],
+    mi: [A; 3],
+    rev: &[u8; 29],
+    w: &[u8],
+    left: bool,
+    id: usize,
+) -> Tag {
+    let value = |r: Row| {
+        if left {
+            if r.old == 99 {
+                w[r.a]
+            } else {
+                0
+            }
+        } else if r.old == 99 {
+            w[r.j]
+        } else {
+            sub(w[r.j], w[r.old])
+        }
+    };
+    let data = pivot.map(|q| value(rows[q]));
+    let fit = mi.map(|v| dot(v, data));
+    let mut code = 0;
+    let mut scale = 0;
+    let mut f = 0;
+    for r in rows {
+        let diff = sub(value(*r), dot(r.coeff, fit));
+        if scale == 0 && diff != 0 {
+            scale = diff;
+            f = rev[diff as usize]
+        }
+        code = (code << 5) | mul(f, diff) as u64
+    }
+    Tag {
+        code,
+        scale,
+        fit,
+        id,
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Edge {
+    a: usize,
+    u: u8,
+    b: usize,
+    v: u8,
+    h: u8,
+    intercept: u8,
+    s: usize,
+    t: usize,
+}
+fn verify(e: Edge, c: &[u8], d: &[u8], x: &[u8], y: &[u8]) -> [u8; 16] {
+    let mut key = [99; 16];
+    for (i, &q) in x.iter().enumerate() {
+        key[i] = sub(q, mul(e.u, c[i]))
+    }
+    for (j, &q) in y.iter().enumerate() {
+        let i = (e.s + e.t * j) % 16;
+        let z = mul(inv(e.h), sub(sub(q, mul(e.v, d[j])), e.intercept));
+        assert!(key[i] == 99 || key[i] == z);
+        key[i] = z;
+        assert_eq!(sub(sub(q, e.intercept), mul(key[i], e.h)), mul(e.v, d[j]));
+    }
+    key
+}
+fn repeated(c: &[u8], dict: &[W], p: usize) -> Vec<(usize, u8)> {
+    let mut hits = vec![];
+    for (i, w) in dict.iter().enumerate() {
+        for u in 1..29 {
+            if (p..c.len()).all(|j| sub(w[j], w[j - p]) == mul(u, sub(c[j], c[j - p]))) {
+                hits.push((i, u))
+            }
+        }
+    }
+    hits
+}
+fn layout(c: &[u8], d: &[u8], x: &[W], y: &[W], s: usize, t: usize, rev: &[u8; 29]) -> Vec<Edge> {
+    let r = equations(c, d, s, t);
+    assert!(r.len() <= 12 && r.len() >= 8);
+    let (p, mi) = fast_inv(&r.iter().map(|z| z.coeff).collect::<Vec<_>>());
+    let mut index = HashMap::with_capacity(x.len());
+    let mut left = Vec::with_capacity(x.len());
+    for (i, w) in x.iter().enumerate() {
+        let z = signature(&r, p, mi, rev, w, true, i);
+        let prev = index.insert(z.code, i);
+        left.push((z, prev));
+    }
+    let mut pairs = vec![];
+    for (j, w) in y.iter().enumerate() {
+        let b = signature(&r, p, mi, rev, w, false, j);
+        let mut row = index.get(&b.code).copied();
+        while let Some(i) = row {
+            let (a, prev) = left[i];
+            row = prev;
+            let rot = mul(b.scale, rev[a.scale as usize]);
+            for h in if rot == 0 { 1..=28 } else { rot..=rot } {
+                let [alpha, v, intercept]: A =
+                    std::array::from_fn(|n| sub(b.fit[n], mul(h, a.fit[n])));
+                if alpha == 0 || v == 0 {
+                    continue;
+                }
+                let u = mul(29 - alpha, rev[h as usize]);
+                let e = Edge {
+                    a: a.id,
+                    u,
+                    b: b.id,
+                    v,
+                    h,
+                    intercept,
+                    s,
+                    t,
+                };
+                verify(e, c, d, &x[i], &y[j]);
+                pairs.push(e);
+            }
+        }
+    }
+    pairs
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+struct State {
+    tag: u32,
+    end: [u8; 4],
+}
+fn pairs(c: &[u8], d: &[u8], x: &Words, y: &Words, even: bool) -> (Vec<State>, usize) {
+    let rev = std::array::from_fn(|i| if i == 0 { 0 } else { inv(i as u8) });
+    let mut out = vec![];
+    let mut planted = 0;
+    let mut short = vec![];
+    for p in [1, 2, 4, 8] {
+        let mut ids: Vec<_> = repeated(d, y, p).iter().map(|&(i, _)| i).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        short.push(ids.iter().map(|&i| y[i].clone()).collect::<Words>());
+    }
+    for t in 0..16usize {
+        if even && t % 2 == 1 {
+            continue;
+        }
+        let pool = if t % 2 == 1 {
+            y
+        } else {
+            &short[4 - t.trailing_zeros().min(4) as usize]
+        };
+        if pool.is_empty() {
+            continue;
+        }
+        for s in 0..16 {
+            let k: [u8; 16] = std::array::from_fn(|i| ((7 * i + 11 * i * i + 3) % 29) as u8);
+            let pv: W = c
+                .iter()
+                .enumerate()
+                .map(|(i, &z)| (mul(5, z) + k[i]) % 29)
+                .collect();
+            let qv: W = d
+                .iter()
+                .enumerate()
+                .map(|(j, &z)| (mul(13, z) + mul(19, k[(s + t * j) % 16]) + 8) % 29)
+                .collect();
+            let test = layout(c, d, &[pv], &[qv], s, t, &rev);
+            assert!(test.contains(&Edge {
+                a: 0,
+                u: 5,
+                b: 0,
+                v: 13,
+                h: 19,
+                intercept: 8,
+                s,
+                t
+            }));
+            planted += 1;
+            for e in layout(c, d, x, pool, s, t, &rev) {
+                let key = verify(e, c, d, &x[e.a], &pool[e.b]);
+                let tag = e.a as u32 * 29 + e.u as u32;
+                out.push(State {
+                    tag,
+                    end: key[12..].try_into().unwrap(),
+                });
+            }
+        }
+    }
+    out.sort_unstable();
+    (out, planted)
+}
+// An even step has period dividing 8. For these words periods 1, 2
+// and 4 fail. If two such readings use the same parity of the table,
+// they must agree up to an odd jump, rotation and affine rescaling.
+fn shared(a: &W, b: &W) -> bool {
+    for s in 0..8 {
+        for t in [1, 3, 5, 7] {
+            for m in 1..29 {
+                let z = sub(b[0], mul(m, a[s]));
+                if (0..8).all(|j| (mul(m, a[(s + t * j) % 8]) + z) % 29 == b[j]) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+// Test another word on the inferred key. If a slot is unknown, even
+// allow a fresh value at every visit to it. Subtract the first observed
+// position, absorbing the additive constant separately per word.
+fn more(c: &W, dict: &Words, key: &[u8; 16]) -> bool {
+    let mut layouts = std::collections::BTreeMap::new();
+    for s in 0..16 {
+        for t in 0..16 {
+            let used: Vec<usize> = (0..c.len())
+                .filter(|&j| key[(s + t * j) % 16] != 99)
+                .collect();
+            if used.len() < 2 {
+                return true;
+            }
+            layouts.entry(used).or_insert_with(Vec::new).push((s, t));
+        }
+    }
+    for (js, choices) in layouts {
+        let start = js[0];
+        let mut needed = std::collections::HashSet::new();
+        for w in dict {
+            let code = js[1..]
+                .iter()
+                .fold(0u64, |code, &j| code * 29 + sub(w[j], w[start]) as u64);
+            needed.insert(code);
+        }
+        for (s, t) in choices {
+            let k0 = key[(s + t * start) % 16];
+            for u in 1..29 {
+                for h in 1..29 {
+                    let mut r = 0;
+                    for &j in &js[1..] {
+                        let dx = sub(c[j], c[start]);
+                        let dk = sub(key[(s + t * j) % 16], k0);
+                        r = r * 29 + ((mul(dx, u) + mul(dk, h)) % 29) as u64;
+                    }
+                    if needed.contains(&r) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+fn compare(
+    a: &[State],
+    b: &[State],
+    yes: &mut Vec<State>,
+    example: bool,
+    anchor: &Words,
+) -> (usize, [usize; 5]) {
+    let mut share = 0;
+    let mut hist = [0usize; 5];
+    let mut p = 0;
+    for g in a.chunk_by(|s, r| s.tag == r.tag) {
+        let k = g[0].tag;
+        while p < b.len() && b[p].tag < k {
+            p += 1
+        }
+        if p == b.len() || b[p].tag != k {
+            continue;
+        }
+        share += 1;
+        for y in b[p..].iter().take_while(|s| s.tag == k) {
+            for x in g {
+                let bad = (0..4)
+                    .filter(|&i| x.end[i] != 99 && y.end[i] != 99 && x.end[i] != y.end[i])
+                    .count();
+                hist[bad] += 1;
+                if bad == 0 {
+                    let end = std::array::from_fn(|i| x.end[i].min(y.end[i]));
+                    yes.push(State { tag: k, end });
+                }
+                if example && bad == 1 {
+                    println!("One conflict with {} and coefficient {}. Remaining cells {:?} and {:?} (99 means unused)", show(&anchor[(k/29)as usize]),k%29,&x.end[1..],&y.end[1..]);
+                }
+            }
+        }
+    }
+    (share, hist)
+}
+// Replay the worked example before the full search. The last three
+// entries are filled differently by the two proposed continuations.
+fn example(a: &[Words], d: &[Words]) {
+    let mut k = [99u8; 16];
+    let w = &a[11][35];
+    let y: W = "SCALLAWAGGERY"
+        .chars()
+        .map(|c| SPELL.iter().position(|&s| s == c.to_string()).unwrap() as u8)
+        .collect();
+    assert!(d[13].binary_search(&y).is_ok());
+    for j in 0..13 {
+        k[j] = sub(y[j], mul(w[j], 5));
+    }
+    println!("Word 36 {}. First 13 shifts {:?}", show(&y), &k[..13]);
+    for (id, s, t, u, h, b, end) in [
+        (74, 6, 13, 3, 7, 0, [13, 20, 99]),
+        (77, 1, 6, 25, 5, 24, [6, 99, 1]),
+    ] {
+        k[13..].copy_from_slice(&end);
+        let mut p = vec![];
+        for (j, &x) in a[11][id - 1].iter().enumerate() {
+            let z = k[(s + t * j) % 16];
+            assert!(z < 29);
+            p.push((mul(u, x) + mul(h, z) + b) % 29);
+        }
+        println!("Word {id} {}", show(&p));
+        assert!(d[12].binary_search(&p).is_ok());
+    }
+}
+fn main() {
+    let (a, d) = setup();
+    example(&a, &d);
+    let ids = [36, 74, 77, 418, 423];
+    let words = ids.map(|j| &a[11][j - 1]);
+    let mut rank: Vec<_> = a[11]
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| !w.contains(&0))
+        .collect();
+    rank.sort_by_key(|(_, w)| std::cmp::Reverse(w.len()));
+    assert_eq!(ids, std::array::from_fn(|i| rank[i].0 + 1));
+    assert_eq!(words.map(|w| w.len()), [13, 12, 12, 12, 12]);
+    println!(
+        "Spellings for 12 and 13 runes: {} {}",
+        d[12].len(),
+        d[13].len()
+    );
+    let mut half = vec![];
+    for w in words {
+        let dict = &d[w.len()];
+        assert!(repeated(w, dict, 4).is_empty());
+        let mut choices = vec![];
+        for (i, u) in repeated(w, dict, 8) {
+            let row: W = (0..8).map(|j| sub(dict[i][j], mul(w[j], u))).collect();
+            choices.push(row);
+        }
+        half.push(choices);
+    }
+    println!(
+        "Half lengths: {:?}",
+        half.iter().map(Vec::len).collect::<Vec<_>>()
+    );
+    assert!(half[0].is_empty());
+    for i in 1..5 {
+        for j in i + 1..5 {
+            for l in &half[i] {
+                for r in &half[j] {
+                    assert!(!shared(l, r));
+                }
+            }
+        }
+    }
+    println!("No two of the even-step readings fit the same half.");
+    // For any other triple choose its first word with an odd step.
+    // Rename the slots to give this word start 0 and step 1. Absorb its
+    // key multiplier and constant into K, hence K = X - u C there.
+    // Earlier members of the triple must take even steps. Word 36 is
+    // impossible on an even step, so it can only occur as the anchor.
+    let mut planted = 0;
+    let mut full = 0;
+    for i in 0..5 {
+        let mut list: Vec<(usize, Vec<State>)> = vec![];
+        let c = words[i];
+        for j in 0..5 {
+            if i == j || j == 0 {
+                continue;
+            }
+            let r = words[j];
+            let (pool, tests) = pairs(c, r, &d[c.len()], &d[r.len()], j < i);
+            planted += tests;
+            println!("{} with {} pairs {}", ids[i], ids[j], pool.len());
+            for (k, prior) in &list {
+                let mut yes = vec![];
+                let (common, hist) = compare(
+                    prior,
+                    &pool,
+                    &mut yes,
+                    i == 0 && *k == 1 && j == 2,
+                    &d[c.len()],
+                );
+                for state in yes {
+                    let n = (state.tag / 29) as usize;
+                    let u = (state.tag % 29) as u8;
+                    let x = &d[c.len()][n];
+                    let mut key = [99; 16];
+                    key[12..].copy_from_slice(&state.end);
+                    for pos in 0..c.len() {
+                        let z = sub(x[pos], mul(u, c[pos]));
+                        assert!(key[pos] == 99 || key[pos] == z);
+                        key[pos] = z;
+                    }
+                    let mut ok = vec![];
+                    for &w in &[36, 74, 77, 418, 423, 360, 369] {
+                        let z = &a[11][w - 1];
+                        assert!(!z.contains(&0));
+                        if more(z, &d[z.len()], &key) {
+                            ok.push(w)
+                        }
+                    }
+                    assert!([i, *k, j].iter().all(|&h| ok.contains(&ids[h])));
+                    println!(
+                        "Anchor {} {} u{u} key {key:?} passes {ok:?}",
+                        ids[i],
+                        show(x)
+                    );
+                }
+                println!(
+                    "{} with {} and {} common {} disagreements {:?}",
+                    ids[i], ids[*k], ids[j], common, hist
+                );
+                full += hist[0];
+            }
+            list.push((j, pool));
+        }
+    }
+    println!("Planted layouts recovered {planted}. Compatible triples with an odd step {full}.");
+}

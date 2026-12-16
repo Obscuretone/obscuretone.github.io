@@ -1494,6 +1494,26 @@ So I let either word add or subtract 1, 13, 26 or 27, or keep its sum. None of t
 
 I still don’t know what the heading says.
 
+## December 15, 2026, two answers for place 14
+
+I tried ranking the red runes above the spiral. Give the four different runes in each word numbers from 0 to 3 in alphabet order. The first word goes 0, 1, 3, 2. The second goes 1, 3, 2, 0, 1. Draw the numbers in two rows, 0 and 1 above 2 and 3, and both words go clockwise around the square.
+
+I wondered if that was how we were supposed to read the sixteen numbers below them. Then I realized I could leave all sixteen places blank and let the text fill them in.
+
+Take the [section below the spiral](https://github.com/relikd/LiberPrayground/blob/main/pages/p15-22.txt). Count from the first red word under the ornament. Word 36 has thirteen runes. One guess from the dictionary, SCALLAWAGGERY, gave me a way to fill the first thirteen places.
+
+![UNPOLITENESS needs 13 in place 14. CONGLOMERATION needs 6 in the same place.](/images/cicada-3301/sixteen-places.svg)
+
+With that guess and one way of turning the runes into numbers, word 74 could read UNPOLITENESS. Word 77 could read CONGLOMERATION. Each reading works with SCALLAWAGGERY, but they disagree about the fourteenth number.
+
+I let each word pick its own starting place and how far to jump each time, even backwards. I also let each word choose two multipliers, one for the rune and one for the key entry, and add a constant. The [checker](/downloads/cicada-3301/sixteen-places.txt) gives the exact rule.
+
+With the two extra Mac dictionaries, 42 settings for word 36 worked with 74 and 77 separately. They gave 51 ways to put the guesses together. **All 51 disagreed somewhere.** The example above was the only one that missed by just one place.
+
+Maybe word 36 is a name we don’t have. I took the five longest words without ᚠ, the letter that can pause the key, and tried every group of three. Six keys fit three words. None fit a fourth. All six missed both of the next longest words I’d set aside.
+
+So this way of reading the spiral needs at least two exceptions in five words. The heading could still be telling us to do something else with the numbers.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -2008,3 +2028,17 @@ For the first comparison, leave out the thirteen words written inside the Wisdom
 For the second, start with Fibonacci indices 0, 1, 2, 3, 5, 8 and continue through 987. Count primes from zero, so index 0 gives 2. The numbers printed in the spiral are the absolute differences between 3301 and those sixteen primes. Start at the red 3299, go right and keep turning clockwise as the spiral grows.
 
 The checker compares word sums with the primes used to build the spiral. The fixed test subtracts 26 from the second sum only. The flexible test allows the adjustments above, separately for each word. Exclude the caption itself and keep every comparison within one section. The program also tries all 126 ways to choose four of the nine positions for the first group. One passes the fixed test and three pass the flexible test. The dot counts come from the image. The transcription alone can’t tell you how many dots the artist drew.
+
+For [two answers for place 14](/downloads/cicada-3301/sixteen-places.txt), save the Rust source alongside [liber_primus_master.txt](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) and [words_alpha.txt](https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt). The second run adds the same two macOS lists used for the count of missing words.
+
+```sh
+rustc --edition 2021 -O --crate-name sixteen_places sixteen-places.txt -o sixteen-places
+./sixteen-places
+./sixteen-places extra
+```
+
+Number the runes from 0 to 28. For position j in a word, starting at zero, the proposed reading is `(u*C[j] + h*K[(s+t*j) mod 16] + b) mod 29`. Every word chooses its own nonzero multipliers u and h, offset b, start s and step t. The sixteen numbers in K stay the same. With five words numbered 36, 74, 77, 418 and 423, even steps alone can’t fit three. An even step keeps you on one half of the key and no two of these words can share a half. For an odd step we can relabel the key so the first such word walks straight through it. The checker tests all the remaining choices.
+
+To replay the figure, use (u, h, b, s, t) equal to (5, 1, 0, 0, 1) for word 36, (3, 7, 0, 6, 13) for 74 and (25, 5, 24, 1, 6) for 77. In CONGLOMERATION, use one rune for NG and one for IO. The figure counts places from 1. The program uses 99 for an unused place.
+
+With the public list and solved spellings, 15 settings for word 36 give 23 combinations and one key fits three of the five words. Adding the Mac lists gives the 42 settings, 51 combinations and six keys in the article. The two words held back are 360 and 369. Another Rust program checked the expanded counts against the [second transcription](https://github.com/relikd/LiberPrayground/blob/main/pages/p15-22.txt).
