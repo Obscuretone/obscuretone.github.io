@@ -1292,6 +1292,28 @@ We tried five other ways to spell the words in runes. Each still gave us an aver
 
 We also tried to recover the six numbers in twelve passages we encrypted ourselves. We told the program how to count and which arithmetic to use. It got all six numbers right in eleven cases. In the twelfth, the real key gave us 1,020 pairs. A wrong key gave us 1,021.
 
+## December 15, 2026, two pairs on page 27
+
+Look at the second word on the fifth line of [page 27](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/27.jpg). Count the red line as the first.
+
+![The fifth and sixth runes are both O. Six places later, the eleventh and twelfth are both E.](/images/cicada-3301/two-pairs.svg)
+
+O is rune 3. Subtract twice 3 from 24 and you get 18, the rune for E. That one word accounts for two of the 80 matches we just counted. I’m using O and E to name the runes. I don’t know what the word says.
+
+[One proposal, R3](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/log/phase57_mechanism.md), tries to explain why we see so few doubles in the book. Whenever the cipher would print the same rune twice in a row, change the second one. Where possible, use the rule from six places back to pick its replacement. After that, slip a spare rune into some words. That can put doubles back in.
+
+R3 did well at predicting how many doubles we’d see. I wanted to know if it could put them in the right places.
+
+[The program](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/phase57_mechanism.py#L74-L116) allows at most one spare per word. Try crossing out any rune in the diagram. You’ll have two Os together, two Es together, or both. **That one word rules out R3 as written.**
+
+Two other places give us trouble. A word needs at least two runes before it can get a spare, so a word that ends up with two can’t have one. On line nine of [page 35](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/35.jpg), there’s a whole word spelled `ᚦᚦ`. On line five of [page 4](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/4.jpg) we get `ᛋᚷ · ᚷᚣ`. The Gs on either side of the dot count because R3 checks across spaces.
+
+We wrote a [checker](/downloads/cicada-3301/two-pairs.txt) to try every legal place for a spare. The best it could do was get rid of 83 of the 86 doubles. If we allow a spare in a one-rune word too, we can get rid of 85. We still have one pair left on page 27.
+
+[Other solvers had already counted](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/log/r4fix_s13_tsites.md) one match out of 80 that ends in a double. It’s the last E in the diagram. Two other proposed rules, R4 and R7, let some doubles through. In both, a spare can’t match its left neighbour, and neither can a replacement. That means the cipher produced the last E on its first try.
+
+R7 only puts spares at the end of a word. The checker lists 18 words at least three runes long that end in a double. If we try R7, we can keep all 93 runes in those words.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1657,3 +1679,12 @@ To see how the arithmetic works, number the alphabet from 0 to 28 and put your f
 That gives 87,417,852,822 settings, counting equivalent ones. For a given centre and change, a pair of letters only cares about the ratio of its two slot multipliers, or the difference in their additions. The search counts matches for each possible ratio or difference. When some slots are still unknown, it lets the remaining pairs take their best scores independently. If even that total can’t beat the best key so far, there’s no need to finish assigning the slots.
 
 For the comparison, `style0` uses 20,279 word occurrences. The program counts how many pairs each one contributes and builds a distribution for each length. It adds those contributions one word at a time, drawing independently with replacement. A total above 885 can never come back down. Look for `le885=3.705877504e-5`. The other five spellings vary how we combine letters into runes. The `types` rows count each distinct rune spelling once. The controls use a different scrambled alphabet in every word.
+
+For [two pairs on page 27](/downloads/cicada-3301/two-pairs.txt), put the file next to `liber_primus_master.txt` and run
+
+```sh
+rustc --edition 2021 -O --crate-name repair_sites two-pairs.txt -o two-pairs
+./two-pairs
+```
+
+The checker tries keeping each word intact and removing one rune at every allowed position. For each possible last rune it keeps the lowest count of doubles so far, breaking ties in favour of fewer removals. That last rune is all the next word needs to know. It starts fresh at each section. It also runs the test with a fresh start at each word, which leaves two doubles. The program compares its answers with a direct count for every string of up to eight runes drawn from a two-rune alphabet, every way of placing spaces and all four versions of the rules.
