@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560" role="img" aria-labelledby="title desc">
+<title id="title">The two runes that trade places</title>
+<desc id="desc">In the second word of each quotation, the first two columns are the only pair whose differences sum to zero modulo 29. On a shared circular route, those two positions would form their own loop.</desc>
+<rect width="1100" height="560" fill="#faf7f0"/>
+<g font-family="Arial,sans-serif" fill="#163b43">
+<text x="40" y="58" font-size="41" font-weight="bold">The two runes that trade places</text>
+<text x="42" y="103" font-size="25">The second word of each quotation, with the runes numbered from 0 to 28</text>
+<g font-size="26">
+<text x="42" y="196">Page 40</text>
+<text x="42" y="264">Page 53</text>
+<text x="42" y="343" font-weight="bold">Change</text>
+</g>
+<g text-anchor="middle" font-size="31" font-weight="bold">
+<text x="262" y="144" font-size="19" font-weight="normal" fill="#52696a">1</text>
+<rect x="208" y="157" width="108" height="56" rx="7" fill="#125560"/>
+<text x="262" y="196" fill="white">13</text>
+<rect x="208" y="225" width="108" height="56" rx="7" fill="#dba04d"/>
+<text x="262" y="264" fill="#163b43">3</text>
+<text x="262" y="343" fill="#9f391e">−10</text>
+<text x="384" y="144" font-size="19" font-weight="normal" fill="#52696a">2</text>
+<rect x="330" y="157" width="108" height="56" rx="7" fill="#dba04d"/>
+<text x="384" y="196" fill="#163b43">3</text>
+<rect x="330" y="225" width="108" height="56" rx="7" fill="#125560"/>
+<text x="384" y="264" fill="white">13</text>
+<text x="384" y="343" fill="#9f391e">+10</text>
+<text x="506" y="144" font-size="19" font-weight="normal" fill="#52696a">3</text>
+<rect x="452" y="157" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="506" y="196" fill="#163b43">12</text>
+<rect x="452" y="225" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="506" y="264" fill="#163b43">15</text>
+<text x="506" y="343" fill="#34555c">+3</text>
+<text x="628" y="144" font-size="19" font-weight="normal" fill="#52696a">4</text>
+<rect x="574" y="157" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="628" y="196" fill="#163b43">3</text>
+<rect x="574" y="225" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="628" y="264" fill="#163b43">5</text>
+<text x="628" y="343" fill="#34555c">+2</text>
+<text x="750" y="144" font-size="19" font-weight="normal" fill="#52696a">5</text>
+<rect x="696" y="157" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="750" y="196" fill="#163b43">19</text>
+<rect x="696" y="225" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="750" y="264" fill="#163b43">25</text>
+<text x="750" y="343" fill="#34555c">+6</text>
+<text x="872" y="144" font-size="19" font-weight="normal" fill="#52696a">6</text>
+<rect x="818" y="157" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="872" y="196" fill="#163b43">28</text>
+<rect x="818" y="225" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="872" y="264" fill="#163b43">19</text>
+<text x="872" y="343" fill="#34555c">−9</text>
+<text x="994" y="144" font-size="19" font-weight="normal" fill="#52696a">7</text>
+<rect x="940" y="157" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="994" y="196" fill="#163b43">17</text>
+<rect x="940" y="225" width="108" height="56" rx="7" fill="#e1eae7"/>
+<text x="994" y="264" fill="#163b43">12</text>
+<text x="994" y="343" fill="#34555c">−5</text>
+</g>
+<path d="M216 356v9h214v-9" stroke="#9f391e" stroke-width="3" fill="none"/>
+<path d="M40 389H1060" stroke="#c3cfca" stroke-width="2"/>
+<g stroke="#9f391e" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M123 449Q165 412 207 449m-16 0h16v-16"/>
+<path d="M207 492Q165 529 123 492m16 0h-16v16"/>
+</g>
+<g text-anchor="middle" font-size="29" font-weight="bold">
+<circle cx="90" cy="471" r="32" fill="#125560"/><text x="90" y="481" fill="white">1</text>
+<circle cx="240" cy="471" r="32" fill="#dba04d"/><text x="240" y="481">2</text>
+</g>
+<text x="316" y="449" font-size="28" font-weight="bold">Only −10 and +10 cancel.</text>
+<text x="316" y="489" font-size="25">A shared route would have to go from 1 to 2 and back to 1.</text>
+<text x="316" y="523" font-size="25">It could never reach the other five positions.</text>
+</g>
+</svg>

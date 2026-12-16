@@ -1,0 +1,548 @@
+//! Reproduce the seven-position test from liber_primus_master.txt.
+//! Values start at zero in the order below. All sums use modulus 29.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn words(all: &[Words]) -> Words {
+    let decoded = decode(all);
+    SOLVED
+        .into_iter()
+        .flat_map(|s| decoded[s].iter().cloned())
+        .collect()
+}
+
+fn show(p: &[u8]) -> String {
+    p.iter()
+        .map(|&r| SPELL[r as usize])
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+const N: usize = 7;
+type Row = [u8; 7];
+type Route = [usize; 7]; // predecessor of each printed position
+fn visit(v: &mut Route, i: usize, f: &mut impl FnMut(Route)) {
+    if i == N {
+        f(*v);
+        return;
+    }
+    for j in i..N {
+        v.swap(i, j);
+        visit(v, i + 1, f);
+        v.swap(i, j)
+    }
+}
+fn pred(order: Route) -> Route {
+    let mut out = [0; 7];
+    for j in 0..7 {
+        out[order[(j + 1) % 7]] = order[j]
+    }
+    out
+}
+fn sub(x: u8, y: u8) -> u8 {
+    (x + 29 - y) % 29
+}
+// G(R[q[j]]) - G(L[p[j]]) = R[j] - L[j]. Join components
+// by translating every entry in one component. A contradiction
+// inside a component cannot be repaired by any translation.
+fn shared(l: Row, r: Row, p: Route, q: Route, omit: usize) -> bool {
+    let mut group: [u8; 29] = std::array::from_fn(|i| i as u8);
+    let mut g = [0u8; 29];
+    for j in 0..N {
+        if j == omit {
+            continue;
+        }
+        let a = l[p[j]] as usize;
+        let b = r[q[j]] as usize;
+        let u = group[a];
+        let v = group[b];
+        let shift = sub(sub(r[j], l[j]), sub(g[b], g[a]));
+        if u == v {
+            if shift != 0 {
+                return false;
+            }
+        } else {
+            for i in 0..29 {
+                if group[i] == v {
+                    g[i] = (g[i] + shift) % 29;
+                    group[i] = u
+                }
+            }
+        }
+    }
+    for j in 0..N {
+        if j == omit {
+            continue;
+        }
+        let h = sub(l[j], g[l[p[j]] as usize]);
+        assert_eq!((h + g[l[p[j]] as usize]) % 29, l[j]);
+        assert_eq!((h + g[r[q[j]] as usize]) % 29, r[j]);
+    }
+    true
+}
+fn residual(c: Row, y: Row, m: u8) -> Row {
+    std::array::from_fn(|j| sub(c[j], (m as u16 * y[j] as u16 % 29) as u8))
+}
+// Return the four table entries shared by the pages, or reject
+// an inconsistent repeated input. No uniqueness condition on G.
+fn key(c: Row, v: Row, p: Route) -> Option<[u8; 4]> {
+    let mut g = [29; 29];
+    for j in 0..N {
+        let cell = &mut g[c[p[j]] as usize];
+        if *cell != 29 && *cell != v[j] {
+            return None;
+        }
+        *cell = v[j]
+    }
+    Some([g[3], g[12], g[13], g[19]])
+}
+fn fixed(l: Row, r: Row, y: Row, m: u8, cycles: &[Route]) -> usize {
+    let a = residual(l, y, m);
+    let b = residual(r, y, m);
+    let mut left = std::collections::HashMap::new();
+    for &p in cycles {
+        if let Some(k) = key(l, a, p) {
+            *left.entry(k).or_insert(0usize) += 1
+        }
+    }
+    if left.is_empty() {
+        return 0;
+    }
+    let mut total = 0;
+    for &q in cycles {
+        total += left.get(&key(r, b, q).unwrap()).copied().unwrap_or(0)
+    }
+    total
+}
+type Links = Vec<(usize, usize, u8)>;
+fn walks(n: usize) -> Vec<Vec<usize>> {
+    fn extend(p: &mut Vec<usize>, n: usize, v: &mut Vec<Vec<usize>>) {
+        if p.len() == n {
+            v.push(p.clone());
+            return;
+        }
+        for j in 1..n {
+            if !p.contains(&j) {
+                p.push(j);
+                extend(p, n, v);
+                p.pop();
+            }
+        }
+    }
+    let mut v = vec![];
+    extend(&mut vec![0], n, &mut v);
+    v
+}
+fn edges(l: &[u8], r: &[u8], x: &[usize], y: &[usize]) -> Links {
+    let n = l.len();
+    let mut a = vec![0; n];
+    let mut b = a.clone();
+    for i in 0..n {
+        a[x[(i + 1) % n]] = l[x[i]] as usize;
+        b[y[(i + 1) % n]] = r[y[i]] as usize
+    }
+    (0..n)
+        .map(|j| (a[j], b[j], (29 + r[j] - l[j]) % 29))
+        .collect()
+}
+#[derive(Clone, Copy)]
+struct Key {
+    grp: [u8; 29],
+    val: [u8; 29],
+}
+impl Key {
+    fn init() -> Self {
+        Self {
+            grp: std::array::from_fn(|i| i as u8),
+            val: [0; 29],
+        }
+    }
+    fn link(mut self, es: &Links) -> Option<Self> {
+        for &(a, b, d) in es {
+            let (ga, gb) = (self.grp[a], self.grp[b]);
+            let z = (d + self.val[a] + 29 - self.val[b]) % 29;
+            if ga == gb {
+                if z != 0 {
+                    return None;
+                };
+                continue;
+            }
+            for k in 0..29 {
+                if self.grp[k] == gb {
+                    self.grp[k] = ga;
+                    self.val[k] = (self.val[k] + z) % 29
+                }
+            }
+        }
+        Some(self)
+    }
+    // Each component can translate independently. At a one-rune word x,
+    // the message value is x minus G(x). Two distinct values in a group
+    // fix their distance up to sign. All such groups must use that distance.
+    fn gap(&self, single: &[usize]) -> Option<u8> {
+        let mut delta = 0;
+        let mut first = [29; 29];
+        let mut second = [29; 29];
+        for &x in single {
+            let v = (x as u8 + 29 - self.val[x]) % 29;
+            let j = self.grp[x] as usize;
+            if first[j] == 29 {
+                first[j] = v;
+                continue;
+            }
+            if v == first[j] || v == second[j] {
+                continue;
+            }
+            if second[j] != 29 {
+                return None;
+            }
+            second[j] = v;
+            let dist = v.abs_diff(first[j]);
+            let dist = dist.min(29 - dist);
+            if delta != 0 && delta != dist {
+                return None;
+            }
+            delta = dist
+        }
+        Some(delta)
+    }
+}
+
+type Candidate = (Key, Vec<(Vec<usize>, Vec<usize>)>);
+// Find a witness with three singleton values. Translation lets us choose
+// zero as one of the three. Reconstruct and check each printed word.
+fn three(item: &Candidate, single: &[usize], pairs: &[(W, W)]) -> bool {
+    let (k, rs) = item;
+    for a in 1..28 {
+        'b: for b in a + 1..29 {
+            let choices = [0, a, b];
+            let mut add = [29; 29];
+            for &x in single {
+                let u = k.grp[x] as usize;
+                if add[u] < 29 {
+                    continue;
+                }
+                let Some(d) = (0..29).find(|&v| {
+                    single.iter().all(|&j| {
+                        k.grp[j] as usize != u || choices.contains(&sub(sub(j as u8, k.val[j]), v))
+                    })
+                }) else {
+                    continue 'b;
+                };
+                add[u] = d
+            }
+            let g: [u8; 29] = std::array::from_fn(|x| (add[k.grp[x] as usize] + k.val[x]) % 29);
+            println!("three-value witness {choices:?} shifts {g:?}");
+            let mut used = std::collections::BTreeSet::new();
+            for &x in single {
+                let v = sub(x as u8, g[x]);
+                used.insert(v);
+                assert!(choices.contains(&v));
+                assert_eq!((g[x] + v) % 29, x as u8)
+            }
+            assert_eq!(used.len(), 3);
+            for ((l, r), (p, q)) in pairs.iter().zip(rs) {
+                let mut plain = vec![0; l.len()];
+                for j in 0..p.len() {
+                    let u = p[j];
+                    let v = p[(j + 1) % p.len()];
+                    plain[v] = sub(l[v], g[l[u] as usize])
+                }
+                for (c, route) in [(l, p), (r, q)] {
+                    let mut out = vec![29; c.len()];
+                    let mut last = c[route[0]];
+                    for j in 1..=c.len() {
+                        let v = route[j % c.len()];
+                        last = (plain[v] + g[last as usize]) % 29;
+                        out[v] = last
+                    }
+                    assert_eq!(&out, c)
+                }
+                println!("  zero-based circuits {p:?} {q:?} numeric message {plain:?}")
+            }
+            return true;
+        }
+    }
+    false
+}
+fn compare(s: &Words, copy: bool) {
+    let single: Vec<usize> = s
+        .iter()
+        .filter(|w| w.len() == 1)
+        .map(|w| w[0] as usize)
+        .collect();
+    assert_eq!(single.len(), 15);
+    let mut pairs: Vec<(W, W)> = [1, 4, 3]
+        .into_iter()
+        .map(|j| (s[40 + j].clone(), s[641 + j].clone()))
+        .collect();
+    if copy {
+        assert_eq!(pairs[1].0.remove(1), 0);
+        assert_eq!(pairs[1].1.remove(1), 0)
+    }
+    let mut base: Vec<Candidate> = vec![(Key::init(), vec![])];
+    let mut found = false;
+    for (j, (l, r)) in pairs.iter().enumerate() {
+        let orders = walks(l.len());
+        let mut next = vec![];
+        let mut fit = 0;
+        for p in &orders {
+            for q in &orders {
+                let es = edges(l, r, p, q);
+                for (parent, prior) in &base {
+                    if let Some(k) = parent.link(&es) {
+                        fit += 1;
+                        let ok = k.gap(&single).is_some();
+                        if !ok && (j != 2 || found) {
+                            continue;
+                        }
+                        let mut path = prior.clone();
+                        path.push((p.clone(), q.clone()));
+                        let item = (k, path);
+                        if j == 2 && !found {
+                            found = three(&item, &single, &pairs)
+                        }
+                        if ok {
+                            next.push(item)
+                        }
+                    }
+                }
+            }
+        }
+        println!(
+            "copy {copy} word {} inputs {} consistent {fit} two-values {}",
+            [2, 5, 4][j],
+            base.len() * orders.len() * orders.len(),
+            next.len()
+        );
+        base = next;
+    }
+    assert!(base.is_empty());
+    assert!(found)
+}
+fn main() {
+    let all = parts();
+    let plain = decode(&all);
+    let mut offsets = vec![];
+    let mut pos = 0;
+    for w in &all[15] {
+        offsets.push(pos);
+        pos += w.len()
+    }
+    assert_eq!(pos, 3316);
+    assert_eq!((offsets[40], offsets[641]), (171, 2882));
+    let at = |i: usize| -> Row {
+        let j = offsets.iter().position(|&v| v == i).unwrap();
+        assert_eq!(
+            all[15][j..j + 5].iter().map(Vec::len).collect::<Vec<_>>(),
+            [5, 7, 2, 3, 4]
+        );
+        all[15][j + 1].clone().try_into().unwrap()
+    };
+    let (l, r) = (at(171), at(2882));
+    assert_eq!(l, [13, 3, 12, 3, 19, 28, 17]);
+    assert_eq!(r, [3, 13, 15, 5, 25, 19, 12]);
+    let d: Row = std::array::from_fn(|j| sub(r[j], l[j]));
+    println!("40 {l:?}\n53 {r:?}\n53 minus 40 (mod 29) {d:?}");
+    let mut zeros = vec![];
+    for i in 0..N {
+        for j in i + 1..N {
+            if (d[i] + d[j]) % 29 == 0 {
+                zeros.push((i + 1, j + 1))
+            }
+        }
+    }
+    assert_eq!(zeros, [(1, 2)]);
+    println!("cancelling pairs {zeros:?}");
+    let mut open = [0; N];
+    let mut cycles = vec![];
+    let mut start = [0, 1, 2, 3, 4, 5, 6];
+    visit(&mut start, 0, &mut |order| {
+        let p = pred(order);
+        if order[0] == 0 {
+            cycles.push(p)
+        }
+        if shared(l, r, p, p, order[0]) {
+            open[order[N - 1]] += 1
+        }
+    });
+    assert_eq!(open, [720, 720, 0, 0, 0, 0, 0]);
+    let mut same = 0;
+    let mut independent = 0;
+    let mut backward = 0;
+    for &p in &cycles {
+        for &q in &cycles {
+            if shared(l, r, p, q, N) {
+                independent += 1;
+                same += (p == q) as usize;
+                backward += (0..N).all(|j| p[q[j]] == j) as usize
+            }
+        }
+    }
+    assert_eq!(cycles.len(), 720);
+    assert_eq!(same, 0);
+    println!("closed same {same}/720, opposite {backward}/720, independent {independent}/518400");
+    println!("open by last position {open:?}");
+    let pilgrim: Row = plain[16][19].clone().try_into().unwrap();
+    assert_eq!(show(&pilgrim), "P-I-L-G-R-I-M");
+    println!("PILGRIM subtraction on 40 {:?}", residual(l, pilgrim, 1));
+    let mut known: Vec<Row> = words(&all)
+        .into_iter()
+        .filter(|w| w.len() == 7)
+        .map(|w| w.try_into().unwrap())
+        .collect();
+    known.sort();
+    known.dedup();
+    let mut hits = 0;
+    for &y in &known {
+        for m in 1..29 {
+            let ways = fixed(l, r, y, m, &cycles);
+            if ways > 0 {
+                let mut forced = std::collections::BTreeSet::new();
+                let mut verified = 0;
+                let inv = (1..29).find(|&v| v * m as usize % 29 == 1).unwrap();
+                for &p in &cycles {
+                    let Some(k) = key(l, residual(l, y, m), p) else {
+                        continue;
+                    };
+                    for &q in &cycles {
+                        if Some(k) != key(r, residual(r, y, m), q) {
+                            continue;
+                        }
+                        let mut g = [29; 29];
+                        for (c, o) in [(l, p), (r, q)] {
+                            for j in 0..7 {
+                                let v = &mut g[c[o[j]] as usize];
+                                let h = residual(c, y, m)[j];
+                                assert!(*v == 29 || *v == h);
+                                *v = h;
+                                assert_eq!(
+                                    (h as usize + m as usize * y[j] as usize) % 29,
+                                    c[j] as usize
+                                );
+                            }
+                        }
+                        if verified == 0 {
+                            println!("example predecessors {p:?} {q:?} shifts (29 unused) {g:?}")
+                        }
+                        assert_eq!(all[15][294], [3]);
+                        forced.insert(sub(3, g[3]) as usize * inv % 29);
+                        verified += 1;
+                    }
+                }
+                assert_eq!(ways, verified);
+                println!("word 295 values {forced:?}");
+                println!("{} m{m} pairs {ways}", show(&y));
+                hits += 1
+            }
+        }
+    }
+    println!(
+        "{} solved spellings, {hits} spelling/multiplier fits",
+        known.len()
+    );
+    // An affine table of slope 1 always gives translated pairs.
+    let shifted: Row = std::array::from_fn(|j| (l[j] + 7) % 29);
+    for &p in &cycles {
+        assert!(shared(l, shifted, p, p, N))
+    }
+    println!("translated controls 720/720");
+    for f in [false, true] {
+        compare(&all[15], f)
+    }
+}
