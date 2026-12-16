@@ -1,0 +1,327 @@
+//! Exact section rotations, with a search across 13 distances and
+//! 27 slopes, 29 intercepts per slope. Use the 8 long open sections.
+//! All probabilities below are conditional on independent uniform shifts
+//! of the sections. They are not probabilities of a particular cipher.
+//! The fixed point h gives b = (1-a)h in y = ax+b mod 29.
+//! Rotating both letters by q moves h to h+q. This is why slope 1,
+//! whose intercept does not move, is outside the comparison.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+// Compare all invertible maps y = a(x-h)+h except slope 1 at offsets
+// 1..=13, using the exact upper tail of each count as the score.
+// Entire sections may only rotate. Use eight long open sections. The
+// two caption words of lengths four and five are not included.
+const SECS: [usize; 8] = [7, 8, 9, 11, 12, 13, 14, 15];
+const DEN: u64 = 29u64.pow(8);
+const M: usize = 29usize.pow(5);
+type Rows = [[usize; 29]; 8];
+fn rows(all: &[Words], gap: usize, a: usize) -> Rows {
+    let inv = (1..29).find(|j| j * (30 - a) % 29 == 1).unwrap();
+    let mut t = [[0; 29]; 8];
+    for (i, s) in SECS.into_iter().enumerate() {
+        for w in &all[s] {
+            for j in gap..w.len() {
+                let h = (w[j] as usize + 841 - a * w[j - gap] as usize) * inv % 29;
+                t[i][h] += 1;
+            }
+        }
+    }
+    t
+}
+fn tails(y: &Rows) -> Vec<u64> {
+    let mut v = vec![1u64];
+    for r in y {
+        let mut x = vec![0; v.len() + r.iter().max().unwrap()];
+        for &delta in r {
+            for (b, &n) in v.iter().enumerate() {
+                x[b + delta] += n;
+            }
+        }
+        v = x;
+    }
+    v.push(0);
+    for t in (0..v.len() - 1).rev() {
+        v[t] += v[t + 1]
+    }
+    assert_eq!(v[0], DEN);
+    v
+}
+struct Band {
+    gap: usize,
+    a: usize,
+    y: Rows,
+    rank: Rows,
+    need: [usize; 8],
+    goal: usize,
+    ways: u64,
+}
+impl Band {
+    fn new(gap: usize, a: usize, y: Rows, cut: usize, ways: u64) -> Self {
+        let rank = std::array::from_fn(|i| {
+            let mut r = std::array::from_fn(|i| i);
+            r.sort_by_key(|&h| std::cmp::Reverse(y[i][h]));
+            r
+        });
+        let mut need = [0; 8];
+        need[7] = cut;
+        for i in (0..7).rev() {
+            need[i] = need[i + 1].saturating_sub(y[i + 1][rank[i + 1][0]]);
+        }
+        Self {
+            gap,
+            a,
+            y,
+            rank,
+            need,
+            goal: cut,
+            ways,
+        }
+    }
+    fn visit(
+        &self,
+        d: usize,
+        partial: usize,
+        idx: usize,
+        h: usize,
+        bits: &mut [u64],
+        counts: &mut [u64; 2],
+    ) {
+        for &r in &self.rank[d] {
+            let s = partial + self.y[d][r];
+            if s < self.need[d] {
+                break;
+            }
+            let id = idx * 29 + (29 + h - r) % 29;
+            if d == 7 {
+                assert!(s >= self.goal);
+                let slot = &mut bits[id / 64];
+                let mask = 1u64 << (id % 64);
+                counts[0] += 1;
+                counts[1] += u64::from(*slot & mask == 0);
+                *slot |= mask;
+            } else {
+                self.visit(d + 1, s, id, h, bits, counts)
+            }
+        }
+    }
+    fn mark(&self, i: usize, j: usize, bits: &mut [u64], counts: &mut [u64; 2]) {
+        for h in 0..29 {
+            let s = self.y[0][h] + self.y[1][(29 + h - i) % 29] + self.y[2][(29 + h - j) % 29];
+            if s >= self.need[2] {
+                self.visit(3, s, 0, h, bits, counts);
+            }
+        }
+    }
+}
+// Every omitted section has an all-zero row in training. Keeping
+// its 29 tied shifts multiplies numerator and denominator by 29.
+fn omit() {
+    let all = parts();
+    let mut wins = 0;
+    for omit in 0..8 {
+        let mut best = vec![];
+        let mut low = DEN;
+        let mut rank = 0;
+        let mut f = rows(&all, 6, 27);
+        let true_held = f[omit];
+        f[omit] = [0; 29];
+        let cut = tails(&f)[f.iter().map(|row| row[8]).sum::<usize>()];
+        for gap in 1..=13 {
+            for a in 2..29 {
+                let mut z = rows(&all, gap, a);
+                let held = z[omit];
+                z[omit] = [0; 29];
+                let t = tails(&z);
+                for h in 0..29 {
+                    let x = z.iter().map(|v| v[h]).sum::<usize>();
+                    let n = t[x];
+                    if n < low {
+                        low = n;
+                        best.clear();
+                    }
+                    if n == low {
+                        best.push((gap, a, h, x, held[h]));
+                    }
+                    rank += usize::from(n < cut);
+                }
+            }
+        }
+        if best.len() == 1 && best[0].0 == 6 && best[0].1 == 27 && best[0].2 == 8 {
+            wins += 1;
+        }
+        let good = true_held.iter().filter(|&&x| x > true_held[8]).count();
+        let tie = true_held.iter().filter(|&&x| x == true_held[8]).count();
+        println!("S{} best {best:?} train {low} f_cut={cut} ahead={rank} held f={} larger={good} same={tie} total={}",SECS[omit],true_held[8],true_held.iter().sum::<usize>());
+    }
+    assert_eq!(wins, 7);
+}
+// Compare the integer convolution with direct rotation of every pair
+// in a small example. Test both an unshifted and a shifted copy of the book.
+fn controls(all: &[Words]) {
+    let mut copy = all.to_vec();
+    for (i, s) in SECS.into_iter().enumerate() {
+        for x in copy[s].iter_mut().flatten() {
+            *x = (*x + (i as u8 * 7 + 4) % 29) % 29;
+        }
+    }
+    for g in 1..=13 {
+        for a in 2..29 {
+            let y = rows(all, g, a);
+            let z = rows(&copy, g, a);
+            for i in 0..8 {
+                for h in 0..29 {
+                    assert_eq!(y[i][h], z[i][(h + i * 7 + 4) % 29]);
+                }
+            }
+            assert_eq!(tails(&y), tails(&z));
+        }
+    }
+    let mut toy = vec![vec![]; 18];
+    toy[7] = vec![vec![4, 2, 2, 18], vec![8, 0, 8]];
+    toy[8] = vec![vec![26, 9, 16, 8, 7, 8]];
+    let d = tails(&rows(&toy, 2, 27));
+    for cutoff in 0..d.len() {
+        let mut hits = 0;
+        for u in 0..29 {
+            for v in 0..29 {
+                let mut total = 0;
+                for (s, k) in [(7, u), (8, v)] {
+                    for w in &toy[s] {
+                        for j in 2..w.len() {
+                            let x = (w[j - 2] as usize + k) % 29;
+                            let y = (w[j] as usize + k) % 29;
+                            if (27 * x + 24) % 29 == y {
+                                total += 1;
+                            }
+                        }
+                    }
+                }
+                if total >= cutoff {
+                    hits += 1u64
+                }
+            }
+        }
+        assert_eq!(hits * 29u64.pow(6), d[cutoff]);
+    }
+    println!("Checked 351 shifted tables and all 841 toy rotations.");
+}
+fn main() {
+    let all = parts();
+    assert_eq!(all[10].iter().map(Vec::len).collect::<Vec<_>>(), [4, 5]);
+    let r = rows(&all, 6, 27);
+    assert_eq!(r.iter().flatten().sum::<usize>(), 1290);
+    let target = r.iter().map(|y| y[8]).sum::<usize>();
+    assert_eq!(target, 80);
+    let t = tails(&r);
+    let thresh = t[target];
+    assert_eq!(thresh, 247606);
+    println!(
+        "single fixed tail {} of {DEN}, {:.11e}",
+        thresh,
+        thresh as f64 / DEN as f64
+    );
+    for (i, v) in r.iter().enumerate() {
+        println!(
+            "S{} contributes {} of {} pairs, tie or better at {:?} {v:?}",
+            SECS[i],
+            v[8],
+            v.iter().sum::<usize>(),
+            (0..29).filter(|&j| v[j] >= v[8]).collect::<Vec<_>>()
+        );
+    }
+    controls(&all);
+    let mut todo = vec![];
+    let mut scanned = 0;
+    let mut actual = vec![];
+    for gap in 1..=13 {
+        let mut best = (DEN, 0, 0, 0);
+        for a in 2..29 {
+            let y = rows(&all, gap, a);
+            let tail = tails(&y);
+            for h in 0..29 {
+                let score = y.iter().map(|b| b[h]).sum::<usize>();
+                scanned += 1;
+                if tail[score] < best.0 {
+                    best = (tail[score], a, h, score);
+                }
+                if tail[score] <= thresh {
+                    actual.push((gap, a, h, score, tail[score]));
+                }
+            }
+            let cut = tail.iter().position(|&w| w <= thresh).unwrap();
+            if tail[cut] > 0 {
+                todo.push(Band::new(gap, a, y, cut, tail[cut]));
+            }
+        }
+        println!("gap={gap}, lowest tail numerator, slope, centre, hits = {best:?}");
+    }
+    assert_eq!(scanned, 10179);
+    assert_eq!(actual, [(6, 27, 8, 80, 247606)]);
+    println!(
+        "scanned {scanned} real {actual:?} possible tables {}",
+        todo.len()
+    );
+    // At fixed gap and slope, each assignment of section rotations
+    // corresponds to 29 possible centres. Remove the common rotation by
+    // fixing the first section. Within a bucket keep two more rotations
+    // fixed. A set bit is one five-rotation suffix, counted once globally.
+    todo.sort_by_key(|e| (e.gap != 6, e.a != 27, e.gap, e.a));
+    let mut bits = vec![0u64; M.div_ceil(64)];
+    let mut counts = vec![[0u64; 2]; todo.len()];
+    for i in 0..29 {
+        for j in 0..29 {
+            bits.fill(0);
+            for (e, n) in todo.iter().zip(&mut counts) {
+                e.mark(i, j, &mut bits, n);
+            }
+        }
+    }
+    for (e, c) in todo.iter().zip(&counts) {
+        assert_eq!(e.ways, c[0]);
+    }
+    for mode in 0..3 {
+        let mut raw = 0;
+        let mut union = 0;
+        for (e, c) in todo.iter().zip(&counts) {
+            if mode < 2 && e.gap != 6 || mode == 0 && e.a != 27 {
+                continue;
+            }
+            raw += c[0];
+            union += c[1];
+        }
+        assert_eq!(union, [247606, 4290045, 44363952][mode]);
+        println!(
+            "mode {mode} before dedup {raw}, union {union} of {}, probability {:.12e}",
+            DEN / 29,
+            union as f64 / (DEN / 29) as f64
+        );
+    }
+    omit();
+}
