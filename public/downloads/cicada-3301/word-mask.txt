@@ -1,0 +1,126 @@
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const LETTERS: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type Row = Vec<usize>;
+fn word(s: &str) -> Row {
+    s.chars()
+        .map(|c| ABC.chars().position(|z| z == c).unwrap())
+        .collect()
+}
+// Pack up to 12 runes in 60 bits. Bit 60-63 are not used.
+type Lex = Vec<Vec<u64>>;
+const MAX: usize = 12;
+fn insert(w: &[usize], d: &mut Lex) {
+    if (2..=MAX).contains(&w.len()) {
+        d[w.len()].push(w.iter().rev().fold(0u64, |z, &x| z * 32 + x as u64));
+    }
+}
+fn convert(bytes: &[u8], run: &mut Row, d: &mut Lex) {
+    if bytes.is_empty() {
+        insert(run, d);
+        return;
+    }
+    if run.len() == MAX {
+        return;
+    }
+    for (n, token) in LETTERS.iter().enumerate() {
+        if bytes.starts_with(token.as_bytes()) {
+            run.push(n);
+            convert(&bytes[token.len()..], run, d);
+            run.pop();
+        }
+    }
+    for (chunk, q) in [
+        ("Q", 5),
+        ("K", 5),
+        ("V", 1),
+        ("Z", 15),
+        ("NG", 21),
+        ("IO", 27),
+        ("WH", 7),
+        ("PH", 0),
+        ("SH", 15),
+        ("CK", 5),
+        ("CH", 5),
+    ] {
+        if bytes.starts_with(chunk.as_bytes()) {
+            run.push(q);
+            convert(&bytes[chunk.len()..], run, d);
+            run.pop();
+        }
+    }
+    if bytes.starts_with(b"QU") && run.len() + 2 <= MAX {
+        run.extend([5, 7]);
+        convert(&bytes[2..], run, d);
+        run.truncate(run.len() - 2)
+    }
+}
+fn dict(paths: &[String]) -> Lex {
+    let mut d = vec![vec![]; MAX + 1];
+    d[1] = vec![10, 24];
+    for path in paths {
+        if path.ends_with(".lex") {
+            let packed = fs::read(path).unwrap();
+            let mut i = 0;
+            while i < packed.len() {
+                let n = packed[i] as usize;
+                i += 1;
+                let vals: Row = packed[i..i + n].iter().map(|&x| x as usize).collect();
+                insert(&vals, &mut d);
+                i += n
+            }
+        } else if path.ends_with("solved.runes") {
+            for line in fs::read_to_string(path).unwrap().lines() {
+                insert(&word(line), &mut d)
+            }
+        } else {
+            let text = fs::read_to_string(path).unwrap().to_ascii_uppercase();
+            for w in text
+                .split(|x: char| !x.is_ascii_uppercase())
+                .filter(|w| w.len() >= 2 && w.len() <= 36)
+            {
+                convert(w.as_bytes(), &mut vec![], &mut d)
+            }
+        }
+        for entries in &mut d {
+            entries.sort_unstable();
+            entries.dedup()
+        }
+        println!(
+            "{} {:?}",
+            path.rsplit('/').next().unwrap(),
+            d.iter().map(Vec::len).collect::<Vec<_>>()
+        )
+    }
+    d
+}
+fn show(v: u64, n: usize) -> String {
+    (0..n)
+        .map(|i| LETTERS[(v >> (i * 5) & 31) as usize])
+        .collect()
+}
+fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    let d = dict(&args[1..]);
+    for mask in [
+        vec![31, 31, 7, 23, 31, 25, 31, 25, 3, 31, 10, 12],
+        vec![22, 31, 13, 27, 31, 5, 15, 31],
+        vec![23, 23],
+    ] {
+        let n = mask.len();
+        let candidates = d[n]
+            .iter()
+            .filter(|&&v| {
+                (0..n).all(|i| {
+                    ((v >> (5 * i)) & 31) != 0
+                        && (mask[i] == 31 || ((v >> (5 * i)) & 31) == mask[i])
+                })
+            })
+            .map(|&v| show(v, n))
+            .collect::<Vec<_>>();
+        println!("{mask:?} tested={} examples={candidates:?}", d[n].len());
+    }
+}

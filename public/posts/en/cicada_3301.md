@@ -1182,6 +1182,36 @@ What if the openings are different? We took the solved sections one at a time an
 
 We still don’t know which cipher these pages use.
 
+## December 15, 2026, a word called B
+
+The master asks a man who he is. The man says he’s a professor. The master’s reply starts with THAT IS WHAT YOU DO NOT. Keep reading and you get WHO YOU ARE.
+
+Could the unsolved pages repeat part of the professor’s story? We could make the last six words of [pages 3–7](https://raw.githubusercontent.com/relikd/LiberPrayground/719380ebee0523ad7f2fbf389c6f960d51bea5a4/pages/p3-7.txt) read THAT IS WHAT YOU DO NOT. We even got all 1,145 runes to encrypt back to the page.
+
+The catch is 43 runes before THAT. There’s a word there that has to read B.
+
+### Where the B comes from
+
+We used the same prime table. Divide the current prime by 29 and use the remainder to pick a slot. Each slot holds a fixed shift. This time we could also multiply each letter by a number from 1 through 28 before adding the shift. We had to stick with that multiplier for the whole section. An F in the message still goes straight onto the page without using a prime. We tried every starting prime from index 0 through 12,955, counting 2 as prime number zero.
+
+There are 29 pairs of six-word passages with matching word lengths, one passage solved and one unsolved. We kept the word breaks and section boundaries but ignored other punctuation. In relikd’s transcription there’s a blank line between the words we’re calling THAT and IS.
+
+Of the 7,637,644 combinations left to check after accounting for the Fs, just one worked. The multiplier is 11 and THAT starts at prime index 4,033. That’s as long a passage as we can borrow under these rules. Seven words would give us two overlapping six-word matches.
+
+![The O in DO forces a shift of 24. For the earlier one-rune word, only B prints the observed 8.](/images/cicada-3301/one-b.svg)
+
+There’s no printed F between the lone word and the O in DO, so we know exactly how far to count back. The two primes land in the same slot. The O is worth 3. Eleven times 3 gives 33. Add 24 and we get 57, which leaves the 28 we see on the page. Now use that same 24 at the earlier word.
+
+All 27 one-rune words in the solved pages read A or I. If that holds here, the six words are out. Even if we accept B, the word just before THAT has to fit `? ? W D ? AE ? AE O ? I EO`. None of the 48,500 twelve-rune spellings in our list fit.
+
+### How far can we get with A or I?
+
+Five words. On pages 0–2 we can put HERE THE MAN WAS GETTING into the text and get all 729 runes back. The next word comes out DD. DD is in the word list. Look two words before HERE, though, and we need `OE ? P IA ? C S ?`. None of the 84,602 eight-rune spellings work.
+
+We tried every five-word match. Of 53,101,916 combinations, 25,317 got through the first checks with A or I. We gave each nearby word a separate chance to fit, even letting the guesses disagree with one another. Every combination failed on at least one word.
+
+Change the dictionary and those results could change. The lone B follows from the six-word guess and the cipher rules alone. We still haven’t deciphered a new page.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1477,3 +1507,24 @@ rustc --edition 2021 -O --crate-name confirm confirm.txt -o confirm
 ./between 0 12955 12
 ./confirm 12956 12 p40-53.txt p54-55.txt
 ```
+
+To check the B and the two Ds, save [pages 3–7](https://raw.githubusercontent.com/relikd/LiberPrayground/719380ebee0523ad7f2fbf389c6f960d51bea5a4/pages/p3-7.txt) and [pages 0–2](https://raw.githubusercontent.com/relikd/LiberPrayground/719380ebee0523ad7f2fbf389c6f960d51bea5a4/pages/p0-2.txt) beside the [Rust replay](/downloads/cicada-3301/one-b.txt). It uses an example table for each section. It also shows which letters the guessed words force on their own.
+
+```sh
+rustc --edition 2021 -O --crate-name one_b one-b.txt -o one-b
+./one-b p3-7.txt p0-2.txt
+```
+
+For the [full search](/downloads/cicada-3301/echoes.txt) and the [three word patterns](/downloads/cicada-3301/word-mask.txt), use the same `liber_primus_master.txt` and `words_alpha.txt` as above. Each run of the search also checks 56 examples we made up, two for each multiplier.
+
+```sh
+rustc --edition 2021 -O --crate-name echoes echoes.txt -o echoes
+./echoes 6 28
+./echoes 5 28 words_alpha.txt
+rustc --edition 2021 -O --crate-name word_mask word-mask.txt -o word-mask
+./word-mask words_alpha.txt
+```
+
+The six counts on the last line give the pairs with matching lengths, the pairs still possible after checking Fs, the number of combinations tried, the ones that agree on all the shifts in the guess, the ones that can reach both ends of the section, and the ones that pass the last test. A combination counts the two word positions, the multiplier and the prime index at the guess. Different starts for the section can lead to the same combination.
+
+For six words the last test requires A or I. For five we require A or I from the start and finish by checking words of two to twelve runes within five words on either side. Each trial fixes the shifts at the guess and at the word under test. An unassigned slot can take a different value each time we use it. A failure with that much freedom rules out every fixed table for that guess.

@@ -1,0 +1,615 @@
+use std::fs;
+const ABC: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const LETTERS: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type Row = Vec<usize>;
+type Table = [usize; 29];
+const BLANK: usize = 31;
+fn word(s: &str) -> Row {
+    s.chars()
+        .map(|c| ABC.chars().position(|z| z == c).unwrap())
+        .collect()
+}
+fn stream() -> Row {
+    let mut ps = vec![2];
+    for i in (3..).step_by(2) {
+        if !ps.iter().take_while(|&&x| x * x <= i).any(|&x| i % x == 0) {
+            ps.push(i)
+        }
+        if ps.len() == 17000 {
+            break;
+        }
+    }
+    ps.into_iter().map(|x| x % 29).collect()
+}
+fn parts() -> Vec<Vec<Row>> {
+    let t = fs::read_to_string("liber_primus_master.txt").unwrap();
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ABC.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ABC.chars().position(|r| c == r).unwrap() as usize)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn latin(v: &[Row]) -> String {
+    v.iter()
+        .map(|w| w.iter().map(|&x| LETTERS[x as usize]).collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn decode(all: &[Vec<Row>]) -> Vec<Vec<Row>> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as usize;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn shift(c: &[Row], p: &[Row], ps: &Row, mut h: usize, m: usize) -> Option<Table> {
+    let mut z = [BLANK; 29];
+    assert_eq!(c.len(), p.len());
+    for (cy, pl) in c.iter().zip(p) {
+        assert_eq!(cy.len(), pl.len());
+        for (&x, &y) in cy.iter().zip(pl) {
+            if y == 0 {
+                if x != 0 {
+                    return None;
+                }
+                continue;
+            }
+            let r = ps[h];
+            let v = (x + 29 - (y * m % 29)) % 29;
+            if z[r] != BLANK && z[r] != v {
+                return None;
+            }
+            z[r] = v;
+            h += 1
+        }
+    }
+    Some(z)
+}
+
+// Pack up to 12 runes in 60 bits. Bit 60-63 are not used.
+type Lex = Vec<Vec<u64>>;
+const MAX: usize = 12;
+fn insert(w: &[usize], d: &mut Lex) {
+    if (2..=MAX).contains(&w.len()) {
+        d[w.len()].push(w.iter().rev().fold(0u64, |z, &x| z * 32 + x as u64));
+    }
+}
+fn convert(bytes: &[u8], run: &mut Row, d: &mut Lex) {
+    if bytes.is_empty() {
+        insert(run, d);
+        return;
+    }
+    if run.len() == MAX {
+        return;
+    }
+    for (n, token) in LETTERS.iter().enumerate() {
+        if bytes.starts_with(token.as_bytes()) {
+            run.push(n);
+            convert(&bytes[token.len()..], run, d);
+            run.pop();
+        }
+    }
+    for (chunk, q) in [
+        ("Q", 5),
+        ("K", 5),
+        ("V", 1),
+        ("Z", 15),
+        ("NG", 21),
+        ("IO", 27),
+        ("WH", 7),
+        ("PH", 0),
+        ("SH", 15),
+        ("CK", 5),
+        ("CH", 5),
+    ] {
+        if bytes.starts_with(chunk.as_bytes()) {
+            run.push(q);
+            convert(&bytes[chunk.len()..], run, d);
+            run.pop();
+        }
+    }
+    if bytes.starts_with(b"QU") && run.len() + 2 <= MAX {
+        run.extend([5, 7]);
+        convert(&bytes[2..], run, d);
+        run.truncate(run.len() - 2)
+    }
+}
+fn dict(paths: &[String]) -> Lex {
+    let mut d = vec![vec![]; MAX + 1];
+    d[1] = vec![10, 24];
+    for path in paths {
+        if path.ends_with(".lex") {
+            let packed = fs::read(path).unwrap();
+            let mut i = 0;
+            while i < packed.len() {
+                let n = packed[i] as usize;
+                i += 1;
+                let vals: Row = packed[i..i + n].iter().map(|&x| x as usize).collect();
+                insert(&vals, &mut d);
+                i += n
+            }
+        } else if path.ends_with("solved.runes") {
+            for line in fs::read_to_string(path).unwrap().lines() {
+                insert(&word(line), &mut d)
+            }
+        } else {
+            let text = fs::read_to_string(path).unwrap().to_ascii_uppercase();
+            for w in text
+                .split(|x: char| !x.is_ascii_uppercase())
+                .filter(|w| w.len() >= 2 && w.len() <= 36)
+            {
+                convert(w.as_bytes(), &mut vec![], &mut d)
+            }
+        }
+        for entries in &mut d {
+            entries.sort_unstable();
+            entries.dedup()
+        }
+        println!(
+            "{} {:?}",
+            path.rsplit('/').next().unwrap(),
+            d.iter().map(Vec::len).collect::<Vec<_>>()
+        )
+    }
+    d
+}
+#[derive(Clone)]
+struct Track {
+    symbols: Row,
+    marked: Vec<bool>,
+    ends: Row,
+}
+impl Track {
+    fn new(words: &[Row]) -> Self {
+        let mut t = Self {
+            symbols: vec![],
+            marked: vec![],
+            ends: vec![0],
+        };
+        for w in words {
+            for &x in w {
+                t.symbols.push(x);
+                t.marked.push(w.len() == 1)
+            }
+            t.ends.push(t.symbols.len())
+        }
+        t
+    }
+    fn fs(&self, l: usize, r: usize) -> usize {
+        self.symbols[l..r].iter().filter(|&&x| x == 0).count()
+    }
+    // The bit number is the count of *consumed primes* at printed Fs.
+    // At every position the rest of the prime count is deterministic.
+    fn possible(
+        &self,
+        ps: &Row,
+        z: &Table,
+        m: usize,
+        l: usize,
+        r: usize,
+        h: usize,
+        back: bool,
+        min_copy: usize,
+        max_copy: usize,
+        ai: bool,
+    ) -> bool {
+        // Keep live copy counts, descending so transitions read the previous row.
+        let mut live = [false; 144];
+        live[0] = true;
+        let (mut lo, mut hi) = (0, 0);
+        for off in 0..r - l {
+            let i = if back { r - 1 - off } else { l + off };
+            let x = self.symbols[i];
+            let one = ai && self.marked[i];
+            let copy = x == 0 && !one;
+            if copy && hi < max_copy {
+                hi += 1;
+            }
+            for j in (lo..=hi).rev() {
+                let mut yes = copy && j > lo && live[j - 1];
+                if !yes && live[j] && (!back || h + j > off) {
+                    let at = if back { h + j - off - 1 } else { h + off - j };
+                    let k = z[ps[at]];
+                    yes = k == BLANK
+                        || (x != k && (!one || (k + 24 * m) % 29 == x || (k + 10 * m) % 29 == x))
+                }
+                live[j] = yes;
+            }
+            while lo <= hi && !live[lo] {
+                lo += 1
+            }
+            if lo > hi {
+                return false;
+            }
+            while !live[hi] {
+                hi -= 1
+            }
+        }
+        hi >= min_copy
+    }
+    fn outside(
+        &self,
+        ps: &Row,
+        z: &Table,
+        m: usize,
+        start: usize,
+        end: usize,
+        h: usize,
+        k: usize,
+        ai: bool,
+    ) -> bool {
+        if h > start + 12955 {
+            return false;
+        }
+        self.possible(
+            ps,
+            z,
+            m,
+            0,
+            start,
+            h,
+            true,
+            start.saturating_sub(h),
+            start + 12955 - h,
+            ai,
+        ) && self.possible(ps, z, m, end, self.symbols.len(), k, false, 0, 143, ai)
+    }
+}
+fn supports(
+    t: &Track,
+    p: &Row,
+    d: &Lex,
+    z: &Table,
+    m: usize,
+    a: usize,
+    b: usize,
+    h: usize,
+    end: usize,
+    at: usize,
+    ai: bool,
+) -> Option<u64> {
+    let (l, r) = (t.ends[at], t.ends[at + 1]);
+    let (left, g1, g2) = if r <= a {
+        (true, r, a)
+    } else {
+        assert!(l >= b);
+        (false, b, l)
+    };
+    let n = r - l;
+    assert!(n <= MAX);
+    for count in 0..=t.fs(g1, g2) {
+        let gap = g2 - g1 - count;
+        if left && h < gap {
+            continue;
+        }
+        let pos = if left { h - gap } else { end + gap };
+        // With no printed F the prime index of each letter is known.
+        // Compare the forced letters in one operation before testing the rest.
+        let (mut mask, mut pattern) = (0u64, 0u64);
+        if t.fs(l, r) == 0 {
+            if left && pos < n {
+                continue;
+            }
+            let first = if left { pos - n } else { pos };
+            let inv = (1..=28).find(|i| i * m % 29 == 1).unwrap();
+            for j in 0..n {
+                let shift = z[p[first + j]];
+                if shift == BLANK {
+                    continue;
+                }
+                let rune = (29 + t.symbols[l + j] - shift) * inv % 29;
+                pattern |= (rune as u64) << (5 * j);
+                mask |= 31u64 << (5 * j);
+            }
+        }
+        'cand: for &v in &d[n] {
+            if v & mask != pattern {
+                continue;
+            }
+            let mut fresh = *z;
+            let mut loc = pos;
+            for j in 0..n {
+                let off = if left { r - 1 - j } else { l + j };
+                let y = ((v >> (5 * (off - l))) & 31) as usize;
+                let x = t.symbols[off];
+                if y == 0 {
+                    if x != 0 {
+                        continue 'cand;
+                    }
+                    continue;
+                }
+                if left {
+                    if loc == 0 {
+                        continue 'cand;
+                    }
+                    loc -= 1
+                }
+                let slot = p[loc];
+                if !left {
+                    loc += 1
+                }
+                let shift = (x + 29 - (m * y) % 29) % 29;
+                if fresh[slot] != BLANK && fresh[slot] != shift {
+                    continue 'cand;
+                }
+                fresh[slot] = shift;
+            }
+            if !t.possible(
+                p,
+                &fresh,
+                m,
+                g1,
+                g2,
+                if left { pos } else { end },
+                false,
+                count,
+                count,
+                ai,
+            ) {
+                continue;
+            }
+            if t.outside(
+                p,
+                &fresh,
+                m,
+                l.min(a),
+                r.max(b),
+                if left { loc } else { h },
+                if left { end } else { loc },
+                ai,
+            ) {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
+// Construct a short book with an independently chosen full table. Both sides
+// contain copied Fs and the text includes single-rune words and an encrypted F.
+fn controls(ps: &Row, d: &Lex) {
+    let mut count = 0;
+    for m in 1..=28 {
+        let h0 = 1000 + m;
+        let pl = vec![
+            vec![24],
+            vec![0, 3, 4],
+            vec![10, 15],
+            vec![16, 3],
+            vec![0, 4, 3, 19],
+            vec![2, 18],
+            vec![7, 3, 4, 23],
+            vec![3, 0],
+            vec![8, 18],
+            vec![0, 3, 4],
+            vec![10],
+        ];
+        let mut z = std::array::from_fn(|j| (j * j + 2 * m) % 29);
+        z[ps[h0 + 2]] = (29 - 4 * m % 29) % 29;
+        let mut cy = pl.clone();
+        let mut q = h0;
+        let mut start = vec![];
+        for w in &mut cy {
+            start.push(q);
+            for x in w {
+                if *x != 0 {
+                    *x = (*x * m + z[ps[q]]) % 29;
+                    q += 1;
+                }
+            }
+        }
+        assert_eq!(cy[1][2], 0);
+        let t = Track::new(&cy);
+        for n in [5, 6] {
+            let (a, b) = (t.ends[3], t.ends[3 + n]);
+            let h = start[3];
+            let k = start[3 + n];
+            let key = shift(&cy[3..3 + n], &pl[3..3 + n], ps, h, m).unwrap();
+            for given in [key, z] {
+                assert!(t.outside(ps, &given, m, a, b, h, k, true));
+                if d[2].is_empty() {
+                    continue;
+                }
+                for j in (0..3).chain(3 + n..pl.len()) {
+                    assert!(supports(&t, ps, d, &given, m, a, b, h, k, j, true).is_some());
+                    count += 1;
+                }
+            }
+        }
+    }
+    println!("controls=56 word_tests={count}");
+}
+
+// Run with 6 28 for all six-word trials, ignoring single-letter restrictions
+// until the last count. Run with 5 28 words_alpha.txt to require A/I and
+// dictionary support for each tested neighbour separately. No resets in a section.
+// Counts: length matches, F compatible, alignments, consistent phrase,
+// viable left and right walks, passes the extra test. Unit is m=1 only.
+fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    let n: usize = args[1].parse().unwrap();
+    let mult: usize = args[2].parse().unwrap();
+    assert!(mult >= 1 && mult <= 28);
+    let ai = n == 5;
+    let d = dict(&args[3..]);
+    let all = parts();
+    let known = decode(&all);
+    let ps = stream();
+    controls(&ps, &d);
+    assert!(n == 5 || n == 6);
+    assert!(n == 6 || args.len() >= 4);
+    let mut tot = [0usize; 6];
+    let mut unit = [0usize; 2];
+    let mut slots = 0;
+    for t in 7..=15 {
+        let tr = Track::new(&all[t]);
+        assert!(tr.fs(0, tr.symbols.len()) < 144);
+        for (i, ww) in all[t].windows(n).enumerate() {
+            let a = tr.ends[i];
+            let b = tr.ends[i + n];
+            let lf = tr.fs(0, a);
+            for s in SOLVED {
+                for (j, pair) in known[s].windows(n).enumerate() {
+                    if pair.iter().zip(ww).any(|(a, b)| a.len() != b.len()) {
+                        continue;
+                    }
+                    tot[0] += 1;
+                    if pair
+                        .iter()
+                        .flatten()
+                        .zip(ww.iter().flatten())
+                        .any(|(&x, &y)| x == 0 && y != 0)
+                    {
+                        continue;
+                    }
+                    tot[1] += 1;
+                    let steps = pair.iter().flatten().filter(|&&v| v != 0).count();
+                    let mut stats = [0usize; 4];
+                    let mut checks = vec![];
+                    for off in 0..5 {
+                        for q in [i.checked_sub(off + 1), Some(i + n + off)]
+                            .into_iter()
+                            .flatten()
+                        {
+                            if q < all[t].len() && (2..=MAX).contains(&all[t][q].len()) {
+                                checks.push(q)
+                            }
+                        }
+                    }
+                    checks.sort_by_key(|&u| {
+                        (
+                            tr.fs(tr.ends[u], tr.ends[u + 1]) > 0,
+                            std::cmp::Reverse(all[t][u].len()),
+                        )
+                    });
+                    for h in a - lf..a + 12956 {
+                        for m in 1..=mult {
+                            stats[0] += 1;
+                            let Some(z) = shift(ww, pair, &ps, h, m) else {
+                                continue;
+                            };
+                            stats[1] += 1;
+                            if !tr.outside(&ps, &z, m, a, b, h, h + steps, ai) {
+                                continue;
+                            }
+                            stats[2] += 1;
+                            if m == 1 {
+                                unit[0] += 1
+                            }
+                            if n == 6 {
+                                let with_ai = tr.outside(&ps, &z, m, a, b, h, h + steps, true);
+                                println!("free t={t} i={i} s={s} j={j} h={h} m={m} A/I={with_ai}");
+                                if with_ai {
+                                    stats[3] += 1;
+                                    if m == 1 {
+                                        unit[1] += 1
+                                    }
+                                }
+                                continue;
+                            }
+                            if !checks.iter().all(|&u| {
+                                supports(&tr, &ps, &d, &z, m, a, b, h, h + steps, u, ai).is_some()
+                            }) {
+                                continue;
+                            }
+                            stats[3] += 1;
+                            if m == 1 {
+                                unit[1] += 1
+                            }
+                            println!("survivor t={t} i={i} s={s} j={j} h={h} m={m}");
+                        }
+                    }
+                    for r in 0..4 {
+                        tot[r + 2] += stats[r]
+                    }
+                    if stats[2] > 0 {
+                        slots += 1;
+                        println!(
+                            "section={t} w={i} from={s}.{j} stats={stats:?} checks={checks:?} {}",
+                            latin(pair)
+                        )
+                    }
+                }
+            }
+        }
+        println!(
+            "through {t} n={n} multipliers={mult} counts={tot:?} placements={slots} unit={unit:?}"
+        );
+    }
+}
