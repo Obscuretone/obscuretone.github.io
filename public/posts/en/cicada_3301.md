@@ -1410,6 +1410,16 @@ In `ASTROLABICAL` the dial stops on both Ls. Carry on with the same key and you 
 
 That’s where all eight settings failed. **None could read the word before it** with the same list and the same key. An unusual spelling or a key that starts over at each word could get around that test. I wouldn’t count the tea.
 
+I was giving the previous word a lot of say in this. So we let all eight keys run for another 1,431 runes. There are 126 words of five runes or more in that stretch. Each key missed all 126. For comparison, the original word list alone recognizes 225 of the 228 words that long in the parts we can read.
+
+### What if the key starts over at every word?
+
+Take two words of the same length. Suppose the key adds 17 to the second letter of each. Subtract one result from the other and the 17 disappears. Keep going down the two words and you can test a key without knowing a single letter of it.
+
+We picked a pair in each of the eight long sections, leaving page 27 out. We even let each word have its own extra shift on top of the key. **In all eight sections the first pair failed.** We could put any numbers we liked in the key and still couldn’t get two words from our list.
+
+That leaves room for a different spelling, a different way of numbering the moves or a key that starts at a different place each time.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1856,3 +1866,7 @@ Keep the printed word breaks. Within each section subtract the preceding printed
 For a nonzero move d, try two ways of numbering the moves. Use d − 1 or the exponent e for which 2 to the power e gives d modulo 29. Set that number equal to `a × letter + b × key + c` modulo 28. Try all 12 invertible multipliers for each of a and b and all 28 constants for c. The key uses either the rune number or its Gematria prime, reduced modulo 28. Either advance the key on a zero or hold it still. Keep the same convention across spaces.
 
 The search compares differences so that c drops out. Nine nonzero moves inside the word leave 174 matches across 83,900,000 walks, including duplicate streams. The move into the word cuts that to eight. Four pass on the right, zero on the left. The second Rust implementation used another transcription and checked all ten moves together. It got the same eight. The download also checks four examples with known words on either side.
+
+The same download checks the later words and the eight pairs. For each long section take the longest length that occurs at least twice without a zero move into or inside the word. Skip the first word and, in section 13, the first 101 words to stay clear of page 27. Use the first two qualifying words in print order. Their lengths range from 10 to 13.
+
+Ignore the first letter of each candidate spelling. For the rest, allow a separate key value at every position and an extra constant per word. Keep the move numbering, the special rune and the letter multiplier the same within a pair. Subtract across the two words to remove the key, then subtract the first remaining difference from all the others to remove the extra constant. Compare against the dictionary before adding the compound. The checker prints the selected word numbers and recovers a planted example in each section.
