@@ -1354,6 +1354,20 @@ I tried letting each section choose its own formula. For the three long words on
 
 All of this depends on the dots marking words and on our word list having a spelling for each one. We still don’t know what the word on page 55 says.
 
+### What if the key never repeats inside a word?
+
+I wanted a check that didn’t depend on a dictionary. So I went back to counting pairs like the two Rs in *circumference*.
+
+This time I gave every position its own setting. Fourteen is enough for the longest word. We start over at each word and count from either the beginning or the end, using the same direction throughout. Each word can still have its own scrambled alphabet. I left out the spare runes and the trick for breaking up doubles.
+
+With H as the centre, we could get 914 matching pairs. Trying every centre and a separate version using addition gave us a maximum of **929**. A second program got the same answer from another transcription.
+
+![The largest possible count is 929 pairs. Drawing words of matching lengths from the seven clue texts gives a mean of 1,014.](/images/cicada-3301/fourteen.svg)
+
+There’s a catch in that curve. If a word occurs fifty times in the clue texts, I gave it fifty chances to get picked. Give each distinct rune spelling one chance and the share of draws with 929 pairs or fewer goes from 0.51% to 3.49%.
+
+The ceiling of 929 comes from the runes on the page and the rules we tried. How surprised I should be by that number depends on what I think the writer would have written.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1757,3 +1771,18 @@ The checker tries the rune spellings in the word list and the solved pages. For 
 Look for `S15 word 726`. The two formulas still in play before that word were `25x + 17` and `27x + 6`. The program also checks whether the shifts can repeat within a section. The last number in each `shared` array allows any permutation, nonzero scale and offset. It checks every matching set of shifts, including the ones that need extra changes to break up doubles.
 
 The first lines compare the two distances on the same 1,290 positions. Leave out one long section at a time and rank the formulas on the other seven. At distance six, `24 − 2x` won outright all eight times. At five, copying the rune won outright three times and tied once. We already knew both patterns from this text. The last line checks 812 examples with known answers.
+
+For [fourteen positions](/downloads/cicada-3301/fourteen.txt), the first command after compilation needs only `liber_primus_master.txt`. The other two use the seven files in `books` from the hidden spaces test.
+
+```sh
+rustc --edition 2021 -O --crate-name fourteen fourteen.txt -o fourteen
+./fourteen
+./fourteen books
+./fourteen books plot
+```
+
+Pick one centre. Each position gets any nonzero multiplier on the distance from that centre, modulo 29. In the addition version each position gets any shift. Leave the first position alone because its setting can go into the word’s own alphabet. The two directions give us `2 × (29 × 28¹³ + 29¹³)` settings, including equivalents.
+
+For each pair of positions that don’t touch, make a table of how many matches each relative setting gives. When we know some settings, give each remaining position its best score against the ones we know. For pairs with neither end fixed, take the best score separately for each pair. If even that total can’t beat the record, skip those settings.
+
+The winner counts from the start, with centre 26. The program prints the multipliers and puts all 12,956 runes back. It doesn’t identify the scrambled alphabets. The chart uses `style0` and the next line labelled `types` gives the comparison. The last command prints the probability for each count through 1,250.
