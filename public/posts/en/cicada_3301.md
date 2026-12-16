@@ -1476,6 +1476,24 @@ We did the count across all 78 words, including groups where every pair works bu
 
 For comparison, the original list missed just one of the 106 words of seven runes or more on the pages we can read. The two samples could have different vocabularies. I’d need a good reason to expect that many unfamiliar words here before I’d bet on either key.
 
+## December 15, 2026, the nine red runes
+
+The warning at the front of the book tells us to leave the words and their numbers alone. Add up the four words THE MESSAGE CONTAINED WITHIN using [the primes assigned to the runes](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/decoded/DECODED-PAGES.md) and you get 72 + 425 + 421 + 115. That’s 1033, the sum of each row of the Wisdom square.
+
+How easy is it to find a number that way? I could get all 13 distinct numbers in the square whose rows add up to 3301 by adding up consecutive words on the solved pages. Then I shuffled the words within each section. **20,627 of 32,768 shuffles** gave me all 13 numbers too.
+
+There’s a shorter test on [page 15](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/15.jpg). Above the [number spiral](https://cicadanotebook.com/sessions/3.html) are nine red runes. The first four, ᚠᚢᛚᛗ, add up to 149. Subtract that from 3301 and there’s 3152 in the top row.
+
+![The first word gives 149. The second gives 489, which becomes 463 if we subtract both groups of thirteen dots.](/images/cicada-3301/heading-sums.svg)
+
+The second word, ᚪᛠᚣᛟᚪ, adds up to 489. That’s higher than any of the other 316 five-rune words on pages 0 through 55. The closest prime in the spiral is 463. I went back to the picture to see if I could account for the difference. There are thirteen dots at each end of the line.
+
+I chose to subtract the dots **after** I saw the gap of 26. I left out the single dot between the words. And I only did it for the second word.
+
+So I let either word add or subtract 1, 13, 26 or 27, or keep its sum. None of the 73 other printed pairs of four runes followed by five gave two matches. Ignore the spaces and 103 of the other 12,883 stretches of nine runes did. The next red word on the page adds up to 184 and misses even with that much leeway.
+
+I still don’t know what the heading says.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1977,3 +1995,16 @@ Look for groups of words that use the same six to eleven consecutive positions o
 Each failed group needs at least one exception. The program finds the fewest words that touch all the failed groups, counting each word once. The remaining words might still disagree elsewhere, so the count gives a lower bound. The program also checks six examples made with known keys. A second Rust program checked every failed group against another transcription and repeated the count.
 
 Add `proof` to print the failed groups as bit masks. Bit zero represents the first of the 78 words in reading order. To include the extra lists, run `./slot-cover extra` on a Mac with `/usr/share/dict/web2` and `/usr/share/dict/web2a`. Their SHA-256 hashes here were `be41ad97963bf8dabedd5871d5d691596175269d540956b0f9965a885c2bbab9` and `9313e251fee3e56204db2b284346d61c3a80ce613d7a077c5674f15f9cb33ab3`.
+
+For [the nine red runes](/downloads/cicada-3301/heading-sums.txt), save the file next to [the transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) named `liber_primus_master.txt`.
+
+```sh
+rustc --edition 2021 -O --crate-name heading_sums heading-sums.txt -o heading-sums
+./heading-sums
+```
+
+For the first comparison, leave out the thirteen words written inside the Wisdom square. The remaining 726 solved words stay in their own sections. Start and stop at any word boundary, even if the phrase crosses punctuation.
+
+For the second, start with Fibonacci indices 0, 1, 2, 3, 5, 8 and continue through 987. Count primes from zero, so index 0 gives 2. The numbers printed in the spiral are the absolute differences between 3301 and those sixteen primes. Start at the red 3299, go right and keep turning clockwise as the spiral grows.
+
+The checker compares word sums with the primes used to build the spiral. The fixed test subtracts 26 from the second sum only. The flexible test allows the adjustments above, separately for each word. Exclude the caption itself and keep every comparison within one section. The program also tries all 126 ways to choose four of the nine positions for the first group. One passes the fixed test and three pass the flexible test. The dot counts come from the image. The transcription alone can’t tell you how many dots the artist drew.

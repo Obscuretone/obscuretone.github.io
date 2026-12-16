@@ -1,0 +1,275 @@
+// Page 15, zero-based numbering in the second release of Liber Primus.
+// Standalone. Run beside liber_primus_master.txt. All exploratory counts use
+// the original word breaks unless explicitly described as sliding windows.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn primes(count: usize) -> Vec<i32> {
+    let mut p = vec![];
+    let mut ok = vec![true; 20 * count + 256];
+    for i in 2..ok.len() {
+        if !ok[i] {
+            continue;
+        }
+        p.push(i as i32);
+        if p.len() == count {
+            return p;
+        }
+        if i <= ok.len() / i {
+            for j in (i * i..ok.len()).step_by(i) {
+                ok[j] = false
+            }
+        }
+    }
+    panic!()
+}
+const SOLVED: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 16, 17];
+fn decode(all: &[Words]) -> Vec<Words> {
+    let keys1 = [23, 10, 1, 10, 9, 10, 16, 26];
+    let keys5 = [0, 10, 4, 0, 1, 19, 0, 18, 4, 18, 9, 0, 18];
+    let p = primes(100);
+    let mut out = all.to_vec();
+    let mut n = 0;
+    let mut words = 0;
+    for s in SOLVED {
+        let mut j = 0;
+        let mut pos = 0;
+        let copies: &[usize] = match s {
+            1 => &[48, 74, 84, 132, 159, 160, 250, 421, 443, 465, 514],
+            5 => &[49, 58],
+            16 => &[56],
+            _ => &[],
+        };
+        for w in &mut out[s] {
+            words += 1;
+            for x in w {
+                if copies.contains(&pos) {
+                    assert_eq!(*x, 0)
+                } else {
+                    let y = *x as i32;
+                    *x = match s {
+                        0 => 28 - y,
+                        3 => 31 - y,
+                        1 => y - keys1[j % 8],
+                        5 => y - keys5[j % 13],
+                        16 => y - p[j] + 1,
+                        _ => y,
+                    }
+                    .rem_euclid(29) as u8;
+                    if !copies.is_empty() {
+                        assert_ne!(*x, 0)
+                    }
+                    j += 1;
+                }
+                pos += 1;
+                n += 1;
+            }
+        }
+    }
+    assert_eq!((n, words), (2977, 739));
+    out
+}
+fn random(s: &mut u64, n: usize) -> usize {
+    *s ^= *s << 13;
+    *s ^= *s >> 7;
+    *s ^= *s << 17;
+    *s as usize % n
+}
+
+fn sum(w: &[u8], p: &[i32]) -> i32 {
+    w.iter().map(|&x| p[x as usize]).sum()
+}
+fn numbers(i: usize) -> Vec<i32> {
+    let raw = data("liber_primus_master.txt");
+    raw.split_once("\n\n")
+        .unwrap()
+        .1
+        .split('$')
+        .nth(i)
+        .unwrap()
+        .split(|x: char| !x.is_ascii_digit())
+        .filter_map(|x| x.parse::<i32>().ok())
+        .collect()
+}
+fn tally(v: &[Vec<i32>], targets: &[i32]) -> usize {
+    let mut used = [false; 1312];
+    for s in SOLVED {
+        let row = &v[s];
+        for i in 0..row.len() {
+            let mut total = 0;
+            for &u in &row[i..] {
+                total += u;
+                if total > 1311 {
+                    break;
+                }
+                used[total as usize] = true
+            }
+        }
+    }
+    targets.iter().filter(|&&x| used[x as usize]).count()
+}
+fn earlier(a: &[Words], p: &[i32]) {
+    let mut plain = decode(a);
+    let n = plain[2].len() - 13;
+    plain[2].truncate(n); // omit the square's visible words
+    let mut v: Vec<Vec<i32>> = plain
+        .iter()
+        .map(|s| s.iter().map(|w| sum(w, p)).collect())
+        .collect();
+    assert_eq!(SOLVED.iter().map(|&s| v[s].len()).sum::<usize>(), 726);
+    let phrase = &v[0][31..35];
+    assert_eq!(phrase.iter().sum::<i32>(), 1033);
+    println!("THE MESSAGE CONTAINED WITHIN = {phrase:?} = 1033");
+    let grid = numbers(6);
+    assert_eq!(grid.len(), 25);
+    assert!(grid.iter().eq(grid.iter().rev()));
+    for i in 0..5 {
+        assert_eq!(grid[5 * i..5 * i + 5].iter().sum::<i32>(), 3301);
+    }
+    let target = &grid[..13];
+    for (j, x) in target.iter().enumerate() {
+        assert!(!target[..j].contains(x))
+    }
+    assert_eq!(tally(&v, target), 13);
+    let mut seed = 33013994836;
+    let mut hits = 0;
+    for _ in 0..32768 {
+        for i in SOLVED {
+            for j in 1..v[i].len() {
+                let k = random(&mut seed, j + 1);
+                v[i].swap(j, k);
+            }
+        }
+        if tally(&v, target) == 13 {
+            hits += 1
+        }
+    }
+    println!("All 13 values in the solved text. Shuffling whole words within sections reproduced all 13 in {hits}/32768 trials.");
+}
+fn hits(a: i32, b: i32, steps: &[i32]) -> [bool; 2] {
+    let flex = |x: i32| {
+        steps
+            .iter()
+            .any(|y| matches!((x - y).abs(), 0 | 1 | 13 | 26 | 27))
+    };
+    [
+        steps.contains(&a) && steps.contains(&(b - 26)),
+        flex(a) && flex(b),
+    ]
+}
+fn main() {
+    let a = parts();
+    let p = primes(988);
+    earlier(&a, &p);
+    let grid = numbers(10);
+    assert_eq!(grid.len(), 16);
+    let mut fib = vec![0, 1, 2];
+    while fib.len() < 16 {
+        let n = fib.len();
+        fib.push(fib[n - 1] + fib[n - 2]);
+    }
+    let steps: Vec<_> = fib.iter().map(|&j| p[j]).collect();
+    let path = [5, 6, 10, 9, 8, 4, 0, 1, 2, 3, 7, 11, 15, 14, 13, 12];
+    for (j, &i) in path.iter().enumerate() {
+        assert_eq!(grid[i], (3301 - steps[j]).abs())
+    }
+    println!("Clockwise steps {steps:?}");
+    let title = &a[10];
+    assert_eq!(title.len(), 2);
+    let lhs = sum(&title[0], &p);
+    let rhs = sum(&title[1], &p);
+    println!(
+        "Page 15 GP sums {lhs} and {rhs}. Dots at the ends of the line are 13 and 13 in the image."
+    );
+    assert_eq!(lhs, 3301 - grid[2]);
+    assert_eq!(rhs - 26, 3301 - grid[7]);
+    let mut count = [0; 2];
+    let mut slide = [0; 2];
+    let (mut pairs, mut windows, mut five, mut peak) = (0, 0, 0, 0);
+    for j in 7..=15 {
+        if j == 10 {
+            continue;
+        }
+        let v = &a[j];
+        for w in v {
+            if w.len() == 5 {
+                five += 1;
+                peak = peak.max(sum(w, &p))
+            }
+        }
+        for w in v.windows(2) {
+            if w[0].len() == 4 && w[1].len() == 5 {
+                pairs += 1;
+                for (i, t) in hits(sum(&w[0], &p), sum(&w[1], &p), &steps)
+                    .into_iter()
+                    .enumerate()
+                {
+                    count[i] += usize::from(t)
+                }
+            }
+        }
+        for w in v.concat().windows(9) {
+            windows += 1;
+            for (i, t) in hits(sum(&w[..4], &p), sum(&w[4..], &p), &steps)
+                .into_iter()
+                .enumerate()
+            {
+                slide[i] += usize::from(t)
+            }
+        }
+    }
+    println!("Other five-rune words {five}, maximum {peak}.");
+    println!("Other printed 4+5 pairs {pairs}, fixed and flexible hits {count:?}.");
+    println!("Other sliding 4+5 windows {windows}, fixed and flexible hits {slide:?}.");
+    let mut splits = [0; 2];
+    let v = title.concat();
+    for mask in 0..512u32 {
+        if mask.count_ones() != 4 {
+            continue;
+        }
+        let first = v
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .map(|(_, &x)| p[x as usize])
+            .sum();
+        for (i, t) in hits(first, lhs + rhs - first, &steps)
+            .into_iter()
+            .enumerate()
+        {
+            splits[i] += usize::from(t)
+        }
+    }
+    println!("Ways to assign four of these nine positions, out of 126, fixed and flexible hits {splits:?}.");
+    let next = sum(&a[11][0], &p);
+    println!(
+        "Next printed word {next}. Flexible match {}",
+        hits(next, rhs, &steps)[1]
+    );
+}

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1136 546" width="1136" height="546" role="img" aria-labelledby="title desc">
+<title id="title">The nine red runes above the spiral</title>
+<desc id="desc">The four runes add to 149, which is 3301 minus 3152. The other five add to 489. Taking away 26 gives 463, which is 3301 minus 2838. The 26 comes from the two groups of thirteen dots, a choice made after reading the numbers.</desc>
+<rect width="1136" height="546" fill="#faf7f0"/>
+<g font-family="Arial,sans-serif" fill="#163b43">
+<text x="36" y="53" font-size="37" font-weight="bold">The nine red runes above the spiral</text>
+<text x="38" y="96" font-size="24">The first sum fits as printed. The second fits if we subtract the dots at both ends.</text>
+<g text-anchor="middle">
+<rect x="37" y="142" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="88" y="184" font-size="29" font-weight="bold" fill="#25444a">3258</text>
+<rect x="146" y="142" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="197" y="184" font-size="29" font-weight="bold" fill="#25444a">3222</text>
+<rect x="255" y="142" width="102" height="64" rx="7" fill="#145963"/><text x="306" y="184" font-size="29" font-weight="bold" fill="#fff">3152</text>
+<rect x="364" y="142" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="415" y="184" font-size="29" font-weight="bold" fill="#25444a">3038</text>
+<rect x="37" y="214" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="88" y="256" font-size="29" font-weight="bold" fill="#25444a">3278</text>
+<rect x="146" y="214" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="197" y="256" font-size="29" font-weight="bold" fill="#b4301b">3299</text>
+<rect x="255" y="214" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="306" y="256" font-size="29" font-weight="bold" fill="#25444a">3298</text>
+<rect x="364" y="214" width="102" height="64" rx="7" fill="#145963"/><text x="415" y="256" font-size="29" font-weight="bold" fill="#fff">2838</text>
+<rect x="37" y="286" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="88" y="328" font-size="29" font-weight="bold" fill="#25444a">3288</text>
+<rect x="146" y="286" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="197" y="328" font-size="29" font-weight="bold" fill="#25444a">3294</text>
+<rect x="255" y="286" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="306" y="328" font-size="29" font-weight="bold" fill="#25444a">3296</text>
+<rect x="364" y="286" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="415" y="328" font-size="29" font-weight="bold" fill="#25444a">2472</text>
+<rect x="37" y="358" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="88" y="400" font-size="29" font-weight="bold" fill="#25444a">4516</text>
+<rect x="146" y="358" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="197" y="400" font-size="29" font-weight="bold" fill="#25444a">1206</text>
+<rect x="255" y="358" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="306" y="400" font-size="29" font-weight="bold" fill="#25444a">708</text>
+<rect x="364" y="358" width="102" height="64" rx="7" fill="#e2e9e2"/><text x="415" y="400" font-size="29" font-weight="bold" fill="#25444a">1820</text>
+</g>
+<g font-size="23" font-weight="bold" fill="#9b3924" letter-spacing="2">
+<text x="518" y="165">F  U  L  M</text>
+<text x="518" y="327">A  EA  Y  OE  A</text>
+</g>
+<g font-size="27">
+<text x="518" y="211">2 + 3 + 73 + 71 = 149</text>
+<text x="518" y="255" fill="#145963" font-weight="bold">3301 − 3152 = 149</text>
+<path d="M518 282H1096" stroke="#c7d2cc" stroke-width="2"/>
+<text x="518" y="371">97 + 109 + 103 + 83 + 97 = 489</text>
+<text x="518" y="415" fill="#145963" font-weight="bold">3301 − 2838 = 463</text>
+</g>
+<rect x="36" y="458" width="1064" height="62" rx="8" fill="#f4e1d6"/>
+<rect fill="#a33c24" width="6" height="6" x="76" y="471"/><rect fill="#a33c24" width="6" height="6" x="76" y="481"/><rect fill="#a33c24" width="6" height="6" x="76" y="491"/><rect fill="#a33c24" width="6" height="6" x="76" y="501"/><rect fill="#a33c24" width="6" height="6" x="87" y="466"/><rect fill="#a33c24" width="6" height="6" x="87" y="476"/><rect fill="#a33c24" width="6" height="6" x="87" y="486"/><rect fill="#a33c24" width="6" height="6" x="87" y="496"/><rect fill="#a33c24" width="6" height="6" x="87" y="506"/><rect fill="#a33c24" width="6" height="6" x="98" y="471"/><rect fill="#a33c24" width="6" height="6" x="98" y="481"/><rect fill="#a33c24" width="6" height="6" x="98" y="491"/><rect fill="#a33c24" width="6" height="6" x="98" y="501"/><rect fill="#a33c24" width="6" height="6" x="207" y="471"/><rect fill="#a33c24" width="6" height="6" x="207" y="481"/><rect fill="#a33c24" width="6" height="6" x="207" y="491"/><rect fill="#a33c24" width="6" height="6" x="207" y="501"/><rect fill="#a33c24" width="6" height="6" x="218" y="466"/><rect fill="#a33c24" width="6" height="6" x="218" y="476"/><rect fill="#a33c24" width="6" height="6" x="218" y="486"/><rect fill="#a33c24" width="6" height="6" x="218" y="496"/><rect fill="#a33c24" width="6" height="6" x="218" y="506"/><rect fill="#a33c24" width="6" height="6" x="229" y="471"/><rect fill="#a33c24" width="6" height="6" x="229" y="481"/><rect fill="#a33c24" width="6" height="6" x="229" y="491"/><rect fill="#a33c24" width="6" height="6" x="229" y="501"/>
+<text x="149" y="498" font-size="27" fill="#853523">+</text>
+<text x="258" y="498" font-size="25" fill="#853523" font-weight="bold">13 + 13 = 26 dots</text>
+<text x="518" y="499" font-size="29" font-weight="bold" fill="#853523">489 − 26 = 463</text>
+</g>
+</svg>
