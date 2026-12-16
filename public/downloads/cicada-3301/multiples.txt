@@ -1,0 +1,317 @@
+// The eight long sections. Each word contributes internal triples of runes.
+// Compare differences of neighboring nonzero steps, or differences of their
+// base-two exponents modulo 29. Rank the periods for each encoding separately.
+// Run with no arguments to print the observed periods. Pass "all" to shuffle.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+type W = Vec<u8>;
+type Words = Vec<W>;
+// Word candidates are compared in their rune representation.
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn diff(x: u8, y: u8) -> u8 {
+    (x + 28 - y) % 28
+}
+fn code(d: u8, log: bool) -> u8 {
+    assert!((1..29).contains(&d));
+    if !log {
+        return d - 1;
+    }
+    let mut x = 1;
+    for n in 0..28 {
+        if x == d {
+            return n;
+        }
+        x = 2 * x % 29;
+    }
+    panic!()
+}
+
+const SECTIONS: [usize; 8] = [7, 8, 9, 11, 12, 13, 14, 15];
+fn rand(s: &mut u64, n: usize) -> usize {
+    *s ^= *s << 13;
+    *s ^= *s >> 7;
+    *s ^= *s << 17;
+    (*s % n as u64) as usize
+}
+#[derive(Clone)]
+struct Sample {
+    n: usize,
+    mask: u16,
+    idx: [usize; 5],
+    moves: [u8; 14],
+}
+// Indices advance 1 per rune, pause at repeats, count a space, skip first, or
+// count the internal dial moves starting at the third rune.
+fn sample(words: &Words) -> Vec<Sample> {
+    let mut prev = None;
+    let mut base = [0; 5];
+    let mut out = Vec::new();
+    for w in words {
+        let mut item = Sample {
+            n: w.len(),
+            mask: 0,
+            idx: base,
+            moves: [0; 14],
+        };
+        for (i, &x) in w.iter().enumerate() {
+            let d = if let Some(p) = prev {
+                (x + 29 - p) % 29
+            } else {
+                0
+            };
+            if d == 0 {
+                item.mask |= 1 << i
+            }
+            item.moves[i] = d;
+            prev = Some(x);
+        }
+        base[0] += w.len();
+        base[1] += w.len() - item.mask.count_ones() as usize;
+        base[2] += w.len() + 1;
+        base[3] += w.len() - 1;
+        base[4] += w.len().saturating_sub(2);
+        out.push(item);
+    }
+    out
+}
+fn features(v: &[Sample], variant: usize, clock: usize) -> Vec<(usize, usize)> {
+    let mut out = vec![];
+    let mut table = [0; 29];
+    for j in 1..=28 {
+        table[j] = code(j as u8, variant == 2)
+    }
+    for w in v {
+        let mut t = w.idx[clock];
+        for i in 0..w.n {
+            if (clock == 3 && i == 0) || (clock == 4 && i <= 1) {
+                continue;
+            }
+            if w.moves[i] != 0 {
+                if i >= 2 && w.moves[i - 1] != 0 {
+                    out.push((
+                        t,
+                        diff(table[w.moves[i] as usize], table[w.moves[i - 1] as usize]) as usize,
+                    ));
+                }
+                t += 1
+            } else if clock != 1 {
+                t += 1
+            }
+        }
+    }
+    out
+}
+fn shuffle(s: &mut [Sample], slots: &[Vec<usize>], seed: &mut u64) {
+    for g in slots {
+        for i in (1..g.len()).rev() {
+            let j = rand(seed, i + 1);
+            let save = s[g[i]].moves;
+            s[g[i]].moves = s[g[j]].moves;
+            s[g[j]].moves = save;
+        }
+    }
+}
+
+struct Layout {
+    n: usize,
+    size: usize,
+    lim: usize,
+    wt: Vec<(f64, f64)>,
+}
+impl Layout {
+    fn new(s: &[Sample], t: usize, v: usize) -> Self {
+        let features = features(s, v, t);
+        let size = features.last().unwrap().0 + 1;
+        let n = features.len();
+        let mut f = [0usize; 28];
+        for &(_, a) in &features {
+            f[a] += 1;
+        }
+        let base =
+            f.iter().map(|&v| v * v.saturating_sub(1)).sum::<usize>() as f64 / (n * (n - 1)) as f64;
+        let lim = 512.min(n / 2);
+        let mut wt = vec![(0., 1.); lim + 1];
+        for p in 2..=lim {
+            let mut bins = vec![0; p];
+            let mut trials = 0;
+            for &(i, _) in &features {
+                trials += bins[i % p];
+                bins[i % p] += 1;
+            }
+            wt[p] = (
+                base * trials as f64,
+                1. / (base * (1. - base) * trials as f64).sqrt(),
+            );
+        }
+        Self { n, size, lim, wt }
+    }
+    fn top(&self, data: &[(usize, usize)]) -> [(f64, usize); 3] {
+        assert_eq!(data.len(), self.n);
+        let mut hist = vec![0u32; self.size];
+        let mut bins: [Vec<usize>; 28] =
+            std::array::from_fn(|_| Vec::with_capacity(data.len() / 10));
+        for &(i, x) in data {
+            for &j in &bins[x] {
+                hist[i - j] += 1;
+            }
+            bins[x].push(i);
+        }
+        let mut best = [(-100., 0); 3];
+        for p in 2..=self.lim {
+            let m = (p..self.size).step_by(p).map(|i| hist[i]).sum::<u32>() as f64;
+            let z = (m - self.wt[p].0) * self.wt[p].1;
+            for (k, r) in [4, 3, 2].into_iter().enumerate() {
+                if p <= self.n / r && z > best[k].0 {
+                    best[k] = (z, p)
+                }
+            }
+        }
+        best
+    }
+}
+
+// A ranking device only. Word permutations, not the binomial distribution,
+// calibrate the final search because the periods are selected and correlated.
+fn tail(d: usize, k: usize) -> f64 {
+    let p = 1. / d as f64;
+    let mut s = 0f64;
+    for r in k..=16 {
+        let choose = (0..r).fold(1f64, |c, i| c * (16 - i) as f64 / (i + 1) as f64);
+        s += choose * p.powi(r as i32) * (1. - p).powi((16 - r) as i32);
+    }
+    s
+}
+
+fn trial(n: usize, blocks: usize) {
+    let mut seed = 50806859 + blocks as u64;
+    let a = parts();
+    let mut s = SECTIONS.map(|i| sample(&a[i]));
+    let slots: Vec<_> = s
+        .iter()
+        .map(|x| {
+            let n = x.len();
+            let mut groups = std::collections::BTreeMap::new();
+            for (i, q) in x.iter().enumerate() {
+                groups
+                    .entry((blocks * i / n, q.n, q.mask))
+                    .or_insert_with(Vec::new)
+                    .push(i)
+            }
+            groups
+                .into_values()
+                .filter(|v| v.len() > 1)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let layout: Vec<_> = s
+        .iter()
+        .map(|v| std::array::from_fn::<_, 5, _>(|t| [Layout::new(v, t, 1), Layout::new(v, t, 2)]))
+        .collect();
+    let mut obs = 0.;
+    let mut counts = [0; 3];
+    let ts: Vec<_> = (0..=512)
+        .map(|d| std::array::from_fn::<_, 17, _>(|k| tail(d.max(2), k)))
+        .collect();
+    let mut h9 = [0usize; 17];
+    for run in 0..=n {
+        let mut periods = [[0usize; 16]; 3];
+        for j in 0..8 {
+            if run > 0 {
+                shuffle(&mut s[j], &slots[j], &mut seed);
+            }
+            let mut peaks = [[(-1., 0, 0); 2]; 3];
+            for t in 0..5 {
+                for v in 0..2 {
+                    let d = features(&s[j], v + 1, t);
+                    let results = layout[j][t][v].top(&d);
+                    for (k, &(z, p)) in results.iter().enumerate() {
+                        if z > peaks[k][v].0 {
+                            peaks[k][v] = (z, p, t);
+                        }
+                    }
+                }
+            }
+            for k in 0..3 {
+                for v in 0..2 {
+                    periods[k][2 * j + v] = peaks[k][v].1;
+                }
+            }
+            if run == 0 {
+                println!("S{} N={} {:?}", SECTIONS[j], layout[j][0][0].n, peaks[1]);
+            }
+        }
+        let mut best = [(1., 0, 0); 3];
+        for k in 0..3 {
+            for d in 2..=512 {
+                let f = periods[k].iter().filter(|&&p| p % d == 0).count();
+                let t = ts[d][f];
+                if t < best[k].0 {
+                    best[k] = (t, d, f)
+                }
+            }
+        }
+        let nine = periods[1].iter().filter(|&&p| p % 9 == 0).count();
+        if run == 0 {
+            for k in 0..3 {
+                println!(
+                    "N/{} periods {:?} divisible by 9 {} best {:?}",
+                    4 - k,
+                    periods[k],
+                    periods[k].iter().filter(|&&p| p % 9 == 0).count(),
+                    best[k]
+                );
+            }
+            assert_eq!(
+                periods[1],
+                [90, 10, 79, 176, 237, 162, 81, 72, 180, 162, 147, 206, 36, 113, 153, 496]
+            );
+            assert_eq!(best[1].1, 9);
+            assert_eq!(nine, 8);
+            obs = best[1].0;
+            continue;
+        }
+        h9[nine] += 1;
+        counts[0] += usize::from(nine >= 8);
+        counts[1] += usize::from(best[1].0 <= obs + 1e-12);
+        counts[2] += usize::from(best.iter().any(|x| x.0 <= obs + 1e-12));
+    }
+    if n > 0 {
+        println!("blocks {blocks}, total {n}, nine / all divisors / all divisors and three caps {counts:?} nine histogram {h9:?}");
+        if blocks == 1 {
+            assert_eq!(&counts[..2], &[2, 44])
+        } else {
+            assert_eq!(&counts[..2], &[1, 17])
+        }
+    }
+}
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("all") {
+        trial(8192, 1);
+        trial(4096, 4)
+    } else {
+        trial(0, 1)
+    }
+}
