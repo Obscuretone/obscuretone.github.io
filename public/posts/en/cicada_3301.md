@@ -1388,6 +1388,28 @@ When I left out section 13, a rule for runes ten places apart took first place. 
 
 That one in 389 covers this particular search. It can’t account for everything people tried before spotting the pattern. It gives me a reason to keep the sections on the same alphabet while we work on the next clue. I still can’t read them.
 
+## December 15, 2026, astrolabical tea
+
+One of the keys gave us `ASTROLABICAL TEA`. I’d asked if we could use the parts of the book we can read as a key to the rest of it. Apparently we can get as far as a drink.
+
+We’re back at the [two pairs on page 27](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/27.jpg). Imagine a dial with all 29 runes around the edge. Each letter of your message tells you how far to turn the dial. Write down the rune you land on. If you stay put, you write the same rune twice.
+
+[Leo Y. Zhang suggested](https://github.com/Leo-Y-Zhang/LiberPrimusAnalysis/blob/c0875c8df069245d83d576243696a8d2f0faacc4/docs/REPORT.md) that EA might mean stay put. Doubles in the unsolved pages are about as rare as EA in the pages we can read. Zhang also pointed out that they tend to turn up in different places in a word.
+
+On page 27 we have two Os together, then two Es at the end of the same word. That puts EA in positions 6 and 12. **None of our 48,500 twelve-rune spellings has EA in both places.**
+
+The Mac has a list of compound words in `/usr/share/dict/web2a`. Line 7,055 on this one says “book-leaf trachea”. Take out the hyphen and the space, let C stand for CH and you get `B O O C L EA F T R A C EA`. With that one addition we can put EA at every double in the book’s unsolved sections, provided we get to pick each word separately.
+
+Can we get those words out of the same key?
+
+We tried all 29 runes in the role of EA. We made a circle out of each solved section and another out of all nine together. We tried every place to start and every fixed jump around each circle, using both the printed runes and the decoded ones. Eight settings gave us a word that fit the whole run of twelve. “Book-leaf trachea” didn’t make it.
+
+![Eight settings give six readings of the long word on page 27. All eight miss the word before it.](/images/cicada-3301/zero-step.svg)
+
+In `ASTROLABICAL` the dial stops on both Ls. Carry on with the same key and you get `T EA`. Go back four letters and you get `TH EO OE J`.
+
+That’s where all eight settings failed. **None could read the word before it** with the same list and the same key. An unusual spelling or a key that starts over at each word could get around that test. I wouldn’t count the tea.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1821,3 +1843,16 @@ For a given multiplier, each pair has exactly one centre. Count them by section.
 For six places, multiplier 27 and centre 8, the count is 80. Exactly 247,606 of the 29⁸ shifts reach 80 or more for that fixed rule. To repeat the whole search, keep the first row still because a common shift only renames the centres. For every distance and multiplier, find the first score whose count of shifts is at most 247,606. The checker marks every relative alignment that meets any of those thresholds, counting each alignment once even if several rules qualify.
 
 Look for `mode 2` for the full comparison. Modes 0 and 1 keep the distance at six. Mode 0 also keeps the multiplier at 27. A second Rust program used another transcription, split the sections into groups and sorted the qualifying shifts. Both got the same three totals.
+
+For [astrolabical tea](/downloads/cicada-3301/zero-step.txt), put the checker beside [liber_primus_master.txt](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) and [words_alpha.txt](https://raw.githubusercontent.com/dwyl/english-words/20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c/words_alpha.txt). The checker includes the one extra phrase so you can run it without the Mac dictionary.
+
+```sh
+rustc --edition 2021 -O --crate-name zero_step zero-step.txt -o zero-step
+./zero-step
+```
+
+Keep the printed word breaks. Within each section subtract the preceding printed rune from the current one, modulo 29. The first rune has no predecessor. The 86 zeroes fall in 85 words. Give one plaintext rune the job of making a zero. Remove it and number the remaining runes from 0 to 27 in book order.
+
+For a nonzero move d, try two ways of numbering the moves. Use d − 1 or the exponent e for which 2 to the power e gives d modulo 29. Set that number equal to `a × letter + b × key + c` modulo 28. Try all 12 invertible multipliers for each of a and b and all 28 constants for c. The key uses either the rune number or its Gematria prime, reduced modulo 28. Either advance the key on a zero or hold it still. Keep the same convention across spaces.
+
+The search compares differences so that c drops out. Nine nonzero moves inside the word leave 174 matches across 83,900,000 walks, including duplicate streams. The move into the word cuts that to eight. Four pass on the right, zero on the left. The second Rust implementation used another transcription and checked all ten moves together. It got the same eight. The download also checks four examples with known words on either side.
