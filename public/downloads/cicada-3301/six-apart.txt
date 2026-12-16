@@ -1,0 +1,529 @@
+//! Six places apart. Rust 2021, no dependencies.
+//! Default: open master plus seven files under books/.
+//! With 'bound' use only liber_primus_master.txt.
+//! H=8: multiplying by -2 around H gives 24-2x modulo 29.
+//! Every nonzero multiplier is a power of -2. An additional case,
+//! h=29, treats running translations modulo 29 separately.
+use std::fs;
+const ALPHA: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+const SPELL: [&str; 29] = [
+    "F", "U", "TH", "O", "R", "C", "G", "W", "H", "N", "I", "J", "EO", "P", "X", "S", "T", "B",
+    "E", "M", "L", "ING", "OE", "D", "A", "AE", "Y", "IA", "EA",
+];
+type W = Vec<u8>;
+type Words = Vec<W>;
+fn data(name: &str) -> String {
+    fs::read_to_string(name).unwrap()
+}
+fn parts() -> Vec<Words> {
+    let t = data("liber_primus_master.txt");
+    let body = t
+        .split_once("\n\n")
+        .unwrap()
+        .1
+        .replace(['/', '%', ' ', '\t', '\r', '\n'], "");
+    body.split('$')
+        .map(|s| {
+            s.split(|c| !ALPHA.contains(c))
+                .filter(|w| !w.is_empty())
+                .map(|w| {
+                    w.chars()
+                        .map(|c| ALPHA.chars().position(|r| c == r).unwrap() as u8)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+// map f(x)=24-2x fixes H and cycles the remaining 28 runes.
+fn wheel() -> [u8; 29] {
+    let mut log = [255; 29];
+    log[8] = 28;
+    let mut x = 0usize;
+    for i in 0..28 {
+        assert_eq!(log[x], 255);
+        log[x] = i;
+        x = (82 - 2 * x) % 29;
+    }
+    assert_eq!(x, 0);
+    assert!(!log.contains(&255));
+    log
+}
+type Key = [usize; 6];
+type Board = [[[i32; 29]; 6]; 6];
+// The seven clue files in the article. Style 0 matches the earlier
+// analysis. Styles 1..5 vary the allowed digraphs and doubled letters.
+fn books(style: usize) -> Words {
+    let mut out = vec![];
+    for name in [
+        "agrippa",
+        "the-marriage-of-heaven-and-hell-formatted",
+        "plaintext",
+        "book-of-the-law-I",
+        "book-of-the-law-II",
+        "book-of-the-law-III",
+        "self-reliance",
+    ] {
+        let raw = data(&format!("books/{name}.txt")).to_ascii_uppercase();
+        for mut s in raw
+            .split(|x: char| !x.is_ascii_uppercase())
+            .filter(|x| !x.is_empty())
+        {
+            let mut w = vec![];
+            while !s.is_empty() {
+                let mut len = 1;
+                let opts = [
+                    "TH", "EO", "OE", "AE", "IA", "EA", "IO", "NG", "CH", "SH", "WH", "PH", "CK",
+                ];
+                let lim = [8, 0, 1, 7, 13, 8][style];
+                if style == 4 && s.starts_with("QU") {
+                    w.extend([5, 7]);
+                    s = &s[2..];
+                    continue;
+                }
+                let r = if style != 1 && s.starts_with("ING") {
+                    len = 3;
+                    21
+                } else if let Some(i) = opts[..lim].iter().position(|v| s.starts_with(v)) {
+                    len = 2;
+                    [2, 12, 22, 25, 27, 28, 27, 21, 5, 15, 7, 0, 5][i]
+                } else {
+                    match &s[..1] {
+                        "K" | "Q" => 5,
+                        "V" => 1,
+                        "Z" => 15,
+                        t => SPELL.iter().position(|&a| a == t).unwrap(),
+                    }
+                };
+                s = &s[len..];
+                w.push(r as u8)
+            }
+            if style == 5 && w.len() > 1 {
+                let mut b = vec![];
+                for ch in w {
+                    if b.last() != Some(&ch) {
+                        b.push(ch)
+                    }
+                }
+                w = b;
+            }
+            out.push(w)
+        }
+    }
+    println!(
+        "books={} runes={}",
+        out.len(),
+        out.iter().map(Vec::len).sum::<usize>()
+    );
+    out
+}
+fn pairs(w: &W) -> i32 {
+    (2..w.len())
+        .map(|j| w[..j - 1].iter().filter(|&&x| x == w[j]).count() as i32)
+        .sum()
+}
+
+// The histogram for each length is an empirical probability mass function.
+// Add a draw at each word independently. Scores can only increase, so
+// discarding mass above 885 cannot affect the cumulative probability.
+fn distribution(open: &Words, donor: &Words, label: &str) {
+    let mut hist = [[0usize; 92]; 15];
+    let mut n = [0usize; 15];
+    for w in open {
+        n[w.len()] += 1
+    }
+    for w in donor {
+        if w.len() <= 14 {
+            hist[w.len()][pairs(w) as usize] += 1
+        }
+    }
+    let mut v = vec![0.0f64; 886];
+    v[0] = 1.0;
+    let mut mean = 0.;
+    let mut var = 0.;
+    for j in 3..=14 {
+        let total = hist[j].iter().sum::<usize>() as f64;
+        assert!(total > 0.);
+        let mass = hist[j]
+            .iter()
+            .enumerate()
+            .filter(|&(_, &v)| v > 0)
+            .map(|(i, &count)| (i, count as f64 / total))
+            .collect::<Vec<_>>();
+        let mu = mass.iter().map(|&(i, p)| i as f64 * p).sum::<f64>();
+        mean += mu * n[j] as f64;
+        var += n[j] as f64
+            * mass
+                .iter()
+                .map(|&(i, p)| (i as f64 - mu).powi(2) * p)
+                .sum::<f64>();
+        for _ in 0..n[j] {
+            let mut a = vec![0.0; 886];
+            for &(r, p) in &mass {
+                for (u, x) in a[r..].iter_mut().zip(&v) {
+                    *u += p * x
+                }
+            }
+            v = a;
+        }
+    }
+    println!(
+        "{label} donors={} mean={mean:.3} sd={:.4} le885={:.9e} le874={:.9e}",
+        donor.len(),
+        var.sqrt(),
+        v.iter().sum::<f64>(),
+        v[..875].iter().sum::<f64>()
+    );
+}
+
+// m=28 for the orbit of multiplication about h. h=29 uses the
+// 29-position additive model instead. At s=6q+r apply phase[r]+q*step.
+// Choose a new unknown permutation per word. Only equality persists.
+#[derive(Clone)]
+struct Data {
+    words: Words,
+    offset: Vec<usize>,
+}
+// 0 align left, 1 align right, 2 and 3 run through the whole text,
+// 4 and 5 restart at sections. Modes 3 and 5 spend one step between words.
+// Common whole turns at the start of a word cancel in pair comparisons.
+fn lay(sections: &[Words], mode: usize) -> Data {
+    let mut words = vec![];
+    let mut offset = vec![];
+    let mut t = 0;
+    for ws in sections {
+        if mode == 4 || mode == 5 {
+            t = 0
+        }
+        for w in ws {
+            let n = w.len();
+            offset.push(match mode {
+                0 => 0,
+                1 => (6 - n % 6) % 6,
+                _ => t % 6,
+            });
+            words.push(w.clone());
+            t += n + usize::from(mode == 3 || mode == 5)
+        }
+    }
+    Data { words, offset }
+}
+fn coding(h: usize) -> ([u8; 29], usize) {
+    if h == 29 {
+        return (std::array::from_fn(|i| i as u8), 29);
+    }
+    let w = wheel();
+    (std::array::from_fn(|i| w[(i + 37 - h) % 29]), 28)
+}
+fn convert(data: &Data, h: usize, s: usize, k: Key, inv: bool) -> Words {
+    let (w, m) = coding(h);
+    let mut back = [0; 29];
+    for i in 0..29 {
+        back[w[i] as usize] = i as u8
+    }
+    data.words
+        .iter()
+        .zip(&data.offset)
+        .map(|(v, &o)| {
+            v.iter()
+                .enumerate()
+                .map(|(i, &a)| {
+                    let x = w[a as usize] as usize;
+                    if x == m {
+                        return a;
+                    }
+                    let e = (k[(o + i) % 6] + s * ((o + i) / 6)) % m;
+                    back[(x + if inv { m - e } else { e }) % m]
+                })
+                .collect()
+        })
+        .collect()
+}
+// For each residue pair, count votes for each relative phase.
+// A common central rune can never equal a noncentral rune. Two central
+// runes always match. Equal residues admit only offset difference zero.
+fn board(data: &Data, h: usize, s: usize) -> Board {
+    let (w, m) = coding(h);
+    let mut b = [[[0; 29]; 6]; 6];
+    let mut v = [0; 24];
+    for (a, &off) in data.words.iter().zip(&data.offset) {
+        for (i, &x) in a.iter().enumerate() {
+            let q = w[x as usize] as usize;
+            let j = i + off;
+            v[j] = if q == m {
+                m
+            } else {
+                (q + 4 * m - s * (j / 6)) % m
+            };
+        }
+        for j in off + 2..a.len() + off {
+            for i in off..j - 1 {
+                let (p, q) = (v[i], v[j]);
+                if p == m || q == m {
+                    b[0][0][0] += i32::from(p == q);
+                    continue;
+                }
+                let (a, c) = (i % 6, j % 6);
+                if a < c {
+                    b[a][c][(q + m - p) % m] += 1
+                } else {
+                    b[c][a][(p + m - q) % m] += 1
+                }
+            }
+        }
+    }
+    b
+}
+fn value(b: &Board, m: usize, k: Key) -> i32 {
+    let mut v = 0;
+    for j in 0..6 {
+        for i in 0..=j {
+            v += b[i][j][(k[j] + m - k[i]) % m]
+        }
+    }
+    v
+}
+type Domains = [[i32; 29]; 6];
+struct Solver {
+    // score of all edges joining two unassigned positions, maximized separately
+    free: [i32; 7],
+    rows: Vec<[i32; 29]>,
+    m: usize,
+    best: i32,
+    key: Key,
+    calls: usize,
+}
+impl Solver {
+    fn go(&mut self, t: usize, already: i32, dom: &Domains, k: &mut Key) {
+        self.calls += 1;
+        if t == 5 {
+            let mut best = self.best - already;
+            let mut r = 0;
+            for i in 0..self.m {
+                if dom[t][i] > best {
+                    best = dom[t][i];
+                    r = i
+                }
+            }
+            if best + already > self.best {
+                self.best = best + already;
+                k[t] = r;
+                self.key = *k;
+            }
+            return;
+        }
+        let mut tail = self.free[t + 1];
+        for a in t + 1..6 {
+            tail += *dom[a][..self.m].iter().max().unwrap()
+        }
+        for a in t + 1..6 {
+            tail += self.rows[(t * 6 + a) * self.m][..self.m]
+                .iter()
+                .max()
+                .unwrap()
+        }
+        let mut next = [[0; 29]; 6];
+        for r in 0..self.m {
+            let sum = already + dom[t][r];
+            if sum + tail <= self.best {
+                continue;
+            }
+            k[t] = r;
+            let mut bound = sum + self.free[t + 1];
+            for a in t + 1..6 {
+                let row = &self.rows[(t * 6 + a) * self.m + r];
+                let mut mx = 0;
+                for j in 0..self.m {
+                    let z = dom[a][j] + row[j];
+                    next[a][j] = z;
+                    mx = mx.max(z)
+                }
+                bound += mx
+            }
+            if bound > self.best {
+                self.go(t + 1, sum, &next, k)
+            }
+        }
+    }
+}
+// Fix phase[0]=0 by absorbing a uniform rotation into the word alphabet.
+// A subtree with no chance of beating cut can return cut without a witness.
+// Callers use a key only if its count strictly improves the incumbent.
+fn solve(b: &Board, m: usize, cut: i32) -> (i32, Key, usize) {
+    let mut s = Solver {
+        free: [0; 7],
+        m,
+        best: cut,
+        key: [0; 6],
+        calls: 0,
+        rows: vec![[0; 29]; 36 * m],
+    };
+    let mut fixed = 0;
+    for i in (0..6).rev() {
+        fixed += b[i][i][0];
+        s.free[i] = s.free[i + 1];
+        for j in i + 1..6 {
+            s.free[i] += *b[i][j][..m].iter().max().unwrap();
+            for r in 0..m {
+                for q in 0..m {
+                    s.rows[(i * 6 + j) * m + r][q] = b[i][j][(q + m - r) % m];
+                }
+            }
+        }
+    }
+    if fixed + s.free[0] > s.best {
+        s.go(1, fixed, &b[0], &mut [0; 6]);
+    }
+    if s.best > cut {
+        assert_eq!(s.best, value(b, m, s.key));
+    }
+    (s.best, s.key, s.calls)
+}
+fn actual(w: &Words) -> i32 {
+    w.iter().map(pairs).sum()
+}
+
+// Test the recovered offset table using fresh per-word permutations.
+// The result can be verified without learning these permutations.
+fn planted(layout: &Data, source: &[Words], h: usize, mode: usize, rng: &mut u64) {
+    let mut draw = |n: usize| {
+        *rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
+        ((*rng >> 32) * n as u64 >> 32) as usize
+    };
+    let m = coding(h).1;
+    let k: Key = std::array::from_fn(|i| if i == 0 { 0 } else { draw(m) });
+    let mut input = layout.clone();
+    let mut total = 0;
+    for w in &mut input.words {
+        let choices = &source[w.len()];
+        let plain = &choices[draw(choices.len())];
+        total += pairs(plain);
+        let mut perm: [u8; 29] = std::array::from_fn(|i| i as u8);
+        for i in (1..29).rev() {
+            perm.swap(i, draw(i + 1))
+        }
+        for (x, &z) in w.iter_mut().zip(plain) {
+            *x = perm[z as usize]
+        }
+    }
+    let mut trial = layout.clone();
+    trial.words = convert(&input, h, 1, k, false);
+    let b = board(&trial, h, 1);
+    assert_eq!(value(&b, m, k), total);
+    let (top, got, _) = solve(&b, m, -1);
+    assert!(top >= total);
+    let result = convert(&trial, h, 1, got, true);
+    assert_eq!(actual(&result), top);
+    assert_eq!(convert(&trial, h, 1, k, true), input.words);
+    println!(
+        "control={mode} center={h} target={total} max={top} same_key={}",
+        k == got
+    );
+}
+fn main() {
+    let all = parts();
+    let open = all[7..=15].concat();
+    assert_eq!(open.len(), 2896);
+    assert_eq!(open.iter().map(Vec::len).sum::<usize>(), 12956);
+    let bound = std::env::args().nth(1).as_deref() == Some("bound");
+    let mut bank = vec![vec![]; 15];
+    if !bound {
+        for style in 0..=5 {
+            let mut b = books(style);
+            assert_eq!(b.len(), 20279);
+            if style == 0 {
+                assert_eq!(b.iter().map(Vec::len).sum::<usize>(), 79165);
+                for w in &b {
+                    if w.len() <= 14 {
+                        bank[w.len()].push(w.clone());
+                    }
+                }
+            }
+            distribution(&open, &b, &format!("style{style}"));
+            b.sort_unstable();
+            b.dedup();
+            distribution(&open, &b, "types");
+        }
+    }
+    let mut n = 0;
+    let mut matches = 0;
+    let mut nonadjacent = 0;
+    for w in &open {
+        for j in 6..w.len() {
+            n += 1;
+            matches += usize::from((w[j] as usize + 2 * w[j - 6] as usize) % 29 == 24);
+        }
+        for j in 2..w.len() {
+            nonadjacent += j - 1;
+        }
+    }
+    assert_eq!((matches, n, nonadjacent), (80, 1290, 20221));
+    println!(
+        "matches={matches}/{n} nonadjacent={nonadjacent} printed_pairs={}",
+        actual(&open)
+    );
+    let mut across = 0;
+    let mut hit = 0;
+    for ws in &all[7..=15] {
+        let v = ws
+            .iter()
+            .enumerate()
+            .flat_map(|(i, w)| w.iter().map(move |&x| (i, x as usize)))
+            .collect::<Vec<_>>();
+        for (&(i, a), &(j, b)) in v.iter().zip(v.iter().skip(6)) {
+            if i != j {
+                across += 1;
+                hit += usize::from((b + 2 * a) % 29 == 24);
+            }
+        }
+    }
+    assert_eq!((hit, across), (401, 11612));
+    println!("across words inside sections={hit}/{across}");
+    let mut seed = 3301;
+    let mut over = 0;
+    let mut total = 0;
+    for mode in 0..=5 {
+        let data = lay(&all[7..=15], mode);
+        if !bound {
+            for h in [8, 29] {
+                planted(&data, &bank, h, mode, &mut seed);
+            }
+        }
+        let mut top = (-1, 0, 0, [0; 6]);
+        let mut original = 0;
+        for h in [8, 29].into_iter().chain((0..29).filter(|&v| v != 8)) {
+            let m = coding(h).1;
+            for step in (1..m).chain([0]) {
+                let b = board(&data, h, step);
+                let (v, k, _) = solve(&b, m, top.0);
+                total += (m as u64).pow(5);
+                if v > top.0 {
+                    let z = convert(&data, h, step, k, true);
+                    assert_eq!(actual(&z), v);
+                    assert_eq!(
+                        convert(
+                            &Data {
+                                words: z,
+                                offset: data.offset.clone()
+                            },
+                            h,
+                            step,
+                            k,
+                            false
+                        ),
+                        data.words
+                    );
+                    top = (v, h, step, k);
+                }
+                if step == 1 && h == 8 {
+                    original = top.0
+                }
+            }
+        }
+        over = over.max(top.0);
+        println!("mode={mode} original={original} best={top:?}");
+    }
+    assert_eq!((total, over), (87417852822, 885));
+    println!("total={total} ceiling={over}");
+}

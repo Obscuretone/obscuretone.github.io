@@ -1268,6 +1268,30 @@ We tried the same two lengths on eight stretches of the unsolved pages. We let e
 
 None of the 2,467,612 combinations of stretch, layout and multiplier gave us a full set of listed words. A spelling missing from the list could spoil a whole stretch.
 
+## December 15, 2026, six places apart
+
+I keep coming back to *circumference*. This time I’m interested in the two Rs.
+
+[Other solvers noticed](https://raw.githubusercontent.com/pnotisdev/cicada3301/master/work/log/phase54_lag6_dissect.md) something odd about runes six places apart in the same word. Call the first rune’s number x. Subtract twice x from 24 and wrap around at 29. How often do you get the second rune?
+
+We got 80 matches in 1,290 pairs. Guess uniformly and you’d expect about 44. When the two runes belonged to different words in the same section, we got 401 matches in 11,612 pairs. You’d expect about 400. [A follow-up](https://cicadanotebook.com/dec-14-2026.html) found the effect even after removing words with matching runes five places apart.
+
+Suppose the two Rs in *circumference* printed as different runes. Imagine a key with six slots. Each slot has its own multiplier. Count from H, number 8, multiply that distance and count the result from H again, wrapping around at 29. When you come back to a slot, apply the rule above to what it would have printed last time for the same letter. If the first R printed as F, number 0, the second would print as A, number 24.
+
+We let the writer scramble the alphabet all over again for each word before applying the key. Once we undo the key, both Rs in this word still have to match. So do all three Cs. We can count those pairs even if we have no idea which letter is R.
+
+![The Rs in CIRCUMFERENCE sit at 3 and 9. The six-slot keys can give us at most 885 pairs of equal letters that don’t touch.](/images/cicada-3301/six-apart.svg)
+
+We counted matching letters within each word, leaving out immediate neighbours because [identical neighbours are unusually scarce](https://github.com/Leo-Y-Zhang/LiberPrimusAnalysis). The printed text has 748 pairs. We let the key start over at each word, run right through the book or restart at section breaks. We also tried changing the arithmetic.
+
+**The most we could get was 885.** Two programs using different transcriptions agreed. We got 885 by starting over at section breaks and using the original rule.
+
+I wanted to know how many pairs to expect in 2,896 words. We took seven texts from earlier Cicada clues. For every word in the unsolved pages, draw a word of the same rune length from those texts. The average comes to 1,014 pairs. Out of a million books made up that way, we’d expect about 37 to have 885 pairs or fewer.
+
+We tried five other ways to spell the words in runes. Each still gave us an average above 1,000. Real authors don’t pick each word independently. I’d take the gap as a reason to look for another explanation for those 80 matches.
+
+We also tried to recover the six numbers in twelve passages we encrypted ourselves. We told the program how to count and which arithmetic to use. It got all six numbers right in eleven cases. In the twelfth, the real key gave us 1,020 pairs. A wrong key gave us 1,021.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1617,3 +1641,19 @@ The first run checks 28 examples with deliberately mixed strips at their planted
 Look for `forced_correct=484/710`. The question marks in the outside readings show where the possible letters disagree. The program brings in the published keys and pause positions after calculating those possibilities.
 
 For each long unsolved section we took the longest run of whole words up to twelve runes each with no printed F. We stopped at the first word boundary at or beyond 95 runes, or at the end of the run if it was shorter. We allowed F in the proposed spellings and advanced one slot at every rune. We left out the nine-rune caption. The standard run tries 88,129 layouts across the eight samples. The extended run tries those layouts with the other 27 multipliers.
+
+For [six places apart](/downloads/cicada-3301/six-apart.txt), the first run needs only `liber_primus_master.txt`. The second also reads the seven files in `books` from the hidden spaces test.
+
+```sh
+rustc --edition 2021 -O --crate-name six_apart six-apart.txt -o six-apart
+./six-apart bound
+./six-apart
+```
+
+The program visits 20,221 pairs of positions. Modes 0 and 1 align the six slots at the start or end of each word. Modes 2 and 3 count through the whole text, 4 and 5 through each section. Modes 3 and 5 spend one extra step between words. All runes advance the key.
+
+To see how the arithmetic works, number the alphabet from 0 to 28 and put your finger on H, number 8. Multiplying the distance from 8 by −2 gives `8 − 2(x − 8)`, or `24 − 2x`. The first six slots each get their own nonzero multiplier around that same centre. Every six steps we multiply the slot’s multiplier by −2. We also tried all 29 centres and every nonzero factor for the change. In a separate version the six slots add numbers instead, and after each turn we add the same increment to all six. A change common to all six starting slots can go into the word’s alphabet, so we can leave the first slot alone at the start.
+
+That gives 87,417,852,822 settings, counting equivalent ones. For a given centre and change, a pair of letters only cares about the ratio of its two slot multipliers, or the difference in their additions. The search counts matches for each possible ratio or difference. When some slots are still unknown, it lets the remaining pairs take their best scores independently. If even that total can’t beat the best key so far, there’s no need to finish assigning the slots.
+
+For the comparison, `style0` uses 20,279 word occurrences. The program counts how many pairs each one contributes and builds a distribution for each length. It adds those contributions one word at a time, drawing independently with replacement. A total above 885 can never come back down. Look for `le885=3.705877504e-5`. The other five spellings vary how we combine letters into runes. The `types` rows count each distinct rune spelling once. The controls use a different scrambled alphabet in every word.

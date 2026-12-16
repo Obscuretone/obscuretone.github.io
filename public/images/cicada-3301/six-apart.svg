@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="539" viewBox="0 0 1060 539" role="img" aria-labelledby="title desc">
+<title id="title">The two Rs in CIRCUMFERENCE</title>
+<desc id="desc">The Rs in positions 3 and 9 are six places apart. This word has seven pairs of equal letters that do not touch. The open text has 748 such pairs across all words. The highest count after undoing a tested key is 885. The average for words of the same lengths drawn from the clue texts is 1,014.</desc>
+<rect width="1060" height="539" fill="#f8f5ed"/>
+<g font-family="Arial, sans-serif" fill="#163a43">
+<text x="38" y="54" font-size="36" font-weight="bold">The two Rs are six places apart</text>
+<g text-anchor="middle">
+<text x="74" y="104" font-size="20">1</text><rect x="42" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="74" y="162" font-size="32" font-weight="bold" fill="#163a43">C</text>
+<text x="150" y="104" font-size="20">2</text><rect x="118" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="150" y="162" font-size="32" font-weight="bold" fill="#163a43">I</text>
+<text x="226" y="104" font-size="20" font-weight="bold">3</text><rect x="194" y="120" width="64" height="63" rx="7" fill="#0c6154"/><text x="226" y="162" font-size="32" font-weight="bold" fill="white">R</text>
+<text x="302" y="104" font-size="20">4</text><rect x="270" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="302" y="162" font-size="32" font-weight="bold" fill="#163a43">C</text>
+<text x="378" y="104" font-size="20">5</text><rect x="346" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="378" y="162" font-size="32" font-weight="bold" fill="#163a43">U</text>
+<text x="454" y="104" font-size="20">6</text><rect x="422" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="454" y="162" font-size="32" font-weight="bold" fill="#163a43">M</text>
+<text x="530" y="104" font-size="20">7</text><rect x="498" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="530" y="162" font-size="32" font-weight="bold" fill="#163a43">F</text>
+<text x="606" y="104" font-size="20">8</text><rect x="574" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="606" y="162" font-size="32" font-weight="bold" fill="#163a43">E</text>
+<text x="682" y="104" font-size="20" font-weight="bold">9</text><rect x="650" y="120" width="64" height="63" rx="7" fill="#0c6154"/><text x="682" y="162" font-size="32" font-weight="bold" fill="white">R</text>
+<text x="758" y="104" font-size="20">10</text><rect x="726" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="758" y="162" font-size="32" font-weight="bold" fill="#163a43">E</text>
+<text x="834" y="104" font-size="20">11</text><rect x="802" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="834" y="162" font-size="32" font-weight="bold" fill="#163a43">N</text>
+<text x="910" y="104" font-size="20">12</text><rect x="878" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="910" y="162" font-size="32" font-weight="bold" fill="#163a43">C</text>
+<text x="986" y="104" font-size="20">13</text><rect x="954" y="120" width="64" height="63" rx="7" fill="#e2e8e3"/><text x="986" y="162" font-size="32" font-weight="bold" fill="#163a43">E</text>
+<path d="M226 192v14q0 8 8 8h440q8 0 8-8v-14" fill="none" stroke="#0c6154" stroke-width="3"/>
+</g>
+<text x="39" y="264" font-size="24">Three C pairs, three E pairs and one R pair give us seven in this word.</text>
+<path d="M38 298H1022" stroke="#afc0bc" stroke-width="2"/>
+<text x="38" y="346" font-size="28" font-weight="bold">Equal letters that don’t touch, across 2,896 words</text>
+<g text-anchor="middle">
+<path d="M69 463H991" stroke="#869f9a" stroke-width="3"/>
+<text x="191.93333333333334" y="398" font-weight="bold" fill="#155361" font-size="32">748</text><text x="191.93333333333334" y="431" font-size="21">Printed text</text><circle cx="191.93333333333334" cy="463" r="10" fill="#155361"/>
+<text x="542.8055555555555" y="398" font-weight="bold" fill="#a2451c" font-size="32">885</text><text x="542.8055555555555" y="431" font-size="21">Highest possible in this test</text><circle cx="542.8055555555555" cy="463" r="10" fill="#a2451c"/>
+<text x="874.0263722222221" y="398" font-weight="bold" fill="#155361" font-size="32">1,014</text><text x="874.0263722222221" y="431" font-size="21">Clue texts, average</text><circle cx="874.0263722222221" cy="463" r="10" fill="#155361"/>
+<path d="M69 463v11" stroke="#869f9a" stroke-width="2"/><text x="69" y="504" fill="#425d60" font-size="20">700</text>
+<path d="M325.1111111111111 463v11" stroke="#869f9a" stroke-width="2"/><text x="325.1111111111111" y="504" fill="#425d60" font-size="20">800</text>
+<path d="M581.2222222222222 463v11" stroke="#869f9a" stroke-width="2"/><text x="581.2222222222222" y="504" fill="#425d60" font-size="20">900</text>
+<path d="M837.3333333333333 463v11" stroke="#869f9a" stroke-width="2"/><text x="837.3333333333333" y="504" fill="#425d60" font-size="20">1,000</text>
+</g></g></svg>
