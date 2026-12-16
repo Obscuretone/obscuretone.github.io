@@ -492,6 +492,37 @@ fn walk(
                     if prev && next {
                         count[7] += 1;
                     }
+                    if label != "planted" {
+                        let showset = |min: usize| {
+                            let entries: Vec<_> =
+                                (21..words.len()).filter(|&i| lens[i] >= min).collect();
+                            let matched: Vec<_> = entries
+                                .iter()
+                                .filter(|&&i| valid(i))
+                                .map(|&i| show(words[i]))
+                                .collect();
+                            (matched.len(), entries.len(), matched)
+                        };
+                        let mut freq = [0u32; 29];
+                        for w in &words[21..] {
+                            for &x in *w {
+                                freq[x as usize] += 1;
+                            }
+                        }
+                        let sz: u32 = freq.iter().sum();
+                        let ic = 29.
+                            * (freq.iter().map(|&x| x * (x.saturating_sub(1))).sum::<u32>() as f64)
+                            / (sz * (sz - 1)) as f64;
+                        assert_eq!(showset(5).0, 0);
+                        assert_eq!(showset(5).1, 126);
+                        assert_eq!(sz, 1431);
+                        println!(
+                            "after {} size {sz} IoC {ic:.4} 4+ {:?} 5+ {:?}",
+                            show(&pt),
+                            showset(4),
+                            showset(5)
+                        );
+                    }
                     println!("hit {label} stride={s} start={start} skip={skip} {r:?} c={c}  {} / {} / {} ({prev},{next})",show(words[18]),show(&pt),show(words[20]));
                 }
             }
@@ -550,6 +581,7 @@ fn main() {
     let ds = steps(t, *a[13][18].last().unwrap());
     println!("moves {ds:?}");
     let mut d = load_dict(&a);
+    resets(&a, &d);
     assert_eq!(d[12].len(), 48500);
     for (i, j) in [(5, 11), (4, 10)] {
         let n = d[12].iter().filter(|w| w[i] == 28 && w[j] == 28).count();
@@ -604,6 +636,37 @@ fn main() {
     let tab = prepare(&list, &ds);
     let mut tot = [0; 8];
     let pp = primes(29);
+    let refws = words(&a);
+    let mut freq = [0u32; 29];
+    for w in &refws {
+        for &x in w {
+            freq[x as usize] += 1;
+        }
+    }
+    let sz: u32 = freq.iter().sum();
+    let ic = 29. * (freq.iter().map(|&x| x * (x.saturating_sub(1))).sum::<u32>() as f64)
+        / (sz * (sz - 1)) as f64;
+    println!("known comparison {sz} IoC {ic:.4}");
+    let mut raw = vec![vec![]; MAX + 1];
+    for s in data("words_alpha.txt").lines() {
+        let mut v = vec![];
+        expand(&s.to_ascii_uppercase(), &mut vec![], &mut v);
+        for w in v {
+            raw[w.len()].push(w)
+        }
+    }
+    for l in &mut raw {
+        l.sort_unstable();
+        l.dedup();
+    }
+    for len in [4, 5] {
+        let base: Vec<_> = refws.iter().filter(|w| w.len() >= len).collect();
+        let seen = base
+            .iter()
+            .filter(|w| raw[w.len()].binary_search(w).is_ok())
+            .count();
+        println!("base raw words {len}+ {seen}/{}", base.len());
+    }
     let lens: Vec<_> = a[13].iter().map(Vec::len).collect();
     // Section-initial delta is arbitrary. The start position is anchored to word 20.
     let all = steps(&a[13].iter().flatten().copied().collect::<W>(), 0);
@@ -642,4 +705,178 @@ fn main() {
     }
     println!("total (includes duplicate streams) {tot:?}");
     assert_eq!(tot, [83900000, 174, 0, 8, 0, 0, 4, 0]);
+}
+
+fn inside(w: &W) -> W {
+    steps(&w[1..], w[0])
+}
+fn encode(w: &[u8]) -> u64 {
+    let mut v = 0;
+    for &x in &w[1..] {
+        v = (v << 5) | diff(x, w[0]) as u64;
+    }
+    v
+}
+fn check(list: &[W], ds: &[W], plant: bool) -> [usize; 3] {
+    use std::collections::HashMap;
+    let mut out = [0; 3];
+    let n = ds[0].len();
+    let mut log_table = [0u8; 29];
+    for i in 1..29 {
+        log_table[i as usize] = code(i, true);
+    }
+    let mut examples = 0;
+    let mut known = false;
+    for z in 0..29 {
+        if plant && z != 28 {
+            continue;
+        }
+        let mut lookup: HashMap<u64, u32> = HashMap::with_capacity(list.len());
+        let mut rows = Vec::new();
+        for w in list {
+            if w[1..].contains(&z) {
+                continue;
+            }
+            let mut row = [0; 13];
+            for (r, x) in row.iter_mut().zip(&w[1..]) {
+                *r = index(*x, z);
+            }
+            let id = encode(&row[..n]);
+            let q = 1u32 << row[0];
+            let v = lookup.entry(id).or_default();
+            if *v & q == 0 {
+                rows.push(row);
+                *v |= q;
+            }
+        }
+        let mut bits = vec![false; 1 << 20];
+        let slot = |x: u64| (x.wrapping_mul(0x9e3779b97f4a7c15) >> 44) as usize;
+        for &x in lookup.keys() {
+            bits[slot(x)] = true;
+        }
+        for log in [false, true] {
+            for a in UNITS {
+                let convert = |x: u8| if log { log_table[x as usize] } else { x - 1 };
+                let ia = inv(a);
+                let rel: Vec<_> = ds
+                    .iter()
+                    .skip(1)
+                    .map(|r| {
+                        let mut b = [0u8; 13];
+                        for i in 0..n {
+                            b[i] = mul(ia, diff(convert(r[i]), convert(ds[0][i])));
+                        }
+                        b
+                    })
+                    .collect();
+                for w in &rows {
+                    let mut full = true;
+                    let mut fixed = true;
+                    for (j, b) in rel.iter().enumerate() {
+                        let mut need = [0u8; 13];
+                        for i in 0..n {
+                            need[i] = (w[i] + b[i]) % 28;
+                        }
+                        let id = encode(&need[..n]);
+                        if !bits[slot(id)] {
+                            full = false;
+                            break;
+                        }
+                        let Some(&mask) = lookup.get(&id) else {
+                            full = false;
+                            break;
+                        };
+                        fixed &= mask & (1 << need[0]) != 0;
+                        if j == 0 {
+                            out[0] += 1;
+                            out[1] += usize::from(fixed);
+                        }
+                        if j + 1 == rel.len() && examples < 3 {
+                            examples += 1;
+                            let lift = |row: &[u8]| {
+                                show(&row.iter().map(|&x| unindex(x, z)).collect::<W>())
+                            };
+                            let b0 = mask.trailing_zeros() as u8;
+                            let last = need[..n]
+                                .iter()
+                                .map(|&x| (diff(x, need[0]) + b0) % 28)
+                                .collect::<W>();
+                            println!(
+                                "witness suffixes {} .. {} z{z} log{log} a{a} fixed{fixed}",
+                                lift(&w[..n]),
+                                lift(&last)
+                            );
+                        }
+                    }
+                    if full {
+                        out[2] += 1;
+                        if plant
+                            && a == 9
+                            && list.iter().rev().find(|w| !w.contains(&28)).unwrap()[1..] == w[..n]
+                        {
+                            known = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if plant {
+        assert!(known)
+    }
+    out
+}
+fn resets(a: &[Words], d: &[Words]) {
+    let mut total = 0;
+    for sec in [7, 8, 9, 11, 12, 13, 14, 15] {
+        for l in (8..=14).rev() {
+            let ids: Vec<_> = a[sec]
+                .iter()
+                .enumerate()
+                .filter(|(i, w)| {
+                    *i > 0
+                        && (sec != 13 || *i > 100)
+                        && w.len() == l
+                        && !inside(w).contains(&0)
+                        && w[0] != *a[sec][*i - 1].last().unwrap()
+                })
+                .map(|(i, _)| i + 1)
+                .collect();
+            if ids.len() < 2 {
+                continue;
+            }
+            let ds: Vec<_> = ids.iter().map(|i| inside(&a[sec][*i - 1])).collect();
+            let out = check(&d[l], &ds, false);
+            assert_eq!(out, [0, 0, 0]);
+            total += 1;
+            println!(
+                "section {sec} len {l} ids {ids:?} first pair free / common / all free {out:?}"
+            );
+            let plant: Vec<_> = d[l]
+                .iter()
+                .rev()
+                .filter(|w| !w.contains(&28))
+                .take(ids.len())
+                .enumerate()
+                .map(|(j, w)| {
+                    w[1..]
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &x)| {
+                            let e = (9 * x as usize + 13 * j + 11 * i * i) % 28;
+                            if sec % 2 == 0 {
+                                e as u8 + 1
+                            } else {
+                                (0..e).fold(1, |y, _| 2 * y % 29)
+                            }
+                        })
+                        .collect::<W>()
+                })
+                .collect();
+            assert!(check(&d[l], &plant, true)[2] > 0);
+            println!("plant recovered {sec}");
+            break;
+        }
+    }
+    assert_eq!(total, 8);
 }
