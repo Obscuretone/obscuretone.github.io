@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 536" width="1120" height="536" role="img" aria-labelledby="title desc">
+<title id="title">Eight of sixteen periods are multiples of nine</title>
+<desc id="desc">For sections 7, 8, 9, 11, 12, 13, 14 and 15 the leading periods for differences are 90, 79, 237, 81, 180, 147, 36 and 153. For ratios they are 10, 176, 162, 72, 162, 206, 113 and 496. Changing the search limit gives six, eight or seven multiples of nine.</desc>
+<rect width="1120" height="536" fill="#faf7f0"/>
+<g font-family="Arial,sans-serif" fill="#163b43">
+<text x="39" y="53" font-size="37" font-weight="bold">Eight of sixteen periods are multiples of nine</text>
+<text x="40" y="97" font-size="23">Each box shows the period with the most evidence of a repeat for that section and test.</text>
+<text x="40" y="151" font-size="19" font-weight="bold">SECTION</text>
+<text x="40" y="214" font-size="24" font-weight="bold">Difference</text>
+<text x="40" y="296" font-size="24" font-weight="bold">Ratio</text>
+<g text-anchor="middle" font-weight="bold"><text x="260" y="151" font-size="21">7</text><rect x="210" y="166" width="100" height="74" rx="8" fill="#145963"/><text x="260" y="213" font-size="30" fill="#fff">90</text>
+<rect x="210" y="248" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="260" y="295" font-size="30" fill="#294b51">10</text>
+<text x="369" y="151" font-size="21">8</text><rect x="319" y="166" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="369" y="213" font-size="30" fill="#294b51">79</text>
+<rect x="319" y="248" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="369" y="295" font-size="30" fill="#294b51">176</text>
+<text x="478" y="151" font-size="21">9</text><rect x="428" y="166" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="478" y="213" font-size="30" fill="#294b51">237</text>
+<rect x="428" y="248" width="100" height="74" rx="8" fill="#145963"/><text x="478" y="295" font-size="30" fill="#fff">162</text>
+<text x="587" y="151" font-size="21">11</text><rect x="537" y="166" width="100" height="74" rx="8" fill="#145963"/><text x="587" y="213" font-size="30" fill="#fff">81</text>
+<rect x="537" y="248" width="100" height="74" rx="8" fill="#145963"/><text x="587" y="295" font-size="30" fill="#fff">72</text>
+<text x="696" y="151" font-size="21">12</text><rect x="646" y="166" width="100" height="74" rx="8" fill="#145963"/><text x="696" y="213" font-size="30" fill="#fff">180</text>
+<rect x="646" y="248" width="100" height="74" rx="8" fill="#145963"/><text x="696" y="295" font-size="30" fill="#fff">162</text>
+<text x="805" y="151" font-size="21">13</text><rect x="755" y="166" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="805" y="213" font-size="30" fill="#294b51">147</text>
+<rect x="755" y="248" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="805" y="295" font-size="30" fill="#294b51">206</text>
+<text x="914" y="151" font-size="21">14</text><rect x="864" y="166" width="100" height="74" rx="8" fill="#145963"/><text x="914" y="213" font-size="30" fill="#fff">36</text>
+<rect x="864" y="248" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="914" y="295" font-size="30" fill="#294b51">113</text>
+<text x="1023" y="151" font-size="21">15</text><rect x="973" y="166" width="100" height="74" rx="8" fill="#145963"/><text x="1023" y="213" font-size="30" fill="#fff">153</text>
+<rect x="973" y="248" width="100" height="74" rx="8" fill="#e2e9e2"/><text x="1023" y="295" font-size="30" fill="#294b51">496</text>
+</g>
+<rect x="210" y="346" width="21" height="21" rx="4" fill="#145963"/>
+<text x="243" y="364" font-size="22">Divisible by 9</text>
+<rect x="412" y="346" width="21" height="21" rx="4" fill="#e2e9e2"/>
+<text x="446" y="364" font-size="22">Other periods</text>
+<path d="M40 396H1080" stroke="#c6cbc3" stroke-width="1.5"/>
+<text x="40" y="441" font-size="24" font-weight="bold">How many remain when we change the longest period allowed?</text><text x="40" y="492" font-size="23">Tighter limit</text><text x="204" y="492" font-size="26" fill="#145963" font-weight="bold">6 of 16</text><text x="400" y="492" font-size="23">Original limit</text><text x="564" y="492" font-size="26" fill="#145963" font-weight="bold">8 of 16</text><text x="760" y="492" font-size="23">Looser limit</text><text x="924" y="492" font-size="26" fill="#145963" font-weight="bold">7 of 16</text></g></svg>

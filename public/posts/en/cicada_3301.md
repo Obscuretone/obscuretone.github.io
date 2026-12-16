@@ -1438,6 +1438,28 @@ Maybe we should have started the dial over as well. That would make the move fro
 
 Across the eight long sections we tried every key length from 1 through 13. Section 12 was the only one where three endings fit. The conclusion depends on how we number the moves, where we put the spaces and what we accept as a word. I still can’t read section 12.
 
+## December 15, 2026, multiples of nine
+
+For once I can leave the dictionary shut.
+
+Take three runes in a row inside a word. They give us two moves of the dial. Suppose the first move is 2 and the next is 6. That’s a difference of 4. It’s also a ratio of 3. If we find another pair of moves, 3 and 7, the differences match. If we find 3 and 9, the ratios match.
+
+I wanted to know how far apart those matches tend to be. Say the key goes round every 81 places. Look at pairs of results 81 places apart, 162 places apart and so on. Do they agree more often than we’d expect from the rest of the section?
+
+We tried both tests in each of the eight long sections. For each test we kept the period that scored highest. Here’s what caught my eye.
+
+![Eight of the sixteen leading periods divide evenly by nine. In section 11 the two tests pick 81 and 72.](/images/cicada-3301/multiples.svg)
+
+**Eight of the sixteen numbers are divisible by nine.** Section 11 gave us 81 and 72. In section 12 the numbers were 180 and 162.
+
+I picked nine after I saw the numbers. So I shuffled the moves, keeping each word’s internal sequence together and swapping it with one of the same length and the same pattern of stops. Then I let every number from 2 to 512 have a go at being nine.
+
+At the original search limit, 44 of 8,192 shuffles produced a divisor that scored at least as well. But I’d also chosen how far to search. When I gave the shuffles three different limits to try, **131 of 8,192** did as well or better. That comparison covers the choices in this test. It can’t account for all the other patterns we’ve looked for.
+
+I did get the dictionary back out. If the dial key repeats every 81 places in section 11, words 36 and 74 have to share eleven key positions. I couldn’t find a pair of spellings that agreed on all eleven, even with a separate extra shift for each word. At 72 places one setting survived the first pair of words and failed the next pair.
+
+I can reproduce the row of numbers. I still don’t have a key.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1904,3 +1926,21 @@ The key is `12 22 15 3 0 27 20 20 19 2 24 20`. The starting positions are 0, 5 a
 The search tries all 29 choices for the zero move, both ways of numbering the other moves and every invertible letter multiplier modulo 28. Rotate the key so the first word starts at zero. That word supplies key values up to a constant. Require the second word to agree wherever the two overlap, allowing for its own constant. Try every value for any positions still empty. Each completed key gets a chance at every starting position on the third word.
 
 The checker compares the search with direct counts on 54 small cases and recovers 208 planted examples. In section 12 it checks words 22, 64 and 109, then tries 124, 177 and 121. A separate Rust program checked all 98 matches on another transcription by trying every letter and shift. Counts refer to settings, so the same ending can occur more than once.
+
+For [multiples of nine](/downloads/cicada-3301/multiples.txt), save the file beside `liber_primus_master.txt`. Run it once to get the sixteen periods. Add `all` to reproduce the shuffles.
+
+```sh
+rustc --edition 2021 -O --crate-name multiples multiples.txt -o multiples
+./multiples
+./multiples all
+```
+
+Use triples inside printed words. Discard any triple with a zero move. Take the difference of its two moves modulo 28 or their ratio modulo 29. For the latter the program subtracts base-two exponents modulo 28. A separate Rust calculation on another transcription compared ratios directly and got the same sixteen periods.
+
+Try five ways to count positions. Advance at every rune, pause on zero moves, count an extra position after each word, skip the first rune of each word or skip its first two. Each test uses all five counts. For N usable triples the original range is 2 through the smaller of 512 and N/3, rounded down. The other limits use N/4 and N/2.
+
+Let b be the fraction of all pairs of triples with equal results within that section and test. For a given period let T count pairs at a multiple of the period and M count the matches among them. Rank by `(M − bT) / sqrt(Tb(1 − b))`. The two tests can choose different ways of counting positions.
+
+For each divisor d, count how many of the sixteen winners are divisible by d. Rank that count by the upper tail of a binomial distribution with 16 tries and probability 1/d. The shuffles tell us how often a score that good turns up anywhere in the search. The binomial calculation is just a way to order the scores.
+
+Shuffle within sections. Keep the same zero positions within each word, including the move into the word. Score every divisor again after each shuffle. In a second run, also keep each word in its original quarter of the section by word count. That gave 17 of 4,096 at the original limit and 47 of 4,096 across all three.
