@@ -1514,6 +1514,44 @@ Maybe word 36 is a name we don’t have. I took the five longest words without �
 
 So this way of reading the spiral needs at least two exceptions in five words. The heading could still be telling us to do something else with the numbers.
 
+## December 16, 2026, the two runes that trade places
+
+Codex got DESTROY out of two different strings of runes, one on [page 40](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/40.jpg) and one on [page 53](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/original-onion7/53.jpg). It’s in [a passage we can already read](https://github.com/krisyotam/cicada3301/blob/main/liber-primus/decoded/DECODED-PAGES.md) about being prepared to destroy everything you own. The guess fell apart on a word one rune long.
+
+I’d asked about reading in a circle. This time we put just one word on it. Pick an order that visits each position once and comes back to the start. Give each printed rune a number to add to the next letter of the message along that route. Wrap around at 29. Use the same table of numbers throughout.
+
+Both pages have a quotation that starts with words of five, seven, two, three and four runes. Suppose the seven-rune words say the same thing. Look at the first two columns.
+
+![The first two runes trade places. Only the changes in those two columns add up to zero.](/images/cicada-3301/swap-routes.svg)
+
+Column 1 tells us to look up the shift for 13 on page 40 and the shift for 3 on page 53. Column 2 makes the opposite swap. If we take the same route on each page, the two places we land have to change by equal amounts in opposite directions. The original letters at those places are the same on both pages, so their contributions cancel when we subtract.
+
+Only columns 1 and 2 do that. We’d go from 1 to 2 and straight back to 1. We could never get to 3.
+
+So we let the pages take different routes. We tried all 34 distinct seven-rune spellings from the solved passages. We also let the cipher multiply each original letter by any fixed number from 1 to 28 before adding the shift.
+
+**Only DESTROY worked among those 34 spellings.** It needed a multiplier of 26. Twelve pairs of routes gave us every printed rune back on both pages.
+
+Now look at ᚩ, number 3. It occurs twice in the word on page 40. Both times it has to supply the same shift. Across the twelve answers that shift is either 8 or 28.
+
+Further along in the same section, ᚩ stands alone. A one-rune circle goes straight back to itself. With a shift of 8, the original rune has to be ING. With 28, it has to be E. Every one-rune word we’ve read so far is A or I.
+
+### What if the word is missing from our list?
+
+We dropped the list and let each letter stand for any number. We asked only that the second, fourth and fifth words match their counterparts on the other page. The first and third could be entirely different. We gave every word its own route.
+
+We checked the seven-rune word first, then the four-rune word, then the three-rune word. At each step the same table had to leave room for the 15 one-rune words in the section to have at most two readings, whatever they were.
+
+| Words that have to match | Pairs of routes left across those words |
+| --- | ---: |
+| Second | 1,496 |
+| Second and fifth | 162 |
+| Second, fifth and fourth | 0 |
+
+Both fifth words have ᚠ in the same place. Taking it out of both circles and copying it straight across leaves 91 instead of 162. Adding the fourth word still takes us to zero.
+
+**Three different readings for the one-rune words are enough** to make the numbers work either way. The [checker](/downloads/cicada-3301/swap-routes.txt) prints both examples. Neither reads like English. We still don’t know whether those quotations start with the same words.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -2042,3 +2080,20 @@ Number the runes from 0 to 28. For position j in a word, starting at zero, the p
 To replay the figure, use (u, h, b, s, t) equal to (5, 1, 0, 0, 1) for word 36, (3, 7, 0, 6, 13) for 74 and (25, 5, 24, 1, 6) for 77. In CONGLOMERATION, use one rune for NG and one for IO. The figure counts places from 1. The program uses 99 for an unused place.
 
 With the public list and solved spellings, 15 settings for word 36 give 23 combinations and one key fits three of the five words. Adding the Mac lists gives the 42 settings, 51 combinations and six keys in the article. The two words held back are 360 and 369. Another Rust program checked the expanded counts against the [second transcription](https://github.com/relikd/LiberPrayground/blob/main/pages/p15-22.txt).
+
+For [the two runes that trade places](/downloads/cicada-3301/swap-routes.txt), save the Rust file beside [liber_primus_master.txt](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt).
+
+```sh
+rustc --edition 2021 -O --crate-name swap_routes swap-routes.txt -o swap-routes
+./swap-routes
+```
+
+Count from the first word of page 40 as word 1. The quotations start at words 41 and 642. The single ᚩ is word 295. With a multiplier of 26, both 26 × 21 + 8 and 26 × 18 + 28 leave remainder 3 on division by 29. Rune 21 is ING and 18 is E.
+
+The program numbers positions from zero. If position i leads to j, the printed value at j is the message value at j plus G of the printed rune at i, modulo 29. G can give two different runes the same shift. For the spelling test the message value is the original rune number times the multiplier.
+
+For the test without spellings, subtract the equations at the same position on the two pages. The message value disappears. Each difference tells us how far apart two entries of G must be. Within a connected group of entries we can move all the numbers together. That leaves the distances between them unchanged.
+
+At a one-rune word x, the message value is x − G(x). If a group needs three such values it fails the two-reading test. If it needs two, the distance between them around the shorter side of the circle must match every other group that needs two. We can then slide each group to put its values on the same pair of numbers.
+
+Fixing the start of each seven-rune route leaves 720 orders on each page. Of the 518,400 pairs, 155,808 agree on the shifts before checking the one-rune words. We checked the counts independently against [a second transcription](https://github.com/relikd/LiberPrayground/blob/main/pages/p40-53.txt) and [the end of the section](https://github.com/relikd/LiberPrayground/blob/main/pages/p54-55.txt). The examples check the three pairs of words and the 15 one-rune words only.
