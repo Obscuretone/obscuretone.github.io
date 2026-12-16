@@ -1334,6 +1334,26 @@ Even if we allow all five changes, every key we found for PALEOBIOLOGY fails on 
 
 The longest run started with DISRELATION on [page 22](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/22.jpg). We could find spellings for seven more words before the key failed. One way to read the eight was `DISRELATION WI LING GET TOETOE TLR CHIA WU`. The word list accepts TLR.
 
+## December 15, 2026, five shifts and a spare
+
+The word that spoiled this one starts with the last rune on the first line of [page 55](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/55.jpg). Read across the line break and stop at the first dot. You get `ᛒᛠᚠᛉᛁᛗᚢᚳᛈᚻᛝᛚᛇ`.
+
+I’d been wondering why we sometimes see the same rune five places apart, and sometimes see [a particular bit of arithmetic](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/log/phase54_lag6_dissect.md) connect two runes six places apart. Other solvers have tried [a five-place cycle](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/log/phase10_skeleton5.md) and [a way to break up doubles using either distance](https://github.com/pnotisdev/cicada3301/blob/15200c67abee106913ba01ff504c5b6e88d16cc7/work/log/phase25_mechanisms.md).
+
+Suppose we have five shifts and use them over and over. Two Rs five places apart get the same shift. Slip a spare rune between them and now they’re six places apart. What if that spare also tells us to change the alphabet for the rest of the word?
+
+I tried all 812 ways to multiply a rune number by a nonzero number and add a constant, wrapping at 29. Only that change of alphabet had to stay the same from word to word. Each word could pick its own five shifts, and whenever the next rune would make a double we could print anything we liked.
+
+The unsolved pages have just three words of 14 runes, on [13](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/13.jpg), [25](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/25.jpg) and [43](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/43.jpg). The familiar `24 − 2x` didn’t work for any of them. Two other formulas worked for all three.
+
+![The four words leave 102, 13, 2 and finally zero formulas in common.](/images/cicada-3301/five-shifts.svg)
+
+Even the cheaper of the two, `6 − 2x`, took 18 changes to break up doubles in 42 printed runes. Then we tried the four words of 13 runes. Three accepted every formula. The one on page 55 accepted 734 and rejected both of ours.
+
+I tried letting each section choose its own formula. For the three long words on pages 43, [52](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/52.jpg) and 55, that left 104 choices. I couldn’t get any of them to reuse the same five shifts, even if I let each word rearrange the five numbers, multiply them all by the same amount and add a constant.
+
+All of this depends on the dots marking words and on our word list having a spelling for each one. We still don’t know what the word on page 55 says.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -1722,3 +1742,18 @@ The program decodes the 2,977 known runes. Try each solved section alone and all
 A spare can go anywhere in a word of at least two original runes. It can’t equal the previous printed rune. It can advance the key or leave it alone. When a message rune would repeat the last printed rune, we can let it through or change it. The first run uses the six-place rule when the earlier rune is in the same printed word and the proposed replacement would break the double. Otherwise any different rune will do. The second run allows any different rune every time. Both runs check 156 examples with known answers.
 
 Look for `h2 tick true start 3178` in the second run. The positions in the log start at zero, so h2 puts the spare in the third slot. The 42 matches include duplicates. For each one, `next` counts how many more words we could get with the same key, signs and constant. Each new word gets its own choice of spare. We accept any single rune as a word. The search allows several rune spellings per entry and adds the spellings in the solved text. An omitted word or a different spelling could change the result.
+
+For [five shifts and a spare](/downloads/cicada-3301/five-shifts.txt), put the file beside the same `liber_primus_master.txt` and `words_alpha.txt`.
+
+```sh
+rustc --edition 2021 -O --crate-name spare_switch five-shifts.txt -o five-shifts
+./five-shifts
+```
+
+Count from zero. Each word gets a multiplier a from 1 to 28 and five shifts. At position j calculate `y = a × plaintext[j] + shift[j mod 5]`. After the optional spare use `A × y + B` instead. Reduce everything modulo 29. A ranges from 1 to 28 and B from 0 to 28. A spare can go anywhere, even at either end, and doesn’t use a shift. A calculated rune can change only if it equals the last rune we printed, including across a word boundary.
+
+The checker tries the rune spellings in the word list and the solved pages. For each possible spare position it works backwards. Each calculated rune had to be either the one on the page or its neighbour to the left. Compare positions five apart to cancel the shift, then check that every use of a given shift agrees.
+
+Look for `S15 word 726`. The two formulas still in play before that word were `25x + 17` and `27x + 6`. The program also checks whether the shifts can repeat within a section. The last number in each `shared` array allows any permutation, nonzero scale and offset. It checks every matching set of shifts, including the ones that need extra changes to break up doubles.
+
+The first lines compare the two distances on the same 1,290 positions. Leave out one long section at a time and rank the formulas on the other seven. At distance six, `24 − 2x` won outright all eight times. At five, copying the rune won outright three times and tied once. We already knew both patterns from this text. The last line checks 812 examples with known answers.
