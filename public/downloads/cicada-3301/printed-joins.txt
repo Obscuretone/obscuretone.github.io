@@ -1,0 +1,243 @@
+//! Where do 307 matches fall? No dependencies. Compile with Rust 2021.
+//! Place liber_primus_master.txt in the current folder. Source and SHA-256
+//! https://github.com/Wulfic/Cicada3301-Liber_Primus/blob/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt
+//! df7eaaa0c92243946803a7a90a7bfdcb36c0eba73f964f3a093c238ab01a5746
+//! The 307 count was reported at https://github.com/pnotisdev/cicada3301/blob/main/STATUS.md
+//! Page numbers are LP2 filenames. Line and word numbers start at one.
+use std::fs;
+const RUNES: &str = "ᚠᚢᚦᚩᚱᚳᚷᚹᚻᚾᛁᛄᛇᛈᛉᛋᛏᛒᛖᛗᛚᛝᛟᛞᚪᚫᚣᛡᛠ";
+#[derive(Default)]
+struct Word {
+    text: String,
+    pos: Vec<(usize, usize, usize)>,
+    sep: String,
+}
+fn parse() -> Vec<Vec<Word>> {
+    let src = fs::read_to_string("liber_primus_master.txt").unwrap();
+    let mut page = 0usize;
+    let mut line = 1;
+    let mut n = 0;
+    let mut rows = vec![];
+    for s in src.split_once("\n\n").unwrap().1.split('$').skip(7).take(9) {
+        let mut words: Vec<Word> = vec![];
+        let mut end = true;
+        for c in s.chars() {
+            if let Some(v) = RUNES.chars().position(|x| x == c) {
+                if end {
+                    words.push(Word::default());
+                    end = false;
+                }
+                let w = words.last_mut().unwrap();
+                w.text.push(c);
+                w.pos.push((page.checked_sub(1usize).unwrap(), line, v));
+                n += 1;
+            } else if c == '%' {
+                page += 1;
+                line = 1
+            } else if c == '/' {
+                line += 1
+            } else if !c.is_whitespace() {
+                if let Some(w) = words.last_mut() {
+                    w.sep.push(c)
+                }
+                end = true
+            }
+        }
+        rows.push(words)
+    }
+    assert_eq!(
+        (page, n, rows.iter().map(Vec::len).sum::<usize>()),
+        (56, 12956, 2896)
+    );
+    rows
+}
+// Conditional collision count for affine matches across a word boundary.
+// Hold both word lengths and the number of hits at each available offset fixed.
+// Every column of flags is exchangeable independently in this comparison.
+use std::collections::BTreeMap;
+const MAX: usize = 6;
+type Hist = [usize; 6];
+#[derive(Clone, Default)]
+struct Block {
+    n: usize,
+    k: Hist,
+    c: usize,
+}
+fn choose(n: usize, k: usize) -> f64 {
+    if k > n {
+        return 0.;
+    }
+    let mut z = 1.;
+    for j in 1..=k.min(n - k) {
+        z *= (n - j + 1) as f64 / j as f64
+    }
+    z
+}
+fn pairs(h: &Hist) -> usize {
+    h.iter()
+        .enumerate()
+        .skip(1)
+        .map(|(j, &n)| j * (j - 1) * n / 2)
+        .sum()
+}
+fn allocate(
+    j: usize,
+    h: &Hist,
+    out: &mut Hist,
+    k: usize,
+    cost: usize,
+    p: f64,
+    z: &mut BTreeMap<Hist, f64>,
+) {
+    if j == 0 {
+        if k > h[0] {
+            return;
+        }
+        out[0] -= k;
+        out[1] += k;
+        *z.entry(*out).or_insert(0.) += p * choose(h[0], k);
+        out[0] += k;
+        out[1] -= k;
+        return;
+    }
+    for v in 0..=h[j].min(k).min((MAX - cost) / j) {
+        out[j] -= v;
+        out[j + 1] += v;
+        allocate(j - 1, h, out, k - v, cost + j * v, p * choose(h[j], v), z);
+        out[j] += v;
+        out[j + 1] -= v
+    }
+}
+fn pgf(b: &Block) -> ([f64; MAX + 1], f64) {
+    let mut stats = BTreeMap::new();
+    stats.insert([b.n, 0, 0, 0, 0, 0], 1.);
+    let mut expected = 0.;
+    for j in 0..5 {
+        expected += b.k[j] as f64 * b.k[..j].iter().sum::<usize>() as f64 / b.n as f64;
+        let mut next = BTreeMap::new();
+        let den = choose(b.n, b.k[j]);
+        for (h, prob) in stats {
+            allocate(
+                j,
+                &h,
+                &mut h.clone(),
+                b.k[j],
+                pairs(&h),
+                prob / den,
+                &mut next,
+            )
+        }
+        stats = next;
+    }
+    let mut ret = [0.; MAX + 1];
+    for (h, p) in stats {
+        ret[pairs(&h)] += p
+    }
+    (ret, expected)
+}
+
+fn main() {
+    let data = parse();
+    counts(&data, false);
+    counts(&data, true);
+}
+fn counts(data: &[Vec<Word>], dots: bool) {
+    println!("ordinary word breaks only = {dots}");
+    let mut groups = [BTreeMap::new(), BTreeMap::new()];
+    let mut hist = [0usize; 6];
+    let mut widths = [[0usize; 3]; 6];
+    let mut breaks: BTreeMap<&str, [usize; 3]> = BTreeMap::new();
+    for (sec, s) in data.iter().enumerate() {
+        for (j, p) in s.windows(2).enumerate() {
+            let (l, r) = (&p[0], &p[1]);
+            let (a, b) = (l.pos.len(), r.pos.len());
+            let mut hits = vec![];
+            let mut n = 0;
+            for (i, &(_, _, x)) in l.pos.iter().enumerate() {
+                for (k, &(_, _, y)) in r.pos.iter().enumerate() {
+                    if a + k != i + 5 {
+                        continue;
+                    }
+                    n += 1;
+                    if (2 * x + y) % 29 == 24 {
+                        hits.push((i + 1, k + 1, x, y))
+                    }
+                }
+            }
+            if n == 0 || (dots && l.sep != "-") {
+                continue;
+            }
+            let h = hits.len();
+            hist[h] += 1;
+            let kind = match l.sep.as_str() {
+                "-" => "word",
+                "." => "clause",
+                ".&" => "paragraph",
+                _ => "other",
+            };
+            let entry = breaks.entry(kind).or_default();
+            for v in [&mut widths[n], entry] {
+                v[0] += 1;
+                v[1] += n;
+                v[2] += h;
+            }
+            if h > 1 && !dots {
+                let (p1, l1, _) = l.pos[0];
+                let (p2, l2, _) = r.pos[b - 1];
+                println!("p{p1} line {l1} to p{p2} line {l2}, S{} words {}/{} {}{}{} (left, right, x, y) {hits:?}",sec+7,j+1,j+2,l.text,l.sep,r.text);
+            }
+            for (u, g) in groups.iter_mut().enumerate() {
+                let t: &mut Block = g.entry((u * sec, a, b)).or_default();
+                t.n += 1;
+                for &(_, k, _, _) in &hits {
+                    t.k[k - 1] += 1
+                }
+                t.c += h * h.saturating_sub(1) / 2;
+            }
+        }
+    }
+    let occupied: usize = hist[1..].iter().sum();
+    let eligible: usize = hist.iter().sum();
+    let trials: usize = widths.iter().map(|v| v[1]).sum();
+    let successes: usize = widths.iter().map(|v| v[2]).sum();
+    println!("hits {successes}/{trials}, occupied {occupied}/{eligible}, by occupancy {hist:?}");
+    println!("(joins, slots, hits) by width {widths:?}, by separator {breaks:?}");
+    if dots {
+        assert_eq!(
+            (trials, successes, eligible, occupied),
+            (6987, 292, 2352, 286)
+        );
+        assert_eq!(hist, [2066, 280, 6, 0, 0, 0]);
+    } else {
+        assert_eq!(
+            (trials, successes, eligible, occupied),
+            (7369, 307, 2489, 301)
+        );
+        assert_eq!(hist, [2188, 295, 6, 0, 0, 0]);
+    }
+    for (u, g) in groups.iter().enumerate() {
+        let mut dist = [0.; MAX + 1];
+        dist[0] = 1.;
+        let mut mean = 0.;
+        let mut pairs = 0;
+        for b in g.values() {
+            let (pmf, m) = pgf(b);
+            let mut z = [0.; MAX + 1];
+            for i in 0..=MAX {
+                for j in 0..=MAX - i {
+                    z[i + j] += dist[i] * pmf[j]
+                }
+            }
+            dist = z;
+            mean += m;
+            pairs += b.c;
+        }
+        assert_eq!(pairs, MAX);
+        println!(
+            "group by section {} blocks {} observed {pairs} mean {mean:.6} P(at most {MAX}) {:.9}",
+            u == 1,
+            g.len(),
+            dist.iter().sum::<f64>()
+        );
+    }
+}

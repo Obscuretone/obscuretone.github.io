@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="494" viewBox="0 0 1050 494" role="img" aria-labelledby="title desc">
+<title id="title">Two dots, three positions apart</title>
+<desc id="desc">Page 5 has a dot after rune 6 and page 47 has one after rune 3. Counting only runes, both rows have 15 in column 2 and 23 in column 7. On page 5 the other match is in columns 4 and 9. On page 47 it is in columns 1 and 6.</desc>
+<rect width="1050" height="494" fill="#faf7f0"/>
+<text x="43" y="56" text-anchor="start" font-size="38" font-family="Georgia,serif" font-weight="700" fill="#1d3033">Where the dot falls</text>
+<text x="43" y="92" text-anchor="start" font-size="21" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">Each row contains two words. Count only the runes.</text>
+<text x="247" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">1</text>
+<rect x="303" y="122" width="66" height="256" rx="12" fill="#d8ebe5"/>
+<text x="336" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">2</text>
+<text x="425" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">3</text>
+<text x="514" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">4</text>
+<text x="603" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">5</text>
+<text x="692" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">6</text>
+<rect x="748" y="122" width="66" height="256" rx="12" fill="#d8ebe5"/>
+<text x="781" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">7</text>
+<text x="870" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">8</text>
+<text x="959" y="149" text-anchor="middle" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="500" fill="#516468">9</text>
+<text x="43" y="199" text-anchor="start" font-size="25" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#1d3033">Page 5</text>
+<text x="43" y="230" text-anchor="start" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">Line 2</text>
+<path d="M-14 20 V-20 L0 -5 L14 -20 V20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(247 197)"/>
+<text x="247" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">18</text>
+<path d="M-6 -20 V6 L6 -6 V20" fill="none" stroke="#08655f" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(336 197)"/>
+<text x="336" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">15</text>
+<path d="M-7 -20 L7 20 M7 -20 L-7 20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(425 197)"/>
+<text x="425" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">6</text>
+<path d="M-8 -20 L8 0 L-8 20 M8 -20 L-8 0 L8 20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(514 197)"/>
+<text x="514" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">21</text>
+<path d="M-7 -20 V20 M-7 -9 L2 -20 M-7 0 L2 -10" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(603 197)"/>
+<text x="603" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">0</text>
+<path d="M0 20 V-20 M-12 -20 L0 -5 L12 -20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(692 197)"/>
+<text x="692" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">14</text>
+<path d="M-8 -20 V20 M8 -20 V20 M-8 -11 L8 8 M8 -11 L-8 8" fill="none" stroke="#08655f" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(781 197)"/>
+<text x="781" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">23</text>
+<path d="M0 20 V-20 M-12 -20 L0 -5 L12 -20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(870 197)"/>
+<text x="870" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">14</text>
+<path d="M0 -20 V20 M-10 0 L0 -10 L10 0 L0 10 Z" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(959 197)"/>
+<text x="959" y="254" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">11</text>
+<circle cx="736.5" cy="197" r="7" fill="#9b411d"/>
+<text x="43" y="312" text-anchor="start" font-size="25" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#1d3033">Page 47</text>
+<text x="43" y="343" text-anchor="start" font-size="18" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">Line 6</text>
+<path d="M-14 20 V-20 L0 -5 L14 -20 V20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(247 310)"/>
+<text x="247" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">18</text>
+<path d="M-6 -20 V6 L6 -6 V20" fill="none" stroke="#08655f" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(336 310)"/>
+<text x="336" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">15</text>
+<path d="M-8 -20 V20 M8 -20 V20 M-8 -11 L8 8 M8 -11 L-8 8" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(425 310)"/>
+<text x="425" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">23</text>
+<path d="M-9 20 V-20 L9 -1" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(514 310)"/>
+<text x="514" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">20</text>
+<path d="M-7 -20 V20 M-7 11 L-1 6 L10 20" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(603 310)"/>
+<text x="603" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">5</text>
+<path d="M-6 -18 V18 L3 7 L-6 0 L3 -7 Z" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(692 310)"/>
+<text x="692" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">17</text>
+<path d="M-8 -20 V20 M8 -20 V20 M-8 -11 L8 8 M8 -11 L-8 8" fill="none" stroke="#08655f" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(781 310)"/>
+<text x="781" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">23</text>
+<path d="M0 20 V-20 M-12 -6 L0 -20 L12 -6" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(870 310)"/>
+<text x="870" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">16</text>
+<path d="M-9 -19 L0 -10 L8 -19 M-9 17 L0 8 L8 17 M-9 -19 V17" fill="none" stroke="#1d3033" stroke-width="4.1" stroke-linejoin="miter" stroke-linecap="square" transform="translate(959 310)"/>
+<text x="959" y="367" text-anchor="middle" font-size="22" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">13</text>
+<circle cx="469.5" cy="310" r="7" fill="#9b411d"/>
+<path stroke="#c0c8c1" stroke-width="1.4" d="M43 396 H1007"/>
+<text x="43" y="437" text-anchor="start" font-size="24" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" fill="#08655f">2 × 15 + 23 = 53</text>
+<text x="43" y="470" text-anchor="start" font-size="20" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#1d3033">Divide 53 by 29 and the remainder is 24.</text>
+<text x="594" y="437" text-anchor="start" font-size="20" font-family="Helvetica Neue,Arial,sans-serif" font-weight="600" fill="#1d3033">The other match</text>
+<text x="594" y="470" text-anchor="start" font-size="19" font-family="Helvetica Neue,Arial,sans-serif" font-weight="400" fill="#516468">Page 5 uses 4 and 9. Page 47 uses 1 and 6.</text>
+</svg>

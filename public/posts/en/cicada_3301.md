@@ -1564,6 +1564,24 @@ The first 46 words we picked couldn’t agree on a table. We set them aside and 
 
 Even giving each group a fresh table and multiplier didn’t help. Since no word position occurs in two groups, **at least six of those 238 words need spellings we don’t have** if this cipher is right. Six is a lower bound. We don’t know how many exceptions would actually make it work.
 
+## December 23, 2026, where the dot falls
+
+On the second line of [page 5](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/5.jpg), look for six runes followed by a dot and three more runes. On the sixth line of [page 47](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/47.jpg), it’s the other way around.
+
+Line up the two pairs of words and the dot moves three places. The second and seventh runes stay put.
+
+![Both rows have 15 in column 2 and 23 in column 7. The dot falls after rune 6 on page 5 and rune 3 on page 47.](/images/cicada-3301/printed-joins.svg)
+
+Here’s why we were looking at those two runes. From the second rune it takes six steps to reach the seventh if you count the dot. Double 15 and add 23. You get 53, which leaves 24 when you divide by 29. That’s the same rule we tried inside long words.
+
+[The earlier count by pnotisdev](https://github.com/pnotisdev/cicada3301/blob/main/STATUS.md) found 307 matches across a single word break. I wanted to know how many different breaks that bought us. A pair of long words gives the rule as many as five chances to work.
+
+We got **301 different breaks**. At 295 of them the rule worked once. At six it worked twice. We checked all six against the scans. The other four are on [page 4](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/4.jpg), [page 9](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/9.jpg), [page 21](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/21.jpg) and [page 26](https://github.com/krisyotam/cicada3301/blob/ccb069b25cce2cf1aa590ce9bdc88a51715c6a0d/liber-primus/original-onion7/26.jpg).
+
+There’s a wrinkle in “word break.” The count treats two consecutive rune words in the same section as neighbours even when a clause ends between them. Count only the ordinary single dots and you get 292 matches across 286 dots. All six doubles survive.
+
+I picked the two examples in the diagram after seeing the results. They make the arithmetic easy to check. I still can’t tell you how to read any of the four words.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -2121,3 +2139,14 @@ rustc --edition 2021 -O --crate-name six_groups six-groups.txt -o six-groups
 The first run includes spellings from the solved passages. It visits 20,243,765 partial assignments. With the two extra lists I got 20,659,616. Both runs accepted all 484 test words made by encrypting solved words with multiplier 11 and shift 2x + 5 for printed rune x.
 
 Each group in the source starts with the order in which the program assigns shifts. The longer list gives the word positions, counting from 1 on page 40. If even one word has no spelling on any route, we can stop trying to fill in the rest of that table. A second program worked backwards from the spellings to the shifts and got the same counts with the extra lists.
+
+Save the [word break checker](/downloads/cicada-3301/printed-joins.txt) beside the transcription.
+
+```sh
+rustc --edition=2021 -O --crate-name printed_joins printed-joins.txt -o printed-joins
+./printed-joins
+```
+
+It prints the page, line and two pairs of rune positions for each double. It also asks how often two matches would land on the same break if we reassigned them. For example, among all six-rune words followed by three-rune words, keep the number of matches at each position in the second word. Deal out the matches for each position independently.
+
+Across all word lengths that gives an average of 14.30 pairs of matches sharing a break. Keep the sections separate as well and it drops to 11.79. We counted six. This comparison moves marks on a tally sheet. It ignores which combinations of marks the runes can actually produce, and we chose what to count after seeing the pages.
