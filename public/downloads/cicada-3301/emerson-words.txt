@@ -1,0 +1,191 @@
+//! Alternative word-ring check. Start with two consecutive locations,
+//! derive the stride from their positions, and check the other twelve.
+//! For English words, every intermediate rune count is possible. Split
+//! ING to I plus NG first and split any digraph into its two letters.
+use std::fs::read_to_string as read;
+#[derive(Clone, Copy, Debug)]
+struct Len {
+    low: usize,
+    high: usize,
+}
+impl Len {
+    fn fits(self, n: usize) -> bool {
+        self.low <= n && n <= self.high + 1
+    }
+}
+fn range(word: &str) -> Len {
+    let b = word.as_bytes();
+    let mut m = vec![0; b.len() + 1];
+    for i in (0..b.len()).rev() {
+        let mut r = m[i + 1] + 1;
+        if i + 1 < b.len()
+            && matches!(
+                &b[i..i + 2],
+                b"th"
+                    | b"eo"
+                    | b"oe"
+                    | b"ae"
+                    | b"ia"
+                    | b"ea"
+                    | b"ng"
+                    | b"io"
+                    | b"ck"
+                    | b"ch"
+                    | b"sh"
+                    | b"ph"
+                    | b"wh"
+            )
+        {
+            r = r.min(1 + m[i + 2])
+        }
+        if b[i..].starts_with(b"ing") {
+            r = r.min(1 + m[i + 3])
+        }
+        m[i] = r;
+    }
+    Len {
+        low: m[0],
+        high: b.len(),
+    }
+}
+fn gcd(mut a: usize, mut b: usize) -> usize {
+    while b != 0 {
+        (a, b) = (b, a % b)
+    }
+    a
+}
+type Q = [usize; 14];
+type Match = (usize, usize, usize, usize);
+fn ring(v: &[Len], q: Q) -> Vec<Match> {
+    let n = v.len();
+    let mut slots: Vec<Vec<usize>> = (0..14)
+        .map(|j| (0..n).filter(|&i| v[i].fits(q[j])).collect())
+        .collect();
+    let k = (0..13)
+        .min_by_key(|&j| slots[j].len() * slots[j + 1].len())
+        .unwrap();
+    let mut order: Vec<_> = (0..14).filter(|&i| i != k && i != k + 1).collect();
+    order.sort_by_key(|&i| slots[i].len());
+    let mut sols = vec![];
+    let left = std::mem::take(&mut slots[k]);
+    for x in left {
+        'inner: for &y in &slots[k + 1] {
+            if x == y {
+                continue;
+            }
+            let d = (n + y - x) % n;
+            let start = (14 * n + x - k * d) % n;
+            for &j in &order {
+                if !v[(start + j * d) % n].fits(q[j]) {
+                    continue 'inner;
+                }
+            }
+            let mut pad = 0;
+            let mut optional = 0;
+            for (i, &q) in q.iter().enumerate() {
+                let w = v[(start + i * d) % n];
+                if w.high < q {
+                    pad += 1
+                } else if w.low < q {
+                    optional += 1
+                }
+            }
+            sols.push((start, d, pad, optional));
+        }
+    }
+    sols
+}
+fn check(name: &str, v: &[Len], q: &[Q; 2], z: &mut [usize; 7]) {
+    let n = v.len();
+    z[0] += n * (n - 1);
+    let mut r = [0; 6];
+    for k in 0..2 {
+        let solutions = ring(v, q[k]);
+        r[k] = solutions.iter().filter(|s| s.2 == 0).count();
+        r[2 + k] = solutions.len();
+        r[4 + k] = solutions.iter().filter(|s| gcd(s.1, n) == 1).count();
+        if k == 1 && !solutions.is_empty() {
+            println!("p53 {name} (zero-based start, step, required extras, optional extras) {solutions:?}");
+        }
+    }
+    for k in 0..6 {
+        z[k + 1] += r[k]
+    }
+    println!("{name} {n} {r:?}");
+}
+fn roll(seed: &mut u64, n: usize) -> usize {
+    loop {
+        *seed = seed.wrapping_add(0x9e3779b97f4a7c15);
+        let mut x = *seed;
+        x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
+        x ^= x >> 31;
+        if x < u64::MAX - u64::MAX % n as u64 {
+            return x as usize % n;
+        }
+    }
+}
+
+// Usage: ./emerson-words self-reliance.txt
+// https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2014/001-twitter/self-reliance.txt
+// SHA-256 ce248218a0188090237b425b58d4df83bc230562eb1488b3a98395d1805d4df5
+fn main() {
+    let q: [[usize; 14]; 2] = [
+        [5, 7, 2, 3, 4, 6, 4, 3, 3, 4, 4, 4, 5, 4],
+        [5, 7, 2, 3, 4, 10, 3, 9, 7, 3, 7, 4, 3, 3],
+    ];
+    let mut z = [0usize; 7];
+    let t = read(
+        std::env::args()
+            .nth(1)
+            .unwrap_or_else(|| "self-reliance.txt".into()),
+    )
+    .expect("Need the archived text of Self-Reliance")
+    .to_ascii_lowercase();
+    let nm = "Self-Reliance";
+    println!("Order of counts for pages 40 and 53: exact, up to one extra rune per word, then the padded version with a full cycle.");
+    let words: Vec<_> = t
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .filter(|v| !v.is_empty())
+        .collect();
+    let mut ranges: Vec<_> = words.iter().map(|s| range(s)).collect();
+    check(nm, &ranges, &q, &mut z);
+
+    assert_eq!(z, [103418730, 0, 0, 122, 1, 34, 0]);
+    let fit = ring(&ranges, q[1]);
+    assert_eq!(fit.len(), 1);
+    let (i, k, m, e) = fit[0];
+    let n = words.len();
+    println!("period {} of {n}, padded {m} optional {e}", n / gcd(n, k));
+    for j in 0..14 {
+        let x = (i + j * k) % n;
+        println!(
+            "{} {} {} {}-{} need {}",
+            j + 1,
+            x + 1,
+            words[x],
+            ranges[x].low,
+            ranges[x].high,
+            q[1][j]
+        );
+    }
+    let mut rng = 846320171234;
+    let mut bins = [0; 10];
+    let mut total = 0;
+    let mut cycle = 0;
+    let mut fewer = 0;
+    for _ in 0..512 {
+        for j in (1..n).rev() {
+            ranges.swap(j, roll(&mut rng, j + 1))
+        }
+        let other = ring(&ranges, q[1]);
+        bins[other.len().min(9)] += 1;
+        total += other.len();
+        cycle += usize::from(other.iter().any(|s| gcd(s.1, n) == 1));
+        fewer += usize::from(other.iter().any(|s| s.2 <= m));
+    }
+    println!("shuffled distribution {bins:?} fits {total} any full cycle {cycle} any no more pad {fewer}");
+    assert_eq!(bins, [171, 172, 106, 46, 14, 3, 0, 0, 0, 0]);
+    assert_eq!((total, cycle, fewer), (593, 123, 327));
+    println!("{} of 512 shuffles have a fit for page 53.", 512 - bins[0]);
+}

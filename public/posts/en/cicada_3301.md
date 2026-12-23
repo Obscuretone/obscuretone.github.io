@@ -1582,6 +1582,20 @@ There’s a wrinkle in “word break.” The count treats two consecutive rune w
 
 I picked the two examples in the diagram after seeing the results. They make the arithmetic easy to check. I still can’t tell you how to read any of the four words.
 
+### A trip around Emerson
+
+I went back to the two quotations on pages 40 and 53. Could we get either of them by going around [*Self-Reliance*](https://raw.githubusercontent.com/neuroretransmit/cicada/ade9a02889ef8acbc8cde8edbfd0a785c369f4c3/2014/001-twitter/self-reliance.txt) in a circle, counting words this time?
+
+That copy has 10,170 words if you split at anything outside A to Z. We tried every starting word and every step from 1 to 10,169. Even letting TH take up one rune in one word and two in another, **neither quotation matched all 14 lengths**.
+
+Then we allowed up to one extra rune per word. Page 40 got 122 matches. Page 53 got exactly one.
+
+Start at word 2,826 and advance 3,252 words at a time. You get HAND SHOULD NO WE WAY CONTINUAL TO OCCASION CREATED MY CARRIES WILL OWN THEM.
+
+HAND needs an extra rune to fill five spaces. SHOULD needs one to fill seven. By the end we’ve had to add at least eight. And the route comes back to HAND after visiting just 1,695 of the 10,170 positions.
+
+We shuffled the essay 512 times and repeated the search. **341 shuffles** gave us at least one way to fit page 53. I’d have been more impressed by that one match if we’d needed Emerson’s word order to get it.
+
 ## Run the checks
 
 Save [Wulfic’s transcription](https://raw.githubusercontent.com/Wulfic/Cicada3301-Liber_Primus/521cb08a689d2159cf54e3c569fd59588601f875/data/canonical/liber_primus_master.txt) as `liber_primus_master.txt` alongside the [parable checker](/downloads/cicada-3301/parable-check.txt), [space checker](/downloads/cicada-3301/gap-period-verifier.txt), [fixed-jump checker](/downloads/cicada-3301/circle-verifier.txt), [line checker](/downloads/cicada-3301/line-permutation-check.txt), [jump checker](/downloads/cicada-3301/jump-check.txt), [prime wheel checker](/downloads/cicada-3301/prime-wheel-check.txt), [page 56 checker](/downloads/cicada-3301/page-56-check.txt), [last word checker](/downloads/cicada-3301/last-word-check.txt) and [one-rune word checker](/downloads/cicada-3301/thirty-check.txt). They’re plain text. Each checks the file’s fingerprint before it uses the data.
@@ -2150,3 +2164,12 @@ rustc --edition=2021 -O --crate-name printed_joins printed-joins.txt -o printed-
 It prints the page, line and two pairs of rune positions for each double. It also asks how often two matches would land on the same break if we reassigned them. For example, among all six-rune words followed by three-rune words, keep the number of matches at each position in the second word. Deal out the matches for each position independently.
 
 Across all word lengths that gives an average of 14.30 pairs of matches sharing a break. Keep the sections separate as well and it drops to 11.79. We counted six. This comparison moves marks on a tally sheet. It ignores which combinations of marks the runes can actually produce, and we chose what to count after seeing the pages.
+
+For [the circular reading of Emerson](/downloads/cicada-3301/emerson-words.txt), save the linked essay as `self-reliance.txt`. The checker takes a few seconds to run.
+
+```sh
+rustc --edition=2021 -O --crate-name emerson_words emerson-words.txt -o emerson-words
+./emerson-words self-reliance.txt
+```
+
+Each letter can stand alone. TH, EO, OE, AE, IA, EA, NG, IO, CK, CH, SH, PH, WH and ING can also take one place each. The checker starts with two neighbouring words in the quotation. Once you know where both came from in the essay, you know the step. The program checks the other twelve words and prints the source positions, counting from one.
